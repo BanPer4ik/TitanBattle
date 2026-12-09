@@ -21,6 +21,11 @@ const VALID_CHARS = new Set([
   'clockman',
   'injured_titan',
   'injured_speakerman',
+  'mafia',
+  'upgrade_scientist',
+  'gt5',
+  'drillman',
+  'watchman_tvman',
 ]);
 
 const PROFILE_KEYS = [
@@ -40,7 +45,13 @@ const PROFILE_KEYS = [
   'scientistKilledByTvman',
   'gman4KilledAny',
   'speakermanAchievementUnlocked',
+  'ydJuggByTvman',
+  'ydDetainerAny',
+  'ydDamageAny',
+  'ydSciByTvman',
+  'yourDoomQuestUnlocked',
   'playtimeSeconds',
+  'charMastery',
   'claimedGrantIds',
   'schemaVersion',
   'createdAt',
@@ -65,7 +76,7 @@ function isValidPlayerProfile(data: Record<string, unknown>, targetId: string): 
   if (!isValidId(data.ownerId) || data.ownerId !== targetId) return false;
   if (!Array.isArray(data.linkedGameIds) || data.linkedGameIds.length > 5) return false;
   if (typeof data.coins !== 'number' || !Number.isInteger(data.coins) || data.coins < 0 || data.coins > 1_000_000_000) return false;
-  if (!Array.isArray(data.unlockedChars) || data.unlockedChars.length < 2 || data.unlockedChars.length > 16) return false;
+  if (!Array.isArray(data.unlockedChars) || data.unlockedChars.length < 2 || data.unlockedChars.length > 20) return false;
   if (!data.unlockedChars.every((c) => typeof c === 'string' && VALID_CHARS.has(c))) return false;
   if (!data.unlockedChars.includes('videotaper') || !data.unlockedChars.includes('brute')) return false;
   if (typeof data.customNickname !== 'string' || data.customNickname.length > 20) return false;
@@ -76,7 +87,13 @@ function isValidPlayerProfile(data: Record<string, unknown>, targetId: string): 
   if (typeof data.scientistKilledByTvman !== 'number' || !Number.isInteger(data.scientistKilledByTvman) || data.scientistKilledByTvman < 0 || data.scientistKilledByTvman > 1_000_000) return false;
   if (typeof data.gman4KilledAny !== 'number' || !Number.isInteger(data.gman4KilledAny) || data.gman4KilledAny < 0 || data.gman4KilledAny > 1_000_000) return false;
   if (typeof data.speakermanAchievementUnlocked !== 'boolean') return false;
+  if (typeof data.ydJuggByTvman !== 'number' || !Number.isInteger(data.ydJuggByTvman) || data.ydJuggByTvman < 0 || data.ydJuggByTvman > 1_000_000) return false;
+  if (typeof data.ydDetainerAny !== 'number' || !Number.isInteger(data.ydDetainerAny) || data.ydDetainerAny < 0 || data.ydDetainerAny > 1_000_000) return false;
+  if (typeof data.ydDamageAny !== 'number' || !Number.isInteger(data.ydDamageAny) || data.ydDamageAny < 0 || data.ydDamageAny > 1_000_000_000) return false;
+  if (typeof data.ydSciByTvman !== 'number' || !Number.isInteger(data.ydSciByTvman) || data.ydSciByTvman < 0 || data.ydSciByTvman > 1_000_000) return false;
+  if (typeof data.yourDoomQuestUnlocked !== 'boolean') return false;
   if (typeof data.playtimeSeconds !== 'number' || !Number.isInteger(data.playtimeSeconds) || data.playtimeSeconds < 0) return false;
+  if (!data.charMastery || typeof data.charMastery !== 'object' || Array.isArray(data.charMastery) || Object.keys(data.charMastery).length > 20) return false;
   if (!Array.isArray(data.claimedGrantIds) || data.claimedGrantIds.length > 100) return false;
   if (data.schemaVersion !== 1) return false;
   if (typeof data.createdAt !== 'number' || typeof data.updatedAt !== 'number') return false;
@@ -119,6 +136,11 @@ function canUpdateUser(
       (prev.scientistKilledByTvman === undefined || (next.scientistKilledByTvman as number) >= (prev.scientistKilledByTvman as number)) &&
       (prev.gman4KilledAny === undefined || (next.gman4KilledAny as number) >= (prev.gman4KilledAny as number)) &&
       (!prev.speakermanAchievementUnlocked || Boolean(next.speakermanAchievementUnlocked)) &&
+      (prev.ydJuggByTvman === undefined || (next.ydJuggByTvman as number) >= (prev.ydJuggByTvman as number)) &&
+      (prev.ydDetainerAny === undefined || (next.ydDetainerAny as number) >= (prev.ydDetainerAny as number)) &&
+      (prev.ydDamageAny === undefined || (next.ydDamageAny as number) >= (prev.ydDamageAny as number)) &&
+      (prev.ydSciByTvman === undefined || (next.ydSciByTvman as number) >= (prev.ydSciByTvman as number)) &&
+      (!prev.yourDoomQuestUnlocked || Boolean(next.yourDoomQuestUnlocked)) &&
       (next.playtimeSeconds as number) >= (prev.playtimeSeconds as number)
     );
   }
@@ -146,7 +168,13 @@ const validDoc: Record<string, unknown> = {
   scientistKilledByTvman: 2,
   gman4KilledAny: 3,
   speakermanAchievementUnlocked: false,
+  ydJuggByTvman: 4,
+  ydDetainerAny: 5,
+  ydDamageAny: 8000,
+  ydSciByTvman: 20,
+  yourDoomQuestUnlocked: false,
   playtimeSeconds: 783,
+  charMastery: { tvman: 3000 },
   claimedGrantIds: ['restore_20261205_guest_vlpr59zipjz'],
   schemaVersion: 1,
   createdAt: SERVER_TIME,
@@ -186,6 +214,20 @@ const assertions: Array<[string, boolean]> = [
   [
     '17. Speakerman quest counter rollback denied for owner',
     canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, speakermanDamage: 100 }) === false,
+  ],
+  [
+    '18. drillman & watchman_tvman allowlisted with Your Doom counters',
+    canUpdateUser(alice, 'uid_alice', validDoc, {
+      ...validDoc,
+      unlockedChars: ['videotaper', 'brute', 'titan', 'drillman', 'watchman_tvman'],
+      ydJuggByTvman: 10,
+      ydSciByTvman: 75,
+      yourDoomQuestUnlocked: true,
+    }) === true,
+  ],
+  [
+    '19. Your Doom quest counter rollback denied for owner',
+    canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, ydDamageAny: 100 }) === false,
   ],
 ];
 

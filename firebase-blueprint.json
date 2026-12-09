@@ -22,7 +22,7 @@
         },
         "unlockedChars": {
           "type": "array",
-          "description": "Bounded allowlisted list (2 to 16) of unlocked playable CharacterId strings."
+          "description": "Bounded allowlisted list (2 to 20) of unlocked playable CharacterId strings."
         },
         "customNickname": {
           "type": "string",
@@ -134,6 +134,26 @@
           "type": "boolean",
           "description": "Whether the G-Boss quest is completed or skipped."
         },
+        "ydJuggByTvman": {
+          "type": "integer",
+          "description": "Astro Juggernaut victories as Upgrade Titan TV Man for Your Doom quest (10 target)."
+        },
+        "ydDetainerAny": {
+          "type": "integer",
+          "description": "Astro Deteiner victories as any character for Your Doom quest (10 target)."
+        },
+        "ydDamageAny": {
+          "type": "integer",
+          "description": "Cumulative damage dealt as any character for Your Doom quest (20,000 target)."
+        },
+        "ydSciByTvman": {
+          "type": "integer",
+          "description": "Skibidi Scientist victories as Upgrade Titan TV Man for Your Doom quest (75 target)."
+        },
+        "yourDoomQuestUnlocked": {
+          "type": "boolean",
+          "description": "Whether the Your Doom quest is completed (unlocks Watch Man Of TV Man)."
+        },
         "playtimeSeconds": {
           "type": "integer",
           "description": "Cumulative active playtime in seconds (3600 unlocks Titan Clock Man)."
@@ -193,6 +213,11 @@
         "gbSciByUsc",
         "gbSkullByMafia",
         "gBossQuestUnlocked",
+        "ydJuggByTvman",
+        "ydDetainerAny",
+        "ydDamageAny",
+        "ydSciByTvman",
+        "yourDoomQuestUnlocked",
         "playtimeSeconds",
         "charMastery",
         "claimedGrantIds",
@@ -244,7 +269,7 @@
         },
         "units": {
           "type": "array",
-          "description": "Bounded allowlisted list (max 16) of CharacterId strings to unlock."
+          "description": "Bounded allowlisted list (max 20) of CharacterId strings to unlock."
         },
         "createdBy": {
           "type": "string",

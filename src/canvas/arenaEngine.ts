@@ -47,6 +47,7 @@ import {
   drawSpeakerKnifeProjectile,
   drawTvmanTeleportPortalAndArm,
   drawUpgradeScientistTeleportGrab,
+  drawWatchmanClawsProjectile,
   drawWatchmanSwordProjectile,
   getAstroUfoEmitterWorldPositions,
   getDetainerClawWorldPositions,
@@ -111,9 +112,10 @@ interface Projectile {
   coreColor: string;
   life: number;
   splashRadius?: number;
-  kind: 'orb' | 'acid' | 'bolt' | 'hammer' | 'scythe' | 'knife';
+  kind: 'orb' | 'acid' | 'bolt' | 'hammer' | 'scythe' | 'knife' | 'wm_claws';
   spinAngle?: number;
   targetKey?: TargetKey;
+  homing?: boolean;
   uncatchableByDetainer?: boolean;
   clockEffect?: 'freeze3' | 'charm10';
   eyeKnifeChecked?: boolean;
@@ -195,6 +197,11 @@ interface CoopRemotePlayer {
   gt5ShieldRushActive: boolean;
   gt5SlamPhase: number;
   drillBurrowed: boolean;
+  wmTvSlamProgress: number;
+  wmTvBlasterAnim: number;
+  wmTvCoreBeamActive: boolean;
+  wmTvRedScreenActive: boolean;
+  wmTvClawsOut: boolean;
 }
 
 interface ClockShuriken {
@@ -771,6 +778,17 @@ export class ArenaEngine {
     tickTimer: number;
   }> = [];
 
+  // Watch Man Of TV Man state
+  private pWmTvSlamTimer = 0;
+  private pWmTvSlamTriggered = false;
+  private pWmTvSlamAngle = 0;
+  private pWmTvBlasterAnim = 0;
+  private pWmTvCoreBeamTimer = 0;
+  private pWmTvCoreBeamSfx = 0;
+  private pWmTvRedScreenTimer = 0;
+  private pWmTvRedScreenTick = 0;
+  private pWmTvClawsOut = false;
+
   // Sandbox mode state
   public isSandboxMode = false;
   private sandboxEnemyKind: 'none' | 'boss' | 'dummy' | 'hero_dummy' | 'infinite_enemy' = 'none';
@@ -869,6 +887,11 @@ export class ArenaEngine {
   private oppGt5ShieldRushActive = false;
   private oppGt5SlamPhase = 0;
   private oppDrillBurrowed = false;
+  private oppWmTvSlamProgress = 0;
+  private oppWmTvBlasterAnim = 0;
+  private oppWmTvCoreBeamActive = false;
+  private oppWmTvRedScreenActive = false;
+  private oppWmTvClawsOut = false;
   private oppLastDealtHitTime = 0;
 
   // Boss state
@@ -1500,6 +1523,15 @@ export class ArenaEngine {
     this.pDrillBurrowTimer = 0;
     this.pDrillBurrowTick = 0;
     this.drillFissures = [];
+    this.pWmTvSlamTimer = 0;
+    this.pWmTvSlamTriggered = false;
+    this.pWmTvSlamAngle = 0;
+    this.pWmTvBlasterAnim = 0;
+    this.pWmTvCoreBeamTimer = 0;
+    this.pWmTvCoreBeamSfx = 0;
+    this.pWmTvRedScreenTimer = 0;
+    this.pWmTvRedScreenTick = 0;
+    this.pWmTvClawsOut = false;
     this.pScreenImmunityTextCd = 0;
     this.eGeneralStunTimer = 0;
     this.allyGeneralStunTimer = 0;
@@ -2542,6 +2574,7 @@ export class ArenaEngine {
       this.pClockTimeStopTimer > 0 ||
       this.pTvmanCoreLaserTimer > 0 ||
       this.pTvmanScreenFreezeMainTimer > 0 ||
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0);
 
     let slowFactor = 1;
@@ -3282,10 +3315,12 @@ export class ArenaEngine {
     const hero = CHARACTERS[charId];
     if (!hero) return;
     this.charId = charId;
-    this.pHp = hero.maxHp;
-    this.pMaxHp = hero.maxHp;
-    this.pShield = hero.maxShield;
-    this.pMaxShield = hero.maxShield;
+    const effMaxHp = getEffectiveHeroMaxHp(charId, hero.maxHp, this.charMastery);
+    const effMaxShield = getEffectiveHeroMaxShield(charId, hero.maxShield, this.charMastery);
+    this.pHp = effMaxHp;
+    this.pMaxHp = effMaxHp;
+    this.pShield = effMaxShield;
+    this.pMaxShield = effMaxShield;
     this.pRadius = hero.radius;
     this.pHitFlash = 0;
     this.pSwing = 0;
@@ -3293,7 +3328,7 @@ export class ArenaEngine {
     this.pCastAnim = 0;
     this.pDashTimer = 0;
     this.pFlameTimer = 0;
-    this.pScaleMultiplier = charId === 'upgrade_scientist' ? 1.3 : charId === 'gt5' ? 1.5 : 1;
+    this.pScaleMultiplier = getEffectiveHeroScale(charId, this.charMastery);
     this.pStompTimer = 0;
     this.pStompExecuted = false;
     this.pCoreLaserSlowTimer = 0;
@@ -3415,6 +3450,15 @@ export class ArenaEngine {
     this.pDrillBurrowTimer = 0;
     this.pDrillBurrowTick = 0;
     this.drillFissures = [];
+    this.pWmTvSlamTimer = 0;
+    this.pWmTvSlamTriggered = false;
+    this.pWmTvSlamAngle = 0;
+    this.pWmTvBlasterAnim = 0;
+    this.pWmTvCoreBeamTimer = 0;
+    this.pWmTvCoreBeamSfx = 0;
+    this.pWmTvRedScreenTimer = 0;
+    this.pWmTvRedScreenTick = 0;
+    this.pWmTvClawsOut = false;
     for (const p of this.projectiles) {
       if (p.uscFrozen) {
         const ang = Math.atan2(p.vy, p.vx) || 0;
@@ -3779,10 +3823,12 @@ export class ArenaEngine {
     this.px = opts.isHost ? ARENA_W / 2 - 280 : ARENA_W / 2 + 280;
     this.py = ARENA_H / 2;
     this.pAngle = opts.isHost ? 0 : Math.PI;
-    this.pHp = myHero.maxHp * PVP_HP_MULT;
-    this.pMaxHp = myHero.maxHp * PVP_HP_MULT;
-    this.pShield = myHero.maxShield * PVP_HP_MULT;
-    this.pMaxShield = myHero.maxShield * PVP_HP_MULT;
+    const myEffMaxHp = getEffectiveHeroMaxHp(opts.myCharId, myHero.maxHp, this.charMastery);
+    const myEffMaxShield = getEffectiveHeroMaxShield(opts.myCharId, myHero.maxShield, this.charMastery);
+    this.pHp = myEffMaxHp * PVP_HP_MULT;
+    this.pMaxHp = myEffMaxHp * PVP_HP_MULT;
+    this.pShield = myEffMaxShield * PVP_HP_MULT;
+    this.pMaxShield = myEffMaxShield * PVP_HP_MULT;
 
     this.ex = opts.isHost ? ARENA_W / 2 + 280 : ARENA_W / 2 - 280;
     this.ey = ARENA_H / 2;
@@ -3805,8 +3851,7 @@ export class ArenaEngine {
     this.oppIsFlaming = false;
     this.oppSoundScreenActive = false;
     this.oppRtxActive = false;
-    this.oppScaleMultiplier =
-      opts.opponentCharId === 'upgrade_scientist' ? 1.3 : opts.opponentCharId === 'gt5' ? 1.5 : 1;
+    this.oppScaleMultiplier = getEffectiveHeroScale(opts.opponentCharId);
     this.oppStompProgress = 0;
     this.oppCoreLaserActive = false;
     this.oppTitanBattleMode = false;
@@ -3843,6 +3888,12 @@ export class ArenaEngine {
     this.oppGt5LaserActive = false;
     this.oppGt5ShieldRushActive = false;
     this.oppGt5SlamPhase = 0;
+    this.oppDrillBurrowed = false;
+    this.oppWmTvSlamProgress = 0;
+    this.oppWmTvBlasterAnim = 0;
+    this.oppWmTvCoreBeamActive = false;
+    this.oppWmTvRedScreenActive = false;
+    this.oppWmTvClawsOut = false;
 
     this.camX = (this.px + this.ex) / 2;
     this.camY = (this.py + this.ey) / 2;
@@ -3933,6 +3984,16 @@ export class ArenaEngine {
     if (typeof state.gt5ShieldRushActive === 'boolean') this.oppGt5ShieldRushActive = state.gt5ShieldRushActive;
     if (typeof state.gt5SlamPhase === 'number') this.oppGt5SlamPhase = state.gt5SlamPhase;
     if (typeof state.drillBurrowed === 'boolean') this.oppDrillBurrowed = state.drillBurrowed;
+    if (typeof state.wmTvSlamProgress === 'number') this.oppWmTvSlamProgress = state.wmTvSlamProgress;
+    if (typeof state.wmTvBlasterAnim === 'number') this.oppWmTvBlasterAnim = state.wmTvBlasterAnim;
+    if (typeof state.wmTvCoreBeamActive === 'boolean') this.oppWmTvCoreBeamActive = state.wmTvCoreBeamActive;
+    if (typeof state.wmTvRedScreenActive === 'boolean') {
+      if (state.wmTvRedScreenActive && !this.oppWmTvRedScreenActive) {
+        this.sfx.playTvScreen({ duration: 7.0, gain: 0.55 });
+      }
+      this.oppWmTvRedScreenActive = state.wmTvRedScreenActive;
+    }
+    if (typeof state.wmTvClawsOut === 'boolean') this.oppWmTvClawsOut = state.wmTvClawsOut;
   }
 
   public applyRemoteEvent(event: any) {
@@ -4175,8 +4236,7 @@ export class ArenaEngine {
           castAnim: 0,
           soundScreenActive: false,
           rtxActive: false,
-          scaleMultiplier:
-            pl.character === 'upgrade_scientist' ? 1.3 : pl.character === 'gt5' ? 1.5 : 1,
+          scaleMultiplier: getEffectiveHeroScale(pl.character),
           stompProgress: 0,
           coreLaserActive: false,
           titanBattleMode: false,
@@ -4215,6 +4275,11 @@ export class ArenaEngine {
           gt5ShieldRushActive: false,
           gt5SlamPhase: 0,
           drillBurrowed: false,
+          wmTvSlamProgress: 0,
+          wmTvBlasterAnim: 0,
+          wmTvCoreBeamActive: false,
+          wmTvRedScreenActive: false,
+          wmTvClawsOut: false,
         });
       }
     });
@@ -4326,6 +4391,16 @@ export class ArenaEngine {
     if (typeof state.gt5ShieldRushActive === 'boolean') peer.gt5ShieldRushActive = state.gt5ShieldRushActive;
     if (typeof state.gt5SlamPhase === 'number') peer.gt5SlamPhase = state.gt5SlamPhase;
     if (typeof state.drillBurrowed === 'boolean') peer.drillBurrowed = state.drillBurrowed;
+    if (typeof state.wmTvSlamProgress === 'number') peer.wmTvSlamProgress = state.wmTvSlamProgress;
+    if (typeof state.wmTvBlasterAnim === 'number') peer.wmTvBlasterAnim = state.wmTvBlasterAnim;
+    if (typeof state.wmTvCoreBeamActive === 'boolean') peer.wmTvCoreBeamActive = state.wmTvCoreBeamActive;
+    if (typeof state.wmTvRedScreenActive === 'boolean') {
+      if (state.wmTvRedScreenActive && !peer.wmTvRedScreenActive) {
+        this.sfx.playTvScreen({ duration: 7.0, gain: 0.35 });
+      }
+      peer.wmTvRedScreenActive = state.wmTvRedScreenActive;
+    }
+    if (typeof state.wmTvClawsOut === 'boolean') peer.wmTvClawsOut = state.wmTvClawsOut;
   }
 
   public applyCoopBossSync(state: any) {
@@ -5275,6 +5350,11 @@ export class ArenaEngine {
       drillBurrowed: peer.character === 'drillman' && peer.drillBurrowed,
       drillPunching: peer.character === 'drillman' && peer.attackKind === 'drill_punch' && peer.swing > 0,
       drillCoreBeamActive: peer.character === 'drillman' && peer.attackKind === 'drill_core_beam' && peer.castAnim > 0,
+      wmTvSlamProgress: peer.character === 'watchman_tvman' ? peer.wmTvSlamProgress : 0,
+      wmTvBlasterAnim: peer.character === 'watchman_tvman' ? peer.wmTvBlasterAnim : 0,
+      wmTvCoreBeamActive: peer.character === 'watchman_tvman' && peer.wmTvCoreBeamActive,
+      wmTvRedScreenActive: peer.character === 'watchman_tvman' && peer.wmTvRedScreenActive,
+      wmTvClawsOut: peer.character === 'watchman_tvman' && peer.wmTvClawsOut,
     };
   }
 
@@ -5346,7 +5426,9 @@ export class ArenaEngine {
       tvmanCoreLaserActive: this.pvpOpponentCharId === 'tvman' && this.oppTvmanCoreLaserActive,
       tvmanSpinActive: this.pvpOpponentCharId === 'tvman' && this.oppTvmanSpinActive,
       tvmanClawAbsorb:
-        this.pvpOpponentCharId === 'tvman' || this.pvpOpponentCharId === 'injured_tvman'
+        this.pvpOpponentCharId === 'tvman' ||
+        this.pvpOpponentCharId === 'injured_tvman' ||
+        this.pvpOpponentCharId === 'watchman_tvman'
           ? this.oppTvmanClawAbsorb
           : 0,
       speakerCoreLaserActive: (this.pvpOpponentCharId === 'speakerman' || this.pvpOpponentCharId === 'injured_speakerman') && this.oppSpeakerCoreLaserActive,
@@ -5378,6 +5460,11 @@ export class ArenaEngine {
         this.pvpOpponentCharId === 'drillman' &&
         this.oppAttackKind === 'drill_core_beam' &&
         this.oppCastAnim > 0,
+      wmTvSlamProgress: this.pvpOpponentCharId === 'watchman_tvman' ? this.oppWmTvSlamProgress : 0,
+      wmTvBlasterAnim: this.pvpOpponentCharId === 'watchman_tvman' ? this.oppWmTvBlasterAnim : 0,
+      wmTvCoreBeamActive: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvCoreBeamActive,
+      wmTvRedScreenActive: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvRedScreenActive,
+      wmTvClawsOut: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvClawsOut,
       alphaOverride: this.pvpOpponentCharId === 'gt5' && this.oppGt5Invisible ? 0 : 1,
     };
   }
@@ -5745,6 +5832,10 @@ export class ArenaEngine {
       if (slot === 7 && this.pTvmanAbsorbTimer > 0) return;
     }
 
+    if (this.charId === 'watchman_tvman') {
+      if (slot === 8 && this.pTvmanAbsorbTimer > 0) return;
+    }
+
     if (this.charId === 'clockman' && slot === 5 && this.clockShurikens.length >= 6) {
       this.spawnFloatingText(this.px, this.py - 56, '✴️ ЛИМИТ СЮРИКЕНОВ (6/6)!', '#facc15', true);
       return;
@@ -5778,7 +5869,15 @@ export class ArenaEngine {
       !(this.charId === 'gt5' && !this.pGt5BattleMode && (slot === 3 || slot === 5)) &&
       !(this.charId === 'gt5' && this.pGt5BattleMode && (slot === 2 || slot === 3))
     ) {
-      activeCooldowns[slot] = skill.cooldown;
+      let effectiveCd = skill.cooldown;
+      if (
+        this.charId === 'watchman_tvman' &&
+        slot === 2 &&
+        hasMasteryPerk('watchman_tvman', getCharacterMasteryXp('watchman_tvman', this.charMastery), 100)
+      ) {
+        effectiveCd = 5.0;
+      }
+      activeCooldowns[slot] = effectiveCd;
     }
     this.cooldowns = [...activeCooldowns];
 
@@ -8091,6 +8190,189 @@ export class ArenaEngine {
         });
         this.spawnFloatingText(this.px, this.py - 72, '🌋 РАЗЛОМ ЧЕРЕЗ ВСЮ КАРТУ!', '#fb923c', true);
       }
+    } else if (this.charId === 'watchman_tvman') {
+      if (slot === 0) {
+        // Меч - 375 урона (кд 2.3с)
+        this.sfx.hammerHit();
+        this.pAttackKind = 'wm_tv_sword';
+        this.pSwing = 1;
+        this.screenShake = Math.min(14, this.screenShake + 6);
+        this.spawnMeleeSlash(aimAngle, 200, '#a855f7', 375, 440, true);
+      } else if (slot === 1) {
+        // Размашистый меч - 2с летит в пол, светится фиолетовым и взрывается на 900 урона (кд 7с)
+        this.sfx.dash();
+        this.pWmTvSlamTimer = 2.0;
+        this.pWmTvSlamTriggered = false;
+        this.pWmTvSlamAngle = aimAngle;
+        this.pAttackKind = 'wm_tv_sweep';
+        this.pSwing = 1;
+        this.spawnFloatingText(this.px, this.py - 78, '⚔️ ГИГАНТСКИЙ ЗАМАХ (2с)!', '#d946ef', true);
+      } else if (slot === 2) {
+        // Выстрел с бластерами - фиолетовый орб с бластера на правой руке (1050 урона, кд 10с / 5с на 100 мастери)
+        this.pWmTvBlasterAnim = 1;
+        this.pAttackKind = 'wm_tv_blaster';
+        this.pCastAnim = 1;
+        this.sfx.laser(0.45);
+        this.sfx.orb();
+        const opts = this.getPlayerSpriteOpts();
+        const hands = getHeroHandWorldPositions(
+          'watchman_tvman',
+          this.px,
+          this.py,
+          this.pRadius * this.pScaleMultiplier,
+          opts
+        );
+        const muzzle = hands[1] ?? core;
+        const orbAngle = this.autoAim ? Math.atan2(nearest.y - muzzle.y, nearest.x - muzzle.x) : aimAngle;
+        this.pushPlayerProjectile({
+          fromPlayer: true,
+          x: muzzle.x + Math.cos(orbAngle) * 16,
+          y: muzzle.y + Math.sin(orbAngle) * 16,
+          vx: Math.cos(orbAngle) * 840,
+          vy: Math.sin(orbAngle) * 840,
+          radius: 28,
+          damage: 1050,
+          knockback: 540,
+          color: '#a855f7',
+          coreColor: '#f3e8ff',
+          life: 2.4,
+          splashRadius: 120,
+          kind: 'orb',
+        });
+        this.spawnBurst(muzzle.x, muzzle.y, '#c084fc', 16);
+        this.spawnFloatingText(this.px, this.py - 76, '💥 БЛАСТЕР (1050)!', '#c084fc', true);
+      } else if (slot === 3) {
+        // Выстрел ядром - фиолетовый орб на 75 урона (кд 1.5с)
+        this.pAttackKind = 'wm_tv_core_shot';
+        this.pCastAnim = 0.85;
+        this.sfx.orb();
+        const orbAngle = this.autoAim ? Math.atan2(nearest.y - core.y, nearest.x - core.x) : aimAngle;
+        this.pushPlayerProjectile({
+          fromPlayer: true,
+          x: core.x + Math.cos(orbAngle) * 16,
+          y: core.y + Math.sin(orbAngle) * 16,
+          vx: Math.cos(orbAngle) * 780,
+          vy: Math.sin(orbAngle) * 780,
+          radius: 17,
+          damage: 75,
+          knockback: 260,
+          color: '#9333ea',
+          coreColor: '#f5d0fe',
+          life: 2.3,
+          splashRadius: 72,
+          kind: 'orb',
+        });
+        this.spawnBurst(core.x, core.y, '#a855f7', 10);
+      } else if (slot === 4) {
+        // Щит - фиолетовый щит на 250 хп (275 на 25 мастери)
+        const shieldMult = this.isPvpMode ? 6 : 1;
+        const shieldAmt = getEffectiveHeroMaxShield('watchman_tvman', 250, this.charMastery) * shieldMult;
+        this.pMaxShield = Math.max(this.pMaxShield, shieldAmt);
+        this.pShield = shieldAmt;
+        this.pAttackKind = 'wm_tv_shield';
+        this.pCastAnim = 0.7;
+        this.sfx.shield();
+        this.shockwaves.push({
+          x: this.px,
+          y: this.py,
+          radius: 26,
+          maxRadius: 155,
+          color: '#a855f7',
+          life: 0.34,
+          maxLife: 0.34,
+        });
+        this.spawnBurst(this.px, this.py, '#c084fc', 16);
+        this.spawnFloatingText(this.px, this.py - 78, `🛡️ ЩИТ +${Math.round(shieldAmt)}`, '#d8b4fe', true);
+      } else if (slot === 5) {
+        // Луч ядра - фиолетовый луч 262.5 dps в течение 5 секунд (кд 30с)
+        this.pWmTvCoreBeamTimer = 5.0;
+        this.pWmTvCoreBeamSfx = 0.85;
+        this.pAttackKind = 'wm_tv_core_beam';
+        this.pCastAnim = 1;
+        this.sfx.laser(1.0);
+        this.spawnSustainedBeam({
+          fromPlayer: true,
+          emitterIndex: 0,
+          getOrigin: () => this.getPlayerCorePos(),
+          angle: aimAngle,
+          length: 1420,
+          width: 34,
+          color: '#a855f7',
+          followOwnerAim: true,
+          trackRate: 0,
+          duration: 5.0,
+          ticks: 50,
+          damagePerTick: 26.25,
+          knockbackPerTick: 14,
+          tag: 'wm_tv_core_beam',
+        });
+        this.spawnFloatingText(this.px, this.py - 80, '⚡ ЛУЧ ЯДРА (262.5/с × 5с)!', '#c084fc', true);
+      } else if (slot === 6) {
+        // Красный экран - 4 экрана на 7с, 75/с всем врагам на карте, стоп обоим, но игрок может атаковать (кд 15с)
+        this.pWmTvRedScreenTimer = 7.0;
+        this.pWmTvRedScreenTick = 0.01;
+        this.pAttackKind = 'wm_tv_red_screen';
+        this.pCastAnim = 1;
+        this.sfx.playTvScreen({ duration: 7.0, gain: 0.65 });
+        this.screenShake = Math.min(14, this.screenShake + 8);
+        this.shockwaves.push({
+          x: this.px,
+          y: this.py,
+          radius: 30,
+          maxRadius: 560,
+          color: '#ef4444',
+          life: 0.5,
+          maxLife: 0.5,
+        });
+        this.spawnFloatingText(this.px, this.py - 82, '🟥 КРАСНЫЙ ЭКРАН (75/с × 7с)!', '#ef4444', true);
+      } else if (slot === 7) {
+        // Клешни с плеч - самонаводка, 450 урона при попадании (кд 6с)
+        this.pWmTvClawsOut = true;
+        this.pAttackKind = 'wm_tv_claws';
+        this.pCastAnim = 0.85;
+        this.sfx.dash();
+        const clawOrigin = {
+          x: this.px + Math.cos(aimAngle) * (this.pRadius * 0.4),
+          y: this.py - this.pRadius * 0.65 + Math.sin(aimAngle) * (this.pRadius * 0.4),
+        };
+        const clawAng = this.autoAim ? Math.atan2(nearest.y - clawOrigin.y, nearest.x - clawOrigin.x) : aimAngle;
+        this.pushPlayerProjectile({
+          fromPlayer: true,
+          x: clawOrigin.x,
+          y: clawOrigin.y,
+          vx: Math.cos(clawAng) * 720,
+          vy: Math.sin(clawAng) * 720,
+          radius: 48,
+          damage: 450,
+          knockback: 380,
+          color: '#c084fc',
+          coreColor: '#f3e8ff',
+          life: 5.5,
+          kind: 'wm_claws',
+          homing: true,
+          targetKey: nearest?.key,
+          uncatchableByDetainer: true,
+        });
+        this.spawnBurst(clawOrigin.x, clawOrigin.y, '#c084fc', 12);
+        this.spawnFloatingText(this.px, this.py - 78, '🦾 КЛЕШНИ (450)!', '#d8b4fe', true);
+      } else if (slot === 8) {
+        // Поглощение ядром — активный щит ядра на 4.5с (хил от вражеских лазеров) [кд 11с]
+        this.pTvmanAbsorbTimer = 4.5;
+        this.pTvmanClawAbsorbTimer = Math.max(this.pTvmanClawAbsorbTimer, 0.35);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.55);
+        this.sfx.shield();
+        this.shockwaves.push({
+          x: core.x,
+          y: core.y,
+          radius: 16,
+          maxRadius: 96,
+          color: '#4ade80',
+          life: 0.28,
+          maxLife: 0.28,
+        });
+        this.spawnBurst(core.x, core.y, '#4ade80', 14);
+        this.spawnFloatingText(this.px, this.py - 60, '🛡️ ПОГЛОЩЕНИЕ ЯДРОМ (4.5с)!', '#4ade80', true);
+      }
     }
 
     this.emitHud();
@@ -8724,7 +9006,7 @@ export class ArenaEngine {
       tvmanCoreLaserActive: (this.charId === 'tvman' || this.charId === 'injured_tvman') && this.pTvmanCoreLaserTimer > 0,
       tvmanSpinActive: this.charId === 'tvman' && this.pTvmanSpinTimer > 0,
       tvmanClawAbsorb:
-        this.charId === 'tvman'
+        this.charId === 'tvman' || this.charId === 'watchman_tvman'
           ? this.pTvmanAbsorbTimer > 0
             ? 1
             : Math.min(1, this.pTvmanClawAbsorbTimer / 0.32)
@@ -8779,6 +9061,16 @@ export class ArenaEngine {
       drillBurrowed: this.charId === 'drillman' && this.pDrillBurrowTimer > 0,
       drillPunching: this.charId === 'drillman' && this.pDrillPunchTimer > 0,
       drillCoreBeamActive: this.charId === 'drillman' && this.pDrillCoreBeamTimer > 0,
+      wmTvSlamProgress:
+        this.charId === 'watchman_tvman' && this.pWmTvSlamTimer > 0
+          ? Math.max(0.01, Math.min(1, (2.0 - this.pWmTvSlamTimer) / 2.0))
+          : 0,
+      wmTvBlasterAnim: this.charId === 'watchman_tvman' ? this.pWmTvBlasterAnim : 0,
+      wmTvCoreBeamActive: this.charId === 'watchman_tvman' && this.pWmTvCoreBeamTimer > 0,
+      wmTvRedScreenActive: this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0,
+      wmTvClawsOut:
+        this.charId === 'watchman_tvman' &&
+        (this.pWmTvClawsOut || (this.cooldowns[7] ?? 0) > 0.05),
     };
   }
 
@@ -10214,7 +10506,7 @@ export class ArenaEngine {
   private isPlayerAbsorbingLasers(): boolean {
     if (this.activeBossSummonTarget || this.activeBossArmDroneTarget) return false;
     return (
-      (this.charId === 'tvman' && this.pTvmanAbsorbTimer > 0) ||
+      ((this.charId === 'tvman' || this.charId === 'watchman_tvman') && this.pTvmanAbsorbTimer > 0) ||
       ((this.charId === 'injured_tvman' || this.charId === 'injured_titan') && this.pInjuredAbsorbActive) ||
       (this.charId === 'executioner' && this.pExecEnergyBlockActive)
     );
@@ -10441,7 +10733,7 @@ export class ArenaEngine {
         this.spawnBurst(this.ex, this.ey, '#fbbf24', 34);
       }
       if (!this.isSandboxMode && !this.isPvpMode && !this.isInfiniteMode) {
-        const bossXp = BOSS_KILL_MASTERY_XP[this.enemyId] ?? 0;
+        const bossXp = BOSS_KILL_MASTERY_XP[this.enemyId] ?? 150;
         if (bossXp > 0) {
           this.awardMasteryXp(this.charId, bossXp, this.ex, this.ey - this.eRadius - 44);
         }
@@ -11103,6 +11395,11 @@ export class ArenaEngine {
           gt5ShieldRushActive: myOpts.gt5ShieldRushActive,
           gt5SlamPhase: myOpts.gt5SlamPhase,
           drillBurrowed: myOpts.drillBurrowed,
+          wmTvSlamProgress: myOpts.wmTvSlamProgress,
+          wmTvBlasterAnim: myOpts.wmTvBlasterAnim,
+          wmTvCoreBeamActive: myOpts.wmTvCoreBeamActive,
+          wmTvRedScreenActive: myOpts.wmTvRedScreenActive,
+          wmTvClawsOut: myOpts.wmTvClawsOut,
         });
       }
 
@@ -11337,6 +11634,11 @@ export class ArenaEngine {
           gt5ShieldRushActive: myOpts.gt5ShieldRushActive,
           gt5SlamPhase: myOpts.gt5SlamPhase,
           drillBurrowed: myOpts.drillBurrowed,
+          wmTvSlamProgress: myOpts.wmTvSlamProgress,
+          wmTvBlasterAnim: myOpts.wmTvBlasterAnim,
+          wmTvCoreBeamActive: myOpts.wmTvCoreBeamActive,
+          wmTvRedScreenActive: myOpts.wmTvRedScreenActive,
+          wmTvClawsOut: myOpts.wmTvClawsOut,
         });
       }
     }
@@ -11445,7 +11747,7 @@ export class ArenaEngine {
       this.pAngle = Math.atan2(nearest.y - this.py, nearest.x - this.px);
     }
 
-    let currentSpeed = hero.speed;
+    let currentSpeed = getEffectiveHeroBaseSpeed(this.charId, hero.speed, this.charMastery);
     if (this.pPvpSlowTimer > 0) {
       this.pPvpSlowTimer = Math.max(0, this.pPvpSlowTimer - dt);
       currentSpeed *= this.pPvpSlowMult;
@@ -11832,7 +12134,7 @@ export class ArenaEngine {
       }
       currentSpeed *= 0.15;
     } else {
-      this.pScaleMultiplier = this.charId === 'upgrade_scientist' ? 1.3 : this.charId === 'gt5' ? 1.5 : 1;
+      this.pScaleMultiplier = getEffectiveHeroScale(this.charId, this.charMastery);
     }
 
     if (this.pSoundScreenTimer > 0) {
@@ -12048,7 +12350,11 @@ export class ArenaEngine {
       }
     }
 
-    if (this.charId === 'tvman' && this.pTvmanAbsorbTimer > 0 && Math.random() < 0.45) {
+    if (
+      (this.charId === 'tvman' || this.charId === 'watchman_tvman') &&
+      this.pTvmanAbsorbTimer > 0 &&
+      Math.random() < 0.45
+    ) {
       const corePt = this.getPlayerCorePos();
       const ang = Math.random() * Math.PI * 2;
       const d = 24 + Math.random() * 20;
@@ -13670,7 +13976,101 @@ export class ArenaEngine {
       }
     }
 
-    if (this.isDoomPlayerLocked()) {
+    if (this.charId === 'watchman_tvman') {
+      if (this.pWmTvBlasterAnim > 0) {
+        this.pWmTvBlasterAnim = Math.max(0, this.pWmTvBlasterAnim - dt * 2.8);
+      }
+      if (this.pWmTvCoreBeamTimer > 0) {
+        this.pWmTvCoreBeamTimer = Math.max(0, this.pWmTvCoreBeamTimer - dt);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.72);
+        this.pAttackKind = 'wm_tv_core_beam';
+        this.pWmTvCoreBeamSfx -= dt;
+        if (this.pWmTvCoreBeamSfx <= 0 && this.pWmTvCoreBeamTimer > 0.25) {
+          this.pWmTvCoreBeamSfx = 0.85;
+          this.sfx.laser(0.95);
+        }
+      }
+      if (this.pWmTvSlamTimer > 0) {
+        this.pWmTvSlamTimer = Math.max(0, this.pWmTvSlamTimer - dt);
+        this.pAttackKind = 'wm_tv_sweep';
+        this.pSwing = Math.max(this.pSwing, 0.35);
+        currentSpeed *= 0.65;
+        if (Math.random() < 0.7) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 18 + Math.random() * 44;
+          this.addParticle({
+            x: this.px + Math.cos(this.pWmTvSlamAngle) * (this.getPlayerHitRadius() * 0.95) + Math.cos(ang) * r,
+            y: this.py + Math.sin(this.pWmTvSlamAngle) * (this.getPlayerHitRadius() * 0.95) + Math.sin(ang) * r,
+            vx: Math.cos(ang) * 40,
+            vy: -45 - Math.random() * 40,
+            size: 4 + Math.random() * 3,
+            color: Math.random() > 0.4 ? '#a855f7' : '#e879f9',
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
+        if (this.pWmTvSlamTimer <= 0 && !this.pWmTvSlamTriggered) {
+          this.pWmTvSlamTriggered = true;
+          const hitDist = this.getPlayerHitRadius() * 1.1;
+          const ix = Math.max(40, Math.min(ARENA_W - 40, this.px + Math.cos(this.pWmTvSlamAngle) * hitDist));
+          const iy = Math.max(40, Math.min(ARENA_H - 40, this.py + Math.sin(this.pWmTvSlamAngle) * hitDist));
+          const blastRadius = 235;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.45);
+          this.screenShake = Math.min(20, this.screenShake + 14);
+          this.shockwaves.push({
+            x: ix,
+            y: iy,
+            radius: 26,
+            maxRadius: blastRadius + 30,
+            color: '#a855f7',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+          this.shockwaves.push({
+            x: ix,
+            y: iy,
+            radius: 16,
+            maxRadius: blastRadius * 0.72,
+            color: '#f3e8ff',
+            life: 0.32,
+            maxLife: 0.32,
+          });
+          this.spawnBurst(ix, iy, '#c084fc', 28);
+          this.spawnFloatingText(ix, iy - 54, '💥 ВЗРЫВ МЕЧА 900!', '#e879f9', true);
+          for (const t of this.getLivingTargets()) {
+            const dist = Math.hypot(t.x - ix, t.y - iy);
+            const distSelf = Math.hypot(t.x - this.px, t.y - this.py);
+            if (dist <= blastRadius + t.radius || distSelf <= blastRadius * 0.8 + t.radius) {
+              const ang = Math.atan2(t.y - iy, t.x - ix);
+              this.damageTarget(t.key, 900, Math.cos(ang) * 620, Math.sin(ang) * 620, '#a855f7');
+            }
+          }
+          this.damageBuildingsInRadius(ix, iy, blastRadius, 900);
+        }
+      }
+      if (this.pWmTvRedScreenTimer > 0) {
+        this.pWmTvRedScreenTimer = Math.max(0, this.pWmTvRedScreenTimer - dt);
+        this.pWmTvRedScreenTick -= dt;
+        if (this.pWmTvRedScreenTick <= 0) {
+          this.pWmTvRedScreenTick += 0.5;
+          for (const t of this.getLivingTargets()) {
+            this.damageTarget(t.key, 37.5, 0, 0, '#ef4444', false, { isScreen: true });
+            this.spawnFloatingText(t.x, t.y - t.radius - 18, '75/с RED', '#ef4444');
+          }
+          this.damageBuildingsInRadius(this.px, this.py, 1500, 37.5);
+          if (this.isPvpMode) {
+            this.onPvpEvent?.({
+              kind: 'pvp_slow',
+              factor: 0,
+              duration: 0.6,
+            });
+          }
+        }
+      }
+    }
+
+    if (this.isDoomPlayerLocked() || (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0)) {
       mx = 0;
       my = 0;
       currentSpeed = 0;
@@ -14076,6 +14476,7 @@ export class ArenaEngine {
       this.pTvmanScreenFreezeMainTimer > 0 ||
       this.pClockTimeStopTimer > 0 ||
       this.eClockFreezeTimer > 0 ||
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
       (this.charId === 'injured_titan' &&
         this.pInjuredTitanYouAreMineTimer > 0 &&
@@ -14097,7 +14498,7 @@ export class ArenaEngine {
               ? '#facc15'
               : this.pTvmanCoreLaserTimer > 0
                 ? '#a855f7'
-                : this.pTvmanActiveScreenMode === 'red'
+                : this.pTvmanActiveScreenMode === 'red' || (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0)
                   ? '#ef4444'
                   : '#ffffff',
           life: 0.2,
@@ -15773,6 +16174,7 @@ export class ArenaEngine {
       this.pTvmanScreenFreezeAllyTimer > 0 ||
       this.pClockTimeStopTimer > 0 ||
       this.allyClockFreezeTimer > 0 ||
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
       (this.charId === 'injured_titan' &&
         this.pInjuredTitanYouAreMineTimer > 0 &&
@@ -15794,7 +16196,7 @@ export class ArenaEngine {
               ? '#facc15'
               : this.pTvmanCoreLaserTimer > 0
                 ? '#a855f7'
-                : this.pTvmanActiveScreenMode === 'red'
+                : this.pTvmanActiveScreenMode === 'red' || (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0)
                   ? '#ef4444'
                   : '#ffffff',
           life: 0.2,
@@ -16765,6 +17167,9 @@ export class ArenaEngine {
           if (p.kind === 'scythe' && this.pExecScytheFlightState === 'flying') {
             this.pExecScytheFlightState = 'held';
           }
+          if (p.kind === 'wm_claws' && p.fromPlayer && !p.visualOnly) {
+            this.pWmTvClawsOut = false;
+          }
           this.projectiles.splice(i, 1);
           continue;
         }
@@ -16783,17 +17188,18 @@ export class ArenaEngine {
           }
         }
       }
-      if (p.kind === 'scythe' && p.fromPlayer) {
+      if ((p.kind === 'scythe' || (p.kind === 'wm_claws' && p.homing)) && p.fromPlayer) {
         const targets = this.getLivingTargets();
         const lock =
           targets.find((t) => t.key === p.targetKey) ??
           targets[0];
         if (lock) {
           const desired = Math.atan2(lock.y - p.y, lock.x - p.x);
-          const spd = Math.hypot(p.vx, p.vy) || 940;
+          const spd = Math.hypot(p.vx, p.vy) || (p.kind === 'wm_claws' ? 720 : 940);
           const cur = Math.atan2(p.vy, p.vx);
           const diff = Math.atan2(Math.sin(desired - cur), Math.cos(desired - cur));
-          const nextAng = cur + Math.sign(diff) * Math.min(Math.abs(diff), dt * 5.2);
+          const turnRate = p.kind === 'wm_claws' ? 7.2 : 5.2;
+          const nextAng = cur + Math.sign(diff) * Math.min(Math.abs(diff), dt * turnRate);
           p.vx = Math.cos(nextAng) * spd;
           p.vy = Math.sin(nextAng) * spd;
         }
@@ -16853,6 +17259,9 @@ export class ArenaEngine {
         }
         if (p.kind === 'scythe' && this.pExecScytheFlightState === 'flying') {
           this.pExecScytheFlightState = 'held';
+        }
+        if (p.kind === 'wm_claws' && p.fromPlayer && !p.visualOnly) {
+          this.pWmTvClawsOut = false;
         }
         this.projectiles.splice(i, 1);
         continue;
@@ -17030,6 +17439,12 @@ export class ArenaEngine {
                 }
                 this.spawnFloatingText(target.x, target.y - target.radius - 20, '🗡️ НОЖ ЗАСТРЯЛ! -288', '#fb7185', true);
               }
+            } else if (p.kind === 'wm_claws') {
+              this.pWmTvClawsOut = false;
+              this.sfx.hammerHit();
+              this.screenShake = Math.min(16, this.screenShake + 8);
+              this.spawnBurst(p.x, p.y, '#c084fc', 18);
+              this.spawnFloatingText(target.x, target.y - target.radius - 22, '🦾 КЛЕШНИ! -450', '#d8b4fe', true);
             } else if (p.splashRadius || p.kind === 'orb') {
               this.sfx.explosion(p.splashRadius ? 0.3 : 0.24);
             }
@@ -19846,6 +20261,14 @@ export class ArenaEngine {
           drawSpeakerKnifeProjectile(ctx, p.x, p.y, p.radius, Math.atan2(p.vy, p.vx), this.time);
           continue;
         }
+        if (p.kind === 'wm_claws') {
+          const heroEffR =
+            p.fromPlayer && this.charId === 'watchman_tvman'
+              ? this.pRadius * this.pScaleMultiplier
+              : 62 * 1.4;
+          drawWatchmanClawsProjectile(ctx, p.x, p.y, p.radius, Math.atan2(p.vy, p.vx), this.time, heroEffR);
+          continue;
+        }
 
         ctx.globalAlpha = 0.26;
         ctx.fillStyle = p.color;
@@ -19887,6 +20310,61 @@ export class ArenaEngine {
       }
     }
 
+    // Watch Man Of TV Man 4 floating red screens (active 7s, freezes + 50/sec map-wide)
+    if (
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.isPvpMode && this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvRedScreenActive)
+    ) {
+      const isLocalCast = this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0;
+      const cx = isLocalCast ? this.px : this.ex;
+      const cy = isLocalCast ? this.py : this.ey;
+      const remain = isLocalCast ? this.pWmTvRedScreenTimer : 5.0;
+      const elapsedRed = isLocalCast ? 7.0 - remain : 1.0;
+      const flyProg = Math.max(0.05, Math.min(1, elapsedRed / 0.45));
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 22);
+      const targetsRed = isLocalCast ? this.getLivingTargets() : [{ x: this.px, y: this.py }];
+      const scOffsets = [
+        { ox: -165, oy: -120 },
+        { ox: 165, oy: -120 },
+        { ox: -190, oy: 95 },
+        { ox: 190, oy: 95 },
+      ];
+      for (let idxS = 0; idxS < 4; idxS++) {
+        const off = scOffsets[idxS];
+        const sx = cx + off.ox * flyProg + Math.sin(this.time * 2.6 + idxS * 1.4) * 14;
+        const sy = cy + off.oy * flyProg + Math.cos(this.time * 2.2 + idxS * 1.9) * 12;
+        if (targetsRed.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (const tgt of targetsRed) {
+            const ang = Math.atan2(tgt.y - sy, tgt.x - sx);
+            const distP = Math.max(160, Math.hypot(tgt.x - sx, tgt.y - sy) + 120);
+            const spread = 0.19;
+            const g = ctx.createLinearGradient(sx, sy, tgt.x, tgt.y);
+            g.addColorStop(0, `rgba(239, 68, 68, ${0.4 + pulse * 0.18})`);
+            g.addColorStop(1, `rgba(220, 38, 38, ${0.06 + pulse * 0.06})`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(ang - spread) * distP, sy + Math.sin(ang - spread) * distP);
+            ctx.lineTo(sx + Math.cos(ang + spread) * distP, sy + Math.sin(ang + spread) * distP);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        drawDoomFloatingScreen(ctx, sx, sy, 32, {
+          activeRed: true,
+          hp: 100,
+          maxHp: 100,
+          hitFlash: 0,
+          time: this.time + idxS * 0.4,
+          vulnerable: false,
+          appearScale: flyProg,
+        });
+      }
+    }
+
     // Particles (culled + batched without per-particle save/restore)
     if (this.particles.length > 0) {
       for (const pt of this.particles) {
@@ -19925,6 +20403,23 @@ export class ArenaEngine {
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
       ctx.lineWidth = 5;
       ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.restore();
+    }
+
+    if (
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.isPvpMode && this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvRedScreenActive)
+    ) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 22);
+      ctx.save();
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.24, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vg.addColorStop(0, `rgba(220, 38, 38, ${0.06 + pulse * 0.05})`);
+      vg.addColorStop(1, `rgba(153, 27, 27, ${0.34 + pulse * 0.14})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = `rgba(239, 68, 68, ${0.52 + pulse * 0.22})`;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, w - 6, h - 6);
       ctx.restore();
     }
 
@@ -20466,15 +20961,24 @@ export class ArenaEngine {
       infiniteWave: this.isInfiniteMode ? this.infiniteWave : undefined,
       infiniteEnemyCount: this.isInfiniteMode ? infAliveCount : undefined,
       cooldowns: [...activeCooldowns],
-      maxCooldowns: activeSkills.map((s, idx) =>
-        this.charId === 'tvman' && idx === 5 && activeCooldowns[5] > 0 ? this.pTvmanLastCoreCd : s.cooldown
-      ),
+      maxCooldowns: activeSkills.map((s, idx) => {
+        if (this.charId === 'tvman' && idx === 5 && activeCooldowns[5] > 0) return this.pTvmanLastCoreCd;
+        if (
+          this.charId === 'watchman_tvman' &&
+          idx === 2 &&
+          hasMasteryPerk('watchman_tvman', getCharacterMasteryXp('watchman_tvman', this.charMastery), 100)
+        ) {
+          return 5.0;
+        }
+        return s.cooldown;
+      }),
       activeSkills,
       titanBattleMode: this.charId === 'titan' && this.pTitanBattleMode,
       execEnergyBlockActive: this.charId === 'executioner' && this.pExecEnergyBlockActive,
       tvmanScreenMode: this.charId === 'tvman' ? this.pTvmanScreenMode : undefined,
       tvmanSwordLost: this.charId === 'tvman' && this.pTvmanSwordLost,
-      tvmanAbsorbActive: this.charId === 'tvman' && this.pTvmanAbsorbTimer > 0,
+      tvmanAbsorbActive:
+        (this.charId === 'tvman' || this.charId === 'watchman_tvman') && this.pTvmanAbsorbTimer > 0,
       tvmanCoreChargedRemaining: this.charId === 'tvman' ? this.pTvmanCoreChargedTimer : 0,
       speakermanCoreLaserActive: this.charId === 'speakerman' && this.pSpeakerCoreLaserActive,
       speakermanJetpackActive: this.charId === 'speakerman' && this.pSpeakerJetpackTimer > 0,
@@ -20518,6 +21022,10 @@ export class ArenaEngine {
       gt5CutsceneActive: this.charId === 'gt5' && this.pGt5MissMeTimer > 0,
       drillBurrowRemaining: this.charId === 'drillman' ? this.pDrillBurrowTimer : 0,
       drillFissureCount: this.charId === 'drillman' ? this.drillFissures.length : 0,
+      wmTvRedScreenRemaining: this.charId === 'watchman_tvman' ? this.pWmTvRedScreenTimer : 0,
+      wmTvCoreBeamRemaining: this.charId === 'watchman_tvman' ? this.pWmTvCoreBeamTimer : 0,
+      wmTvSlamRemaining: this.charId === 'watchman_tvman' ? this.pWmTvSlamTimer : 0,
+      wmTvClawsOut: this.charId === 'watchman_tvman' && this.pWmTvClawsOut,
       enemyAcidStacks: this.acidDotStacks.get('main')?.length ?? 0,
       isSandbox: this.isSandboxMode,
       sandboxTimeStopped: this.isSandboxMode && this.sandboxTimeStopped,

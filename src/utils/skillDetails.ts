@@ -149,6 +149,17 @@ export const SKILL_DETAILS: Record<string, SkillMeta> = {
   drill_core_beam: { englishName: 'Core Beam', damage: '200 DPS (1.0s)' },
   drill_burrow: { englishName: 'Burrow Dig', damage: 'Stealth + 20 DPS (5s)' },
   drill_fissure: { englishName: 'Map Fissure', damage: '10 DPS (15s)' },
+
+  // Watch Man Of TV Man
+  wm_tv_sword: { englishName: 'Doom Blade', damage: '375 DMG' },
+  wm_tv_sweep: { englishName: 'Purple Greatsword Slam', damage: '900 DMG (2.0s)' },
+  wm_tv_blaster: { englishName: 'Astro Blaster', damage: '1050 DMG' },
+  wm_tv_core_shot: { englishName: 'Core Orb', damage: '75 DMG' },
+  wm_tv_shield: { englishName: 'Purple Shield', damage: '250 HP Shield' },
+  wm_tv_core_beam: { englishName: 'Core Beam', damage: '262.5 DPS (5.0s)' },
+  wm_tv_red_screen: { englishName: 'Red Screens', damage: '75 DPS All (7.0s)' },
+  wm_tv_claws: { englishName: 'Homing Claws', damage: '450 DMG' },
+  wm_tv_absorb: { englishName: 'Core Absorption', damage: 'Heal from Lasers' },
 };
 
 export function getSkillEnglishName(skillId: string, fallbackName: string): string {

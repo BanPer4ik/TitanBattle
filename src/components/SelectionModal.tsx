@@ -52,6 +52,12 @@ import {
   isGBossQuestUnlocked,
   isGt5EligibleForPurchase,
   G_BOSS_SKIP_COST,
+  loadYdJuggByTvman,
+  loadYdDetainerAny,
+  loadYdDamageAny,
+  loadYdSciByTvman,
+  isYourDoomQuestUnlocked,
+  YOUR_DOOM_SKIP_COST,
 } from '../utils/userProfile';
 import { MasteryModal } from './MasteryModal';
 import { PreviewCanvas } from './PreviewCanvas';
@@ -152,6 +158,7 @@ interface SelectionModalProps {
   onSkipInjuredSpeakermanQuest?: () => void;
   onSkipNewAllianceQuest?: () => void;
   onSkipGBossQuest?: () => void;
+  onSkipYourDoomQuest?: () => void;
   onOpenSecretCode: () => void;
   onOpenAchievements: () => void;
   onOpenLeaderboards?: () => void;
@@ -185,6 +192,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   onSkipInjuredSpeakermanQuest,
   onSkipNewAllianceQuest,
   onSkipGBossQuest,
+  onSkipYourDoomQuest,
   onOpenSecretCode,
   onOpenAchievements,
   onOpenLeaderboards,
@@ -903,6 +911,54 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                         );
                       })()}
 
+                      {char.id === 'watchman_tvman' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const ydJugg = Math.min(10, loadYdJuggByTvman(uid));
+                        const ydDet = Math.min(10, loadYdDetainerAny(uid));
+                        const ydLvl = Math.min(50, getMasteryLevelInfo(charMastery?.tvman || 0).level);
+                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
+                        const ydDmg = Math.min(20000, loadYdDamageAny(uid));
+                        const ydSci = Math.min(75, loadYdSciByTvman(uid));
+                        const yourDoomDone = isYourDoomQuestUnlocked(uid, unlockedChars, charMastery);
+                        const canSkipYd = coins >= YOUR_DOOM_SKIP_COST;
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
+                          >
+                            <div className="text-purple-300 font-bold">
+                              Квест «Your Doom»
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                              <span>Jugg (UTTVM): {ydJugg}/10</span>
+                              <span>Deteiner: {ydDet}/10</span>
+                              <span>UTTVM Ур: {ydLvl}/50</span>
+                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
+                              <span>Урон: {ydDmg}/20k</span>
+                              <span>Sci (UTTVM): {ydSci}/75</span>
+                            </div>
+                            {!yourDoomDone && onSkipYourDoomQuest && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSkipYourDoomQuest();
+                                }}
+                                disabled={!canSkipYd}
+                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                  canSkipYd
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <span>Скипнуть Your Doom</span>
+                                <span className="font-mono-num">({YOUR_DOOM_SKIP_COST} монет)</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       {/* Main Action Button */}
                       {isUnlocked ? (
                         <div className="flex items-center gap-2">
@@ -1002,6 +1058,29 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                               }`}
                             >
                               <span>{eligible ? 'КУПИТЬ' : 'ЗА КВЕСТЫ'}</span>
+                              <span className="font-mono-num font-bold">({price} монет)</span>
+                            </button>
+                          );
+                        })()
+                      ) : char.id === 'watchman_tvman' ? (
+                        (() => {
+                          const uid = userProfile?.id ?? 'guest';
+                          const yourDoomDone = isYourDoomQuestUnlocked(uid, unlockedChars, charMastery);
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (yourDoomDone) onUnlockChar('watchman_tvman');
+                              }}
+                              disabled={!yourDoomDone || !canAfford}
+                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                                yourDoomDone && canAfford
+                                  ? 'bg-purple-500 hover:bg-purple-400 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{yourDoomDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
                               <span className="font-mono-num font-bold">({price} монет)</span>
                             </button>
                           );
@@ -1500,7 +1579,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                   {rewards ? (
                     <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono-num">
                       {rewards.map((rew) => {
-                        const unlocked = masteryInfo.xp >= rew.threshold;
+                        const unlocked = masteryInfo.level >= rew.threshold;
                         return (
                           <div
                             key={rew.threshold}
@@ -1510,7 +1589,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                                 : 'bg-slate-900/60 border-slate-800 text-slate-500'
                             }`}
                           >
-                            <span className="font-bold">{rew.threshold} XP</span>
+                            <span className="font-bold">УР. {rew.threshold}</span>
                             <span className="truncate max-w-full" title={rew.label}>
                               {unlocked ? '✓ ' : '🔒 '}{rew.label}
                             </span>
@@ -1524,7 +1603,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                     </div>
                   )}
                   <div className="text-[10px] text-amber-300/80 group-hover:text-amber-300 font-mono text-center pt-1.5 flex items-center justify-center gap-1 border-t border-slate-900/80 mt-1.5">
-                    <span>Каждые 150 XP переход на следующий уровень · Награды дают за 25, 50, 100 XP (нажмите)</span>
+                    <span>Каждые 150 XP переход на следующий уровень · Награды дают за 25, 50, 100 УР. (нажмите)</span>
                     <span className="text-amber-400 font-bold">↗</span>
                   </div>
                 </div>

@@ -348,6 +348,40 @@ export const BottomHud: React.FC<BottomHudProps> = ({
             )}
           </div>
         )}
+        {charId === 'watchman_tvman' &&
+          (hud.tvmanAbsorbActive ||
+            (hud.wmTvRedScreenRemaining ?? 0) > 0 ||
+            (hud.wmTvCoreBeamRemaining ?? 0) > 0 ||
+            (hud.wmTvSlamRemaining ?? 0) > 0 ||
+            hud.wmTvClawsOut) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {hud.tvmanAbsorbActive && (
+                <div className="px-2 py-0.5 bg-emerald-500/25 border border-emerald-400/80 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
+                  🛡️ Поглощение активно
+                </div>
+              )}
+              {(hud.wmTvRedScreenRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-red-950/90 border border-red-400/90 text-[10px] font-display font-bold text-red-200 tracking-wide uppercase">
+                  🟥 Красный экран: {(hud.wmTvRedScreenRemaining ?? 0).toFixed(1)}с (75/с · атака доступна)
+                </div>
+              )}
+              {(hud.wmTvCoreBeamRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-purple-600/30 border border-purple-400/85 text-[10px] font-display font-bold text-purple-100 tracking-wide uppercase">
+                  ⚡ Луч ядра: {(hud.wmTvCoreBeamRemaining ?? 0).toFixed(1)}с (262.5/с)
+                </div>
+              )}
+              {(hud.wmTvSlamRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-fuchsia-600/30 border border-fuchsia-400/85 text-[10px] font-display font-bold text-fuchsia-100 tracking-wide uppercase">
+                  ⚔️ Размах меча: {(hud.wmTvSlamRemaining ?? 0).toFixed(1)}с
+                </div>
+              )}
+              {hud.wmTvClawsOut && (
+                <div className="px-2 py-0.5 bg-purple-950/90 border border-purple-300/80 text-[10px] font-display font-bold text-purple-200 tracking-wide uppercase">
+                  🦾 Клешни в полёте
+                </div>
+              )}
+            </div>
+          )}
         <div className="flex flex-wrap justify-end gap-1 sm:gap-1.5">
           {skills.map((skill, idx) => {
             const cd = hud.cooldowns[idx] ?? 0;
@@ -375,7 +409,9 @@ export const BottomHud: React.FC<BottomHudProps> = ({
               Boolean(hud.injuredHasOrb);
             const isYouAreMineActive =
               charId === 'injured_titan' && idx === 2 && (hud.injuredTitanYouAreMineRemaining ?? 0) > 0;
-            const isTvmanAbsorbActive = charId === 'tvman' && idx === 7 && Boolean(hud.tvmanAbsorbActive);
+            const isTvmanAbsorbActive =
+              ((charId === 'tvman' && idx === 7) || (charId === 'watchman_tvman' && idx === 8)) &&
+              Boolean(hud.tvmanAbsorbActive);
             const isBruteAssistUsed = charId === 'brute' && idx === 4 && Boolean(hud.bruteAssistUsed);
             const isClockTimeStopActive = charId === 'clockman' && idx === 1 && (hud.clockmanTimeStopRemaining ?? 0) > 0;
             const isExecEnergyBlockToggleOn =
@@ -402,6 +438,14 @@ export const BottomHud: React.FC<BottomHudProps> = ({
               charId === 'drillman' && idx === 2 && (hud.drillBurrowRemaining ?? 0) > 0;
             const isDrillBurrowRestricted =
               charId === 'drillman' && (hud.drillBurrowRemaining ?? 0) > 0 && (idx === 0 || idx === 1);
+            const isWmTvSlamActive =
+              charId === 'watchman_tvman' && idx === 1 && (hud.wmTvSlamRemaining ?? 0) > 0;
+            const isWmTvCoreBeamActive =
+              charId === 'watchman_tvman' && idx === 5 && (hud.wmTvCoreBeamRemaining ?? 0) > 0;
+            const isWmTvRedScreenActive =
+              charId === 'watchman_tvman' && idx === 6 && (hud.wmTvRedScreenRemaining ?? 0) > 0;
+            const isWmTvClawsActive =
+              charId === 'watchman_tvman' && idx === 7 && Boolean(hud.wmTvClawsOut);
             const isGt5Disabled =
               charId === 'gt5' &&
               ((Boolean(hud.gt5ArmsDetached) &&
@@ -467,7 +511,8 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                     isInjuredSpeakerChannelActive ||
                     isUscSoundActive ||
                     isYouAreMineActive ||
-                    isExecEnergyBlockToggleOn
+                    isExecEnergyBlockToggleOn ||
+                    isWmTvRedScreenActive
                       ? '#f87171'
                     : isInjuredTitanLaserToggleOn || isUscReflectToggleOn
                       ? '#38bdf8'
@@ -475,7 +520,7 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                         ? charId === 'injured_titan'
                           ? '#22d3ee'
                           : '#e879f9'
-                        : isInjuredAbsorbToggleOn
+                        : isInjuredAbsorbToggleOn || isWmTvSlamActive || isWmTvCoreBeamActive || isWmTvClawsActive
                           ? charId === 'injured_titan'
                             ? '#38bdf8'
                             : '#c084fc'
@@ -507,7 +552,8 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                   isInjuredSpeakerChannelActive ||
                   isUscSoundActive ||
                   isYouAreMineActive ||
-                  isExecEnergyBlockToggleOn
+                  isExecEnergyBlockToggleOn ||
+                  isWmTvRedScreenActive
                     ? 'ring-2 ring-red-400/60 animate-pulse'
                     : isInjuredTitanLaserToggleOn || isUscReflectToggleOn
                       ? 'ring-2 ring-sky-400/70 animate-pulse'
@@ -515,7 +561,7 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                         ? charId === 'injured_titan'
                           ? 'ring-2 ring-cyan-300/70 animate-pulse'
                           : 'ring-2 ring-fuchsia-400/60 animate-pulse'
-                        : isInjuredAbsorbToggleOn
+                        : isInjuredAbsorbToggleOn || isWmTvSlamActive || isWmTvCoreBeamActive || isWmTvClawsActive
                           ? charId === 'injured_titan'
                             ? 'ring-2 ring-sky-400/60 animate-pulse'
                             : 'ring-2 ring-purple-400/60 animate-pulse'
@@ -566,7 +612,11 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                       isClockTimeStopActive ||
                       isTvmanAbsorbActive ||
                       isMafiaSpinActive ||
-                      isGt5ArmsDetachedActive
+                      isGt5ArmsDetachedActive ||
+                      isWmTvSlamActive ||
+                      isWmTvCoreBeamActive ||
+                      isWmTvRedScreenActive ||
+                      isWmTvClawsActive
                     }
                   />
                 </div>

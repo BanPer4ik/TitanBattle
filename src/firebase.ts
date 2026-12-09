@@ -45,6 +45,7 @@ const ALLOWED_CHAR_IDS = new Set([
   'upgrade_scientist',
   'gt5',
   'drillman',
+  'watchman_tvman',
 ]);
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -177,6 +178,11 @@ export interface FirestoreProfileData {
   gbSciByUsc: number;
   gbSkullByMafia: number;
   gBossQuestUnlocked: boolean;
+  ydJuggByTvman: number;
+  ydDetainerAny: number;
+  ydDamageAny: number;
+  ydSciByTvman: number;
+  yourDoomQuestUnlocked: boolean;
   playtimeSeconds: number;
   charMastery: Record<string, number>;
   claimedGrantIds: string[];
@@ -208,6 +214,10 @@ const remoteFloorCache = new Map<
     gbGman4Any: number;
     gbSciByUsc: number;
     gbSkullByMafia: number;
+    ydJuggByTvman: number;
+    ydDetainerAny: number;
+    ydDamageAny: number;
+    ydSciByTvman: number;
     playtimeSeconds: number;
     charMastery: Record<string, number>;
     juggernautKilledByTvman: boolean;
@@ -218,6 +228,7 @@ const remoteFloorCache = new Map<
     mafiaAchievementUnlocked: boolean;
     newAllianceQuestUnlocked: boolean;
     gBossQuestUnlocked: boolean;
+    yourDoomQuestUnlocked: boolean;
   }
 >();
 
@@ -233,7 +244,7 @@ function sanitizeUnlockedList(unlocked: Record<string, boolean>): string[] {
       set.add(k);
     }
   }
-  return Array.from(set).sort().slice(0, 16);
+  return Array.from(set).sort().slice(0, 20);
 }
 
 function sanitizeBoundedIds(list: string[], maxItems: number, maxLen: number): string[] {
@@ -289,6 +300,10 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
         gbGman4Any: 0,
         gbSciByUsc: 0,
         gbSkullByMafia: 0,
+        ydJuggByTvman: 0,
+        ydDetainerAny: 0,
+        ydDamageAny: 0,
+        ydSciByTvman: 0,
         playtimeSeconds: 0,
         charMastery: {},
         juggernautKilledByTvman: false,
@@ -299,6 +314,7 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
         mafiaAchievementUnlocked: false,
         newAllianceQuestUnlocked: false,
         gBossQuestUnlocked: false,
+        yourDoomQuestUnlocked: false,
       });
       return { status: 'empty', profile: null };
     }
@@ -364,6 +380,11 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       gbSciByUsc: clampInt(raw.gbSciByUsc, 1_000_000),
       gbSkullByMafia: clampInt(raw.gbSkullByMafia, 1_000_000),
       gBossQuestUnlocked: Boolean(raw.gBossQuestUnlocked),
+      ydJuggByTvman: clampInt(raw.ydJuggByTvman, 1_000_000),
+      ydDetainerAny: clampInt(raw.ydDetainerAny, 1_000_000),
+      ydDamageAny: clampInt(raw.ydDamageAny),
+      ydSciByTvman: clampInt(raw.ydSciByTvman, 1_000_000),
+      yourDoomQuestUnlocked: Boolean(raw.yourDoomQuestUnlocked),
       playtimeSeconds: clampInt(raw.playtimeSeconds),
       charMastery: sanitizeCharMastery(raw.charMastery),
       claimedGrantIds,
@@ -392,6 +413,10 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       gbGman4Any: parsed.gbGman4Any,
       gbSciByUsc: parsed.gbSciByUsc,
       gbSkullByMafia: parsed.gbSkullByMafia,
+      ydJuggByTvman: parsed.ydJuggByTvman,
+      ydDetainerAny: parsed.ydDetainerAny,
+      ydDamageAny: parsed.ydDamageAny,
+      ydSciByTvman: parsed.ydSciByTvman,
       playtimeSeconds: parsed.playtimeSeconds,
       charMastery: { ...parsed.charMastery },
       juggernautKilledByTvman: parsed.juggernautKilledByTvman,
@@ -402,6 +427,7 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       mafiaAchievementUnlocked: parsed.mafiaAchievementUnlocked,
       newAllianceQuestUnlocked: parsed.newAllianceQuestUnlocked,
       gBossQuestUnlocked: parsed.gBossQuestUnlocked,
+      yourDoomQuestUnlocked: parsed.yourDoomQuestUnlocked,
     });
 
     return { status: 'ok', profile: parsed };
@@ -527,6 +553,11 @@ export async function saveFirestoreProfile(
   const gbSciByUsc = Math.max(floor?.gbSciByUsc || 0, clampInt(profile.gbSciByUsc, 1_000_000));
   const gbSkullByMafia = Math.max(floor?.gbSkullByMafia || 0, clampInt(profile.gbSkullByMafia, 1_000_000));
   const gBossQuestUnlocked = Boolean(floor?.gBossQuestUnlocked || profile.gBossQuestUnlocked);
+  const ydJuggByTvman = Math.max(floor?.ydJuggByTvman || 0, clampInt(profile.ydJuggByTvman, 1_000_000));
+  const ydDetainerAny = Math.max(floor?.ydDetainerAny || 0, clampInt(profile.ydDetainerAny, 1_000_000));
+  const ydDamageAny = Math.max(floor?.ydDamageAny || 0, clampInt(profile.ydDamageAny));
+  const ydSciByTvman = Math.max(floor?.ydSciByTvman || 0, clampInt(profile.ydSciByTvman, 1_000_000));
+  const yourDoomQuestUnlocked = Boolean(floor?.yourDoomQuestUnlocked || profile.yourDoomQuestUnlocked);
   const incomingMastery = sanitizeCharMastery(profile.charMastery);
   const floorMastery = sanitizeCharMastery(floor?.charMastery);
   const charMasteryMap: Record<string, number> = {};
@@ -568,6 +599,11 @@ export async function saveFirestoreProfile(
     gbSciByUsc,
     gbSkullByMafia,
     gBossQuestUnlocked,
+    ydJuggByTvman,
+    ydDetainerAny,
+    ydDamageAny,
+    ydSciByTvman,
+    yourDoomQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds,
@@ -607,6 +643,10 @@ export async function saveFirestoreProfile(
       gbGman4Any,
       gbSciByUsc,
       gbSkullByMafia,
+      ydJuggByTvman,
+      ydDetainerAny,
+      ydDamageAny,
+      ydSciByTvman,
       playtimeSeconds,
       charMastery: { ...charMastery },
       juggernautKilledByTvman,
@@ -617,6 +657,7 @@ export async function saveFirestoreProfile(
       mafiaAchievementUnlocked,
       newAllianceQuestUnlocked,
       gBossQuestUnlocked,
+      yourDoomQuestUnlocked,
     });
     return { ok: true };
   } catch (error) {
@@ -660,7 +701,7 @@ export async function syncRestoredSnapshotsToFirestore(): Promise<{
     for (const rec of RESTORED_PLAYER_RECORDS) {
       const ref = doc(db, 'restoredSnapshots', rec.recordKey);
       const existing = await getDoc(ref);
-      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 16);
+      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 20);
       if (existing.exists()) {
         batch.update(ref, {
           targetGameId: rec.targetGameId.slice(0, 64),

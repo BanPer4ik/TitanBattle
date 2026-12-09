@@ -24,7 +24,7 @@ const firebaseAdminAuth = getFirebaseAdminAuth();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const GITHUB_APP_URL = 'https://stanislavmirosnikov8-ui.github.io/Titan-Battle/';
+const GITHUB_APP_URL = 'https://banper4ik.github.io/TitanBattle/';
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const rawBotUrl = (process.env.BOT_WEBAPP_URL || GITHUB_APP_URL).trim();
 const APP_URL = rawBotUrl.startsWith('http') ? rawBotUrl : GITHUB_APP_URL;
@@ -88,6 +88,7 @@ const UNIT_DISPLAY_NAMES: Record<string, string> = {
   upgrade_scientist: 'Upgrade Skibidi Scientis',
   gt5: 'G-T 5.0',
   drillman: 'Semi-Titan Drill Man',
+  watchman_tvman: 'Watch Man Of TV Man',
 };
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -268,6 +269,16 @@ const UNIT_ALIASES: Record<string, string> = {
   'дриллмен': 'drillman',
   'дрилл': 'drillman',
   'сверло': 'drillman',
+
+  watchman_tvman: 'watchman_tvman',
+  'watch man of tv man': 'watchman_tvman',
+  'watchman of tv man': 'watchman_tvman',
+  'watch man tv man': 'watchman_tvman',
+  'watchman tv man': 'watchman_tvman',
+  'watchman tvman': 'watchman_tvman',
+  wmtv: 'watchman_tvman',
+  'вотч мен оф тв мен': 'watchman_tvman',
+  'вотчмен оф тв мен': 'watchman_tvman',
 };
 
 function resolveUnitId(rawName: string): string | null {
@@ -1393,7 +1404,7 @@ async function startServer() {
     return defaultJsonParser(req, res, next);
   });
 
-  const allowedOrigins = new Set<string>(['https://stanislavmirosnikov8-ui.github.io']);
+  const allowedOrigins = new Set<string>(['https://banper4ik.github.io']);
   try {
     allowedOrigins.add(new URL(APP_URL).origin);
   } catch {}
@@ -1486,6 +1497,17 @@ async function startServer() {
       const gbGman4Any = clampServerInt(p.gbGman4Any, 1_000_000);
       const gbSciByUsc = clampServerInt(p.gbSciByUsc, 1_000_000);
       const gbSkullByMafia = clampServerInt(p.gbSkullByMafia, 1_000_000);
+      const ydJuggByTvman = clampServerInt(p.ydJuggByTvman, 1_000_000);
+      const ydDetainerAny = clampServerInt(p.ydDetainerAny, 1_000_000);
+      const ydDamageAny = clampServerInt(p.ydDamageAny);
+      const ydSciByTvman = clampServerInt(p.ydSciByTvman, 1_000_000);
+      const charMastery: Record<string, number> = {};
+      if (p.charMastery && typeof p.charMastery === 'object') {
+        for (const charKey of Object.keys(UNIT_DISPLAY_NAMES)) {
+          const val = clampServerInt((p.charMastery as Record<string, unknown>)[charKey], 100_000_000);
+          if (val > 0) charMastery[charKey] = val;
+        }
+      }
       const claimedGrantIds = sanitizeGrantIds(p.claimedGrantIds).sort();
       const customNickname =
         typeof p.customNickname === 'string' && p.customNickname.trim()
@@ -1524,6 +1546,12 @@ async function startServer() {
         gbSciByUsc,
         gbSkullByMafia,
         gBossQuestUnlocked: Boolean(p.gBossQuestUnlocked),
+        ydJuggByTvman,
+        ydDetainerAny,
+        ydDamageAny,
+        ydSciByTvman,
+        yourDoomQuestUnlocked: Boolean(p.yourDoomQuestUnlocked),
+        charMastery,
         playtimeSeconds,
         claimedGrantIds,
         updatedAt: clampServerInt(p.updatedAt, Number.MAX_SAFE_INTEGER),
@@ -1752,6 +1780,42 @@ async function startServer() {
               inc.gBossQuestUnlocked ||
               (mergedGbGman4Any >= 35 && mergedGbSciByUsc >= 15 && mergedGbSkullByMafia >= 20)
           );
+          const mergedYdJuggByTvman = Math.max(
+            clampServerInt(cur?.ydJuggByTvman, 1_000_000),
+            clampServerInt(inc.ydJuggByTvman, 1_000_000)
+          );
+          const mergedYdDetainerAny = Math.max(
+            clampServerInt(cur?.ydDetainerAny, 1_000_000),
+            clampServerInt(inc.ydDetainerAny, 1_000_000)
+          );
+          const mergedYdDamageAny = Math.max(
+            clampServerInt(cur?.ydDamageAny),
+            clampServerInt(inc.ydDamageAny)
+          );
+          const mergedYdSciByTvman = Math.max(
+            clampServerInt(cur?.ydSciByTvman, 1_000_000),
+            clampServerInt(inc.ydSciByTvman, 1_000_000)
+          );
+          const mergedCharMastery: Record<string, number> = {};
+          const curM = cur?.charMastery && typeof cur.charMastery === 'object' ? cur.charMastery : {};
+          const incM = inc.charMastery && typeof inc.charMastery === 'object' ? inc.charMastery : {};
+          for (const charKey of Object.keys(UNIT_DISPLAY_NAMES)) {
+            const val = Math.max(
+              clampServerInt((curM as Record<string, unknown>)[charKey], 100_000_000),
+              clampServerInt((incM as Record<string, unknown>)[charKey], 100_000_000)
+            );
+            if (val > 0) mergedCharMastery[charKey] = val;
+          }
+          const mergedYourDoom = Boolean(
+            cur?.yourDoomQuestUnlocked ||
+              inc.yourDoomQuestUnlocked ||
+              (mergedYdJuggByTvman >= 10 &&
+                mergedYdDetainerAny >= 10 &&
+                Math.floor((mergedCharMastery.tvman || 0) / 150) >= 50 &&
+                mergedUnlocked.injured_tvman &&
+                mergedYdDamageAny >= 20000 &&
+                mergedYdSciByTvman >= 75)
+          );
           const mergedClaimed = sanitizeGrantIds([
             ...sanitizeGrantIds(cur?.claimedGrantIds),
             ...sanitizeGrantIds(inc.claimedGrantIds),
@@ -1814,6 +1878,12 @@ async function startServer() {
             gbSciByUsc: mergedGbSciByUsc,
             gbSkullByMafia: mergedGbSkullByMafia,
             gBossQuestUnlocked: mergedGBoss,
+            ydJuggByTvman: mergedYdJuggByTvman,
+            ydDetainerAny: mergedYdDetainerAny,
+            ydDamageAny: mergedYdDamageAny,
+            ydSciByTvman: mergedYdSciByTvman,
+            yourDoomQuestUnlocked: mergedYourDoom,
+            charMastery: mergedCharMastery,
             playtimeSeconds: mergedPlaytime,
             claimedGrantIds: mergedClaimed,
             updatedAt: Math.max(curUpdated, incUpdated),
@@ -1845,6 +1915,10 @@ async function startServer() {
               nextProfile.gbGman4Any !== clampServerInt(cur.gbGman4Any, 1_000_000) ||
               nextProfile.gbSciByUsc !== clampServerInt(cur.gbSciByUsc, 1_000_000) ||
               nextProfile.gbSkullByMafia !== clampServerInt(cur.gbSkullByMafia, 1_000_000) ||
+              nextProfile.ydJuggByTvman !== clampServerInt(cur.ydJuggByTvman, 1_000_000) ||
+              nextProfile.ydDetainerAny !== clampServerInt(cur.ydDetainerAny, 1_000_000) ||
+              nextProfile.ydDamageAny !== clampServerInt(cur.ydDamageAny) ||
+              nextProfile.ydSciByTvman !== clampServerInt(cur.ydSciByTvman, 1_000_000) ||
               Object.keys(nextProfile.unlockedChars).length !== Object.keys(curUnlocked).length ||
               nextProfile.claimedGrantIds.length !== sanitizeGrantIds(cur.claimedGrantIds).length ||
               nextProfile.customNickname !== curNick ||
@@ -1855,7 +1929,13 @@ async function startServer() {
               nextProfile.speakermanAchievementUnlocked !== Boolean(cur.speakermanAchievementUnlocked) ||
               nextProfile.mafiaAchievementUnlocked !== Boolean(cur.mafiaAchievementUnlocked) ||
               nextProfile.newAllianceQuestUnlocked !== Boolean(cur.newAllianceQuestUnlocked) ||
-              nextProfile.gBossQuestUnlocked !== Boolean(cur.gBossQuestUnlocked);
+              nextProfile.gBossQuestUnlocked !== Boolean(cur.gBossQuestUnlocked) ||
+              nextProfile.yourDoomQuestUnlocked !== Boolean(cur.yourDoomQuestUnlocked) ||
+              Object.keys(UNIT_DISPLAY_NAMES).some(
+                (ck) =>
+                  (mergedCharMastery[ck] || 0) !==
+                  clampServerInt((curM as Record<string, unknown>)[ck], 100_000_000)
+              );
             if (changed) {
               profiles[uid] = nextProfile;
               updatedPlayers++;
@@ -2099,6 +2179,12 @@ async function startServer() {
       gbSciByUsc: 0,
       gbSkullByMafia: 0,
       gBossQuestUnlocked: false,
+      ydJuggByTvman: 0,
+      ydDetainerAny: 0,
+      ydDamageAny: 0,
+      ydSciByTvman: 0,
+      yourDoomQuestUnlocked: false,
+      charMastery: {},
       playtimeSeconds: 0,
       claimedGrantIds: [],
       updatedAt: 0,
@@ -2201,6 +2287,12 @@ async function startServer() {
       gbSciByUsc: 0,
       gbSkullByMafia: 0,
       gBossQuestUnlocked: false,
+      ydJuggByTvman: 0,
+      ydDetainerAny: 0,
+      ydDamageAny: 0,
+      ydSciByTvman: 0,
+      yourDoomQuestUnlocked: false,
+      charMastery: {},
       playtimeSeconds: 0,
       claimedGrantIds: [],
       updatedAt: 0,
@@ -2390,6 +2482,33 @@ async function startServer() {
       if (val > 0) nextCharMastery[charKey] = val;
     }
 
+    const nextYdJuggByTvman = Math.max(
+      clampServerInt(existing.ydJuggByTvman, 1_000_000),
+      clampServerInt(incoming.ydJuggByTvman, 1_000_000)
+    );
+    const nextYdDetainerAny = Math.max(
+      clampServerInt(existing.ydDetainerAny, 1_000_000),
+      clampServerInt(incoming.ydDetainerAny, 1_000_000)
+    );
+    const nextYdDamageAny = Math.max(
+      clampServerInt(existing.ydDamageAny),
+      clampServerInt(incoming.ydDamageAny)
+    );
+    const nextYdSciByTvman = Math.max(
+      clampServerInt(existing.ydSciByTvman, 1_000_000),
+      clampServerInt(incoming.ydSciByTvman, 1_000_000)
+    );
+    const nextYourDoomQuestUnlocked = Boolean(
+      existing.yourDoomQuestUnlocked ||
+        incoming.yourDoomQuestUnlocked ||
+        (nextYdJuggByTvman >= 10 &&
+          nextYdDetainerAny >= 10 &&
+          Math.floor((nextCharMastery.tvman || 0) / 150) >= 50 &&
+          Boolean(mergedUnlocked.injured_tvman) &&
+          nextYdDamageAny >= 20000 &&
+          nextYdSciByTvman >= 75)
+    );
+
     const mergedClaimedIds = sanitizeGrantIds([
       ...(Array.isArray(existing.claimedGrantIds) ? existing.claimedGrantIds : []),
       ...(Array.isArray(incoming.claimedGrantIds) ? incoming.claimedGrantIds : []),
@@ -2439,6 +2558,11 @@ async function startServer() {
       gbSciByUsc: nextGbSciByUsc,
       gbSkullByMafia: nextGbSkullByMafia,
       gBossQuestUnlocked: nextGBossQuestUnlocked,
+      ydJuggByTvman: nextYdJuggByTvman,
+      ydDetainerAny: nextYdDetainerAny,
+      ydDamageAny: nextYdDamageAny,
+      ydSciByTvman: nextYdSciByTvman,
+      yourDoomQuestUnlocked: nextYourDoomQuestUnlocked,
       playtimeSeconds: nextPlaytimeSeconds,
       charMastery: nextCharMastery,
       claimedGrantIds: mergedClaimedIds,

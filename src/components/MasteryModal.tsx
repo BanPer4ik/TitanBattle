@@ -84,7 +84,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                 СИСТЕМА МАСТЕРИ
               </h2>
               <p className="text-[11px] sm:text-xs text-amber-200/90 font-mono truncate">
-                Каждые 150 XP ты переходишь на следующий уровень мастери · Награды дают за 25, 50, 100 XP
+                Каждые 150 XP ты переходишь на следующий уровень мастери · Награды дают за 25, 50, 100 уровни
               </p>
             </div>
           </div>
@@ -165,7 +165,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                           {hasPerks && (
                             <span
                               className="absolute -top-1 -right-1 text-xs"
-                              title="У этого титана есть перки на 25/50/100 XP"
+                              title="У этого титана есть перки на 25/50/100 уровни"
                             >
                               ⭐
                             </span>
@@ -285,18 +285,18 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
                     <h4 className="font-display text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5">
-                      <span>🎁 НАГРАДЫ ЗА МАСТЕРИ (ДАЮТ ЗА 25, 50, 100 XP)</span>
+                      <span>🎁 НАГРАДЫ ЗА УРОВНИ МАСТЕРИ (ДАЮТ ЗА 25, 50, 100 УРОВНИ)</span>
                     </h4>
                     <span className="text-[11px] font-mono text-amber-300/80">
-                      Награды дают за 25, 50 и 100 XP
+                      Награды дают за 25, 50 и 100 уровни
                     </span>
                   </div>
 
                   {rewards ? (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {rewards.map((rew) => {
-                        const unlocked = masteryInfo.xp >= rew.threshold;
-                        const neededXp = Math.max(0, rew.threshold - masteryInfo.xp);
+                        const unlocked = masteryInfo.level >= rew.threshold;
+                        const neededLevels = Math.max(0, rew.threshold - masteryInfo.level);
 
                         return (
                           <div
@@ -312,7 +312,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                               <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800/80">
                                 <span className="font-display font-black text-xs text-amber-400 flex items-center gap-1">
                                   <span>{rew.threshold === 25 ? '⭐' : rew.threshold === 50 ? '⭐⭐' : '⭐⭐⭐'}</span>
-                                  <span>{rew.threshold} XP</span>
+                                  <span>УР. {rew.threshold}</span>
                                 </span>
                                 <span
                                   className={`text-[10px] font-display font-bold px-2 py-0.5 clip-chamfer-sm ${
@@ -321,7 +321,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                                       : 'bg-slate-800 border border-slate-700 text-slate-400'
                                   }`}
                                 >
-                                  {unlocked ? '✓ РАЗБЛОКИРОВАНО' : `🔒 НУЖНО +${neededXp} XP`}
+                                  {unlocked ? '✓ РАЗБЛОКИРОВАНО' : `🔒 УРОВЕНЬ ${rew.threshold} (ЕЩЁ ${neededLevels} УР.)`}
                                 </span>
                               </div>
 
@@ -342,7 +342,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                             {/* FOOTER STATUS TAG */}
                             <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] font-mono">
                               <span className="text-slate-400">
-                                {unlocked ? 'Действует во всех боях' : `Откроется при ${rew.threshold} XP`}
+                                {unlocked ? 'Действует во всех боях' : `Откроется при ${rew.threshold} уровне`}
                               </span>
                               <span className={unlocked ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
                                 {unlocked ? 'АКТИВЕН' : 'НЕДОСТУПЕН'}
@@ -359,7 +359,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                         НАГРАДЫ ДЛЯ ЭТОГО ТИТАНА БУДУТ ДОБАВЛЕНЫ ПОЗЖЕ
                       </p>
                       <p className="text-xs text-slate-400 font-mono max-w-md mx-auto">
-                        Награды за 25, 50 и 100 XP для этого персонажа появятся в следующих обновлениях. При этом опыт
+                        Награды за 25, 50 и 100 уровни для этого персонажа появятся в следующих обновлениях. При этом опыт
                         и уровни уже накапливаются и сохраняются в вашем профиле!
                       </p>
                     </div>
@@ -379,7 +379,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                     Каждые <strong className="text-amber-300">150 XP</strong> ты переходишь на следующий уровень мастери.
                   </li>
                   <li>
-                    Награды дают за <strong className="text-amber-300">25, 50, 100 XP</strong>.
+                    Награды дают за <strong className="text-amber-300">25, 50, 100 уровни</strong>.
                   </li>
                   <li>
                     Опыт начисляется <strong className="text-amber-300">тому персонажу, за которого вы играете</strong>.

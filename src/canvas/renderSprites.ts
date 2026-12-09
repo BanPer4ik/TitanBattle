@@ -60,6 +60,14 @@ export type AttackAnimKind =
   | 'gt5_shield_bash'
   | 'gt5_head_blasters'
   | 'gt5_core_shot'
+  | 'wm_tv_sword'
+  | 'wm_tv_sweep'
+  | 'wm_tv_blaster'
+  | 'wm_tv_core_shot'
+  | 'wm_tv_shield'
+  | 'wm_tv_core_beam'
+  | 'wm_tv_red_screen'
+  | 'wm_tv_claws'
   | 'flame'
   | 'energy_block';
 
@@ -169,6 +177,11 @@ export interface SpriteRenderOptions {
   drillBurrowed?: boolean;
   drillPunching?: boolean;
   drillCoreBeamActive?: boolean;
+  wmTvSlamProgress?: number;
+  wmTvBlasterAnim?: number;
+  wmTvCoreBeamActive?: boolean;
+  wmTvRedScreenActive?: boolean;
+  wmTvClawsOut?: boolean;
 }
 
 function lobbyGagProgress(
@@ -2025,6 +2038,10 @@ export function getHeroCoreWorldPos(
     const gp = getGt5PoseParams(radius, opts);
     return toWorldPoint(x, y - gp.stepBounce, gp.facingLeft, gp.bodyLean, gp.coreLocal.x, gp.coreLocal.y);
   }
+  if (charId === 'watchman_tvman') {
+    const wp = getWatchmanTvmanPoseParams(radius, opts);
+    return toWorldPoint(x, y - wp.stepBounce, wp.facingLeft, wp.bodyLean, wp.coreLocal.x, wp.coreLocal.y);
+  }
   const pose = computeHeroPose(charId, {
     angle: opts.angle,
     time: opts.time,
@@ -2094,6 +2111,13 @@ export function getHeroHandWorldPositions(
     return [
       toWorldPoint(x, y - gp.stepBounce, gp.facingLeft, gp.bodyLean, gp.leftHandLocal.x, gp.leftHandLocal.y),
       toWorldPoint(x, y - gp.stepBounce, gp.facingLeft, gp.bodyLean, gp.rightHandLocal.x, gp.rightHandLocal.y),
+    ];
+  }
+  if (charId === 'watchman_tvman') {
+    const wp = getWatchmanTvmanPoseParams(radius, opts);
+    return [
+      toWorldPoint(x, y - wp.stepBounce, wp.facingLeft, wp.bodyLean, wp.leftHandLocal.x, wp.leftHandLocal.y),
+      toWorldPoint(x, y - wp.stepBounce, wp.facingLeft, wp.bodyLean, wp.rightHandLocal.x, wp.rightHandLocal.y),
     ];
   }
   const pose = computeHeroPose(charId, {
@@ -2191,6 +2215,11 @@ export function getHeroLaserWorldOrigins(
       toWorldPoint(x, y - gp.stepBounce, gp.facingLeft, gp.bodyLean, gp.leftPodLaserLocal.x, gp.leftPodLaserLocal.y),
       toWorldPoint(x, y - gp.stepBounce, gp.facingLeft, gp.bodyLean, gp.rightPodLaserLocal.x, gp.rightPodLaserLocal.y),
     ];
+  }
+  if (charId === 'watchman_tvman') {
+    const wp = getWatchmanTvmanPoseParams(radius, opts);
+    const corePt = toWorldPoint(x, y - wp.stepBounce, wp.facingLeft, wp.bodyLean, wp.coreLocal.x, wp.coreLocal.y);
+    return [corePt, corePt];
   }
   if (charId !== 'titan' && charId !== 'injured_titan') {
     return getHeroHandWorldPositions(charId, x, y, radius, opts);
@@ -5282,6 +5311,538 @@ function drawGt5HeroSprite(
   }
 }
 
+function getWatchmanTvmanPoseParams(radius: number, opts: SpriteRenderOptions) {
+  const angle = opts.angle;
+  const time = opts.time;
+  const walkPhase = opts.walkPhase ?? 0;
+  const isMoving = opts.isMoving ?? false;
+  const attackSwing = opts.attackSwing ?? 0;
+  const attackKind = opts.attackKind ?? 'none';
+  const castAnim = opts.castAnim ?? 0;
+  const scaleMult = opts.scaleMultiplier ?? 1;
+  const effRadius = radius * scaleMult;
+  const loaded = getLoadedSprite('watchman_tvman');
+  const sw = loaded ? loaded.width : 72;
+  const sh = loaded ? loaded.height : 113;
+  const targetH = effRadius * 2.52;
+  const scale = targetH / Math.max(1, sh);
+
+  const wmTorsoL = Math.round(sw * 0.25);
+  const wmTorsoR = Math.round(sw * 0.722);
+  const wmCenterX = Math.round(sw * 0.486);
+  const wmNeckY = Math.round(sh * 0.248);
+  const wmWaistY = Math.round(sh * 0.646);
+  const ox = -wmCenterX * scale;
+  const oy = -targetH * 0.5;
+
+  const facingLeft = Math.cos(angle) < 0;
+  const s = effRadius / 50;
+  const breatheY = Math.sin(time * 2.4) * 2.1 * s;
+  const stepBounce = isMoving ? Math.abs(Math.sin(walkPhase)) * 5.0 * s : 0;
+
+  const slamProg = Math.max(0, Math.min(1, opts.wmTvSlamProgress ?? 0));
+  const slashAnim = attackKind === 'wm_tv_sword' ? Math.max(0, Math.min(1, attackSwing)) : 0;
+  const blasterAnim = Math.max(
+    0,
+    Math.min(1, opts.wmTvBlasterAnim ?? (attackKind === 'wm_tv_blaster' ? castAnim : 0))
+  );
+  const coreShotAnim = attackKind === 'wm_tv_core_shot' ? Math.max(0, Math.min(1, castAnim)) : 0;
+  const coreBeamActive = Boolean(opts.wmTvCoreBeamActive);
+  const redScreenActive = Boolean(opts.wmTvRedScreenActive);
+  const clawsOut = Boolean(opts.wmTvClawsOut);
+  const coreAbsorbing = (opts.tvmanClawAbsorb ?? 0) > 0;
+
+  let bodyLean = isMoving ? 0.075 : 0.015 * Math.sin(time * 1.7);
+  if (slamProg > 0) {
+    bodyLean = slamProg < 0.45 ? -0.14 : 0.22 * Math.min(1, (slamProg - 0.45) / 0.55);
+  } else if (slashAnim > 0) {
+    const p = 1 - slashAnim;
+    bodyLean = p < 0.25 ? -0.09 : 0.18 * Math.sin(((p - 0.25) / 0.75) * Math.PI);
+  } else if (coreBeamActive) {
+    bodyLean = 0.04;
+  }
+
+  const shoulderSrcY = Math.round(sh * 0.30);
+  const shoulderY = oy + shoulderSrcY * scale + breatheY * 0.45;
+  const cosA = Math.cos(angle);
+  const sinA = Math.sin(angle);
+  const localAim = Math.atan2(sinA, facingLeft ? -cosA : cosA);
+  const clampedAim = Math.max(-0.95, Math.min(0.95, localAim));
+
+  let leftArmAngle = isMoving ? Math.sin(walkPhase) * 0.28 : 0.06 + Math.sin(time * 2.1) * 0.04;
+  let swordBladeAngle = 0.75 + Math.sin(time * 2.1) * 0.05;
+  let swordInFront = false;
+  if (slamProg > 0) {
+    const easeDown = Math.pow(slamProg, 1.45);
+    leftArmAngle = -2.35 + easeDown * 2.18;
+    swordBladeAngle = -2.35 + easeDown * 2.97;
+    swordInFront = true;
+  } else if (slashAnim > 0) {
+    const p = 1 - slashAnim;
+    const cleave = Math.sin(Math.min(1, p * 1.15) * Math.PI);
+    leftArmAngle = -1.6 + p * 2.2;
+    swordBladeAngle = -1.75 + p * 2.85 - cleave * 0.15;
+    swordInFront = true;
+  } else if (redScreenActive) {
+    leftArmAngle = 0.28 + Math.sin(time * 6) * 0.04;
+    swordBladeAngle = 0.95 + Math.sin(time * 6) * 0.05;
+  } else if (opts.lobbyAnim) {
+    leftArmAngle = -0.18 + Math.sin(time * 2.5) * 0.08;
+    swordBladeAngle = -0.25 + Math.sin(time * 2.5) * 0.1;
+    swordInFront = true;
+  }
+
+  const leftPivX = ox + wmTorsoL * scale;
+  const leftHandRelX = (sw * 0.14 - wmTorsoL) * scale;
+  const leftHandRelY = (sh * 0.63 - shoulderSrcY) * scale;
+  const cosL = Math.cos(leftArmAngle);
+  const sinL = Math.sin(leftArmAngle);
+  const leftHandLocal = {
+    x: leftPivX + leftHandRelX * cosL - leftHandRelY * sinL,
+    y: shoulderY + leftHandRelX * sinL + leftHandRelY * cosL,
+  };
+
+  let rightArmAngle = isMoving ? -Math.sin(walkPhase) * 0.24 : -0.05 - Math.sin(time * 2.1) * 0.03;
+  let rightThrust = 0;
+  if (blasterAnim > 0) {
+    rightArmAngle = clampedAim - bodyLean - Math.PI / 2 + 0.18;
+    rightThrust = -8 * s * Math.sin(blasterAnim * Math.PI);
+  } else if (slamProg > 0) {
+    rightArmAngle = 0.25 + slamProg * 0.22;
+  } else if (redScreenActive) {
+    rightArmAngle = -0.32 - Math.sin(time * 6) * 0.04;
+  }
+
+  const rightPivX = ox + wmTorsoR * scale + rightThrust;
+  const muzzleRelX = (sw * 0.89 - wmTorsoR) * scale;
+  const muzzleRelY = (sh * 0.60 - shoulderSrcY) * scale;
+  const cosR = Math.cos(rightArmAngle);
+  const sinR = Math.sin(rightArmAngle);
+  const rightHandLocal = {
+    x: rightPivX + muzzleRelX * cosR - muzzleRelY * sinR,
+    y: shoulderY + muzzleRelX * sinR + muzzleRelY * cosR,
+  };
+
+  const coreLocal = {
+    x: ox + sw * 0.5 * scale,
+    y: oy + sh * 0.38 * scale + breatheY * 0.3,
+  };
+
+  return {
+    s,
+    sw,
+    sh,
+    ox,
+    oy,
+    scale,
+    effRadius,
+    wmTorsoL,
+    wmTorsoR,
+    wmCenterX,
+    wmNeckY,
+    wmWaistY,
+    shoulderSrcY,
+    shoulderY,
+    breatheY,
+    facingLeft,
+    stepBounce,
+    bodyLean,
+    slamProg,
+    slashAnim,
+    blasterAnim,
+    coreShotAnim,
+    coreBeamActive,
+    redScreenActive,
+    clawsOut,
+    coreAbsorbing,
+    leftArmAngle,
+    swordBladeAngle,
+    swordInFront,
+    leftPivX,
+    leftHandLocal,
+    rightArmAngle,
+    rightPivX,
+    rightHandLocal,
+    coreLocal,
+    muzzleRelX,
+    muzzleRelY,
+  };
+}
+
+function drawWatchmanTvmanHeroSprite(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+) {
+  const {
+    time,
+    walkPhase = 0,
+    isMoving = false,
+    hitFlash = 0,
+    shieldRatio = 0,
+    alphaOverride = 1,
+    hideShadow = false,
+    articulatedKnees = false,
+  } = opts;
+  const wp = getWatchmanTvmanPoseParams(radius, opts);
+  const loaded = getLoadedSprite('watchman_tvman');
+  const clawsLoaded = getLoadedSprite('watchman_tvman_claws');
+
+  ctx.save();
+  ctx.globalAlpha = alphaOverride;
+
+  if (alphaOverride > 0.65 && !hideShadow) {
+    const shadowScale = 1 - wp.stepBounce * 0.015;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.56)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + wp.effRadius * 1.12, wp.effRadius * 0.94 * shadowScale, wp.effRadius * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Slam impact floor ring telegraph during 2s swing!
+  if (wp.slamProg > 0 && alphaOverride > 0.5) {
+    const pulse = 0.72 + Math.sin(time * 24) * 0.28;
+    const hitCenterX = x + Math.cos(opts.angle) * (wp.effRadius * 0.85);
+    const hitCenterY = y + Math.sin(opts.angle) * (wp.effRadius * 0.85);
+    ctx.save();
+    ctx.strokeStyle = `rgba(192, 132, 252, ${0.35 + wp.slamProg * 0.55 * pulse})`;
+    ctx.fillStyle = `rgba(147, 51, 234, ${0.08 + wp.slamProg * 0.16})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(hitCenterX, hitCenterY, 210 * Math.min(1, 0.45 + wp.slamProg * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.translate(x, y - wp.stepBounce);
+  if (wp.facingLeft) ctx.scale(-1, 1);
+  ctx.rotate(wp.bodyLean);
+
+  if (loaded) {
+    ctx.imageSmoothingEnabled = false;
+    const imgCanvas = hitFlash > 0 ? loaded.flashCanvas : loaded.canvas;
+    const {
+      sw,
+      sh,
+      ox,
+      oy,
+      scale,
+      wmTorsoL,
+      wmTorsoR,
+      wmCenterX,
+      wmNeckY,
+      wmWaistY,
+      shoulderSrcY,
+      shoulderY,
+      breatheY,
+      s,
+    } = wp;
+
+    if (alphaOverride > 0.55) {
+      drawFastGlow(
+        ctx,
+        0,
+        -wp.effRadius * 0.08,
+        wp.effRadius * (wp.redScreenActive ? 1.5 : 1.28),
+        wp.redScreenActive ? '#ef4444' : '#a855f7',
+        alphaOverride * (wp.redScreenActive ? 0.34 : 0.22)
+      );
+    }
+
+    // 1. Rear Shoulder Claws (watchman_tvman_claws split left/right; hidden while claws fly to enemy!)
+    if (!wp.clawsOut && clawsLoaded) {
+      const clawCanvas = hitFlash > 0 ? clawsLoaded.flashCanvas : clawsLoaded.canvas;
+      const cw = clawsLoaded.width;
+      const ch = clawsLoaded.height;
+      const halfC = Math.round(cw * 0.5);
+      const clawOffX = ox + (clawsLoaded.trimX - loaded.trimX) * scale;
+      const clawOffY = oy + (clawsLoaded.trimY - loaded.trimY) * scale + breatheY * 0.45;
+      const wingWave = Math.sin(time * 2.8) * 0.06;
+
+      const leftMountX = ox + wmTorsoL * scale;
+      const leftMountY = oy + wmNeckY * scale + breatheY * 0.45;
+      ctx.save();
+      ctx.translate(leftMountX, leftMountY);
+      ctx.rotate(-wingWave);
+      ctx.drawImage(
+        clawCanvas,
+        0,
+        0,
+        halfC,
+        ch,
+        clawOffX - leftMountX,
+        clawOffY - leftMountY,
+        halfC * scale,
+        ch * scale
+      );
+      ctx.restore();
+
+      const rightMountX = ox + wmTorsoR * scale;
+      const rightMountY = oy + wmNeckY * scale + breatheY * 0.45;
+      ctx.save();
+      ctx.translate(rightMountX, rightMountY);
+      ctx.rotate(wingWave);
+      ctx.drawImage(
+        clawCanvas,
+        halfC,
+        0,
+        cw - halfC,
+        ch,
+        clawOffX + halfC * scale - rightMountX,
+        clawOffY - rightMountY,
+        (cw - halfC) * scale,
+        ch * scale
+      );
+      ctx.restore();
+    }
+
+    // 2. Legs
+    const legH = sh - wmWaistY;
+    const hipY = oy + wmWaistY * scale;
+    const legSwing = isMoving ? Math.sin(walkPhase) * 0.38 : 0;
+    const leftKnee = isMoving && articulatedKnees ? Math.max(0, -Math.cos(walkPhase)) * 0.42 : 0;
+    const rightKnee = isMoving && articulatedKnees ? Math.max(0, Math.cos(walkPhase)) * 0.42 : 0;
+    const legLSrcX = wmTorsoL;
+    const legLSrcW = Math.max(2, wmCenterX + 1 - legLSrcX);
+    const legLPivotX = (wmTorsoL + wmCenterX) * 0.5;
+    ctx.save();
+    ctx.translate(ox + legLPivotX * scale, hipY);
+    ctx.rotate(legSwing);
+    if (leftKnee > 0.02) {
+      const thighH = Math.round(legH * 0.48);
+      ctx.drawImage(imgCanvas, legLSrcX, wmWaistY, legLSrcW, thighH + 1, (legLSrcX - legLPivotX) * scale, -2, legLSrcW * scale, (thighH + 1) * scale + 2);
+      ctx.translate(0, thighH * scale);
+      ctx.rotate(leftKnee);
+      ctx.drawImage(imgCanvas, legLSrcX, wmWaistY + thighH, legLSrcW, legH - thighH, (legLSrcX - legLPivotX) * scale, 0, legLSrcW * scale, (legH - thighH) * scale + 2);
+    } else {
+      ctx.drawImage(imgCanvas, legLSrcX, wmWaistY, legLSrcW, legH, (legLSrcX - legLPivotX) * scale, -2, legLSrcW * scale, legH * scale + 2);
+    }
+    ctx.restore();
+
+    const legRSrcX = Math.max(0, wmCenterX - 1);
+    const legRSrcEnd = Math.min(sw, wmTorsoR + 1);
+    const legRSrcW = Math.max(2, legRSrcEnd - legRSrcX);
+    const legRPivotX = (wmCenterX + wmTorsoR) * 0.5;
+    ctx.save();
+    ctx.translate(ox + legRPivotX * scale, hipY);
+    ctx.rotate(-legSwing);
+    if (rightKnee > 0.02) {
+      const thighH = Math.round(legH * 0.48);
+      ctx.drawImage(imgCanvas, legRSrcX, wmWaistY, legRSrcW, thighH + 1, (legRSrcX - legRPivotX) * scale, -2, legRSrcW * scale, (thighH + 1) * scale + 2);
+      ctx.translate(0, thighH * scale);
+      ctx.rotate(rightKnee);
+      ctx.drawImage(imgCanvas, legRSrcX, wmWaistY + thighH, legRSrcW, legH - thighH, (legRSrcX - legRPivotX) * scale, 0, legRSrcW * scale, (legH - thighH) * scale + 2);
+    } else {
+      ctx.drawImage(imgCanvas, legRSrcX, wmWaistY, legRSrcW, legH, (legRSrcX - legRPivotX) * scale, -2, legRSrcW * scale, legH * scale + 2);
+    }
+    ctx.restore();
+
+    const armTopY = Math.round(sh * 0.27);
+    const leftArmBotY = Math.round(sh * 0.70);
+    const leftArmH = Math.max(2, leftArmBotY - armTopY);
+    const swordLen = opts.lobbyAnim
+      ? wp.effRadius * 1.72
+      : wp.slamProg > 0
+        ? wp.effRadius * 2.85
+        : wp.effRadius * 2.28;
+    const swordGlow = wp.slamProg > 0
+      ? Math.max(0.55, 0.4 + wp.slamProg * 0.6)
+      : wp.slashAnim > 0
+        ? 0.4 + wp.slashAnim * 0.6
+        : wp.coreBeamActive
+          ? 0.6
+          : 0.3 + Math.sin(time * 3.2) * 0.08;
+
+    const renderSwordArm = () => {
+      ctx.save();
+      ctx.translate(wp.leftPivX, shoulderY);
+      ctx.rotate(wp.leftArmAngle);
+      ctx.drawImage(
+        imgCanvas,
+        0,
+        armTopY,
+        wmTorsoL,
+        leftArmH,
+        -wmTorsoL * scale,
+        (armTopY - shoulderSrcY) * scale,
+        wmTorsoL * scale,
+        leftArmH * scale
+      );
+      ctx.restore();
+    };
+
+    // 3. Left Sword Arm behind torso when resting
+    if (!wp.swordInFront) {
+      renderSwordArm();
+      drawWatchmanSword(ctx, wp.leftHandLocal.x, wp.leftHandLocal.y, swordLen, wp.swordBladeAngle, swordGlow, alphaOverride, 'purple');
+    }
+
+    // 4. Center Torso + Purple Core
+    const breathe = 1 + Math.sin(time * 2.4) * 0.02;
+    const torsoW = Math.max(2, wmTorsoR - wmTorsoL + 1);
+    const torsoH = Math.max(2, wmWaistY - wmNeckY + 3);
+    ctx.save();
+    ctx.translate(0, oy + wmWaistY * scale);
+    ctx.scale(1, breathe);
+    ctx.drawImage(
+      imgCanvas,
+      wmTorsoL,
+      wmNeckY,
+      torsoW,
+      torsoH,
+      ox + wmTorsoL * scale,
+      -torsoH * scale + 2,
+      torsoW * scale,
+      torsoH * scale
+    );
+    ctx.restore();
+
+    if (alphaOverride > 0.55) {
+      const cPulse =
+        0.58 +
+        Math.sin(time * 6.5) * 0.14 +
+        (wp.coreAbsorbing ? 0.55 : wp.coreBeamActive ? 0.42 : wp.coreShotAnim * 0.65);
+      const coreGlowColor = wp.coreAbsorbing
+        ? '#4ade80'
+        : wp.redScreenActive
+          ? '#ef4444'
+          : '#a855f7';
+      drawFastGlow(
+        ctx,
+        wp.coreLocal.x,
+        wp.coreLocal.y,
+        wp.effRadius * (0.36 + (wp.coreAbsorbing ? 0.34 : wp.coreBeamActive ? 0.25 : wp.coreShotAnim * 0.2)),
+        coreGlowColor,
+        alphaOverride * Math.min(1, cPulse)
+      );
+      if (wp.coreAbsorbing || wp.coreShotAnim > 0.15 || wp.coreBeamActive) {
+        drawStarFlare(
+          ctx,
+          wp.coreLocal.x,
+          wp.coreLocal.y,
+          wp.effRadius * (wp.coreAbsorbing ? 0.56 : wp.coreBeamActive ? 0.4 : 0.42 * wp.coreShotAnim),
+          wp.coreAbsorbing ? '#bbf7d0' : '#f3e8ff',
+          alphaOverride
+        );
+      }
+    }
+
+    // 5. Head (TV array with shoulder mini TVs)
+    const headSrcH = wmNeckY;
+    const headTilt =
+      hitFlash > 0
+        ? -0.14
+        : wp.slamProg > 0
+          ? -0.12 * (1 - wp.slamProg) + 0.16 * wp.slamProg
+          : Math.sin(time * 2.1) * 0.03;
+    ctx.save();
+    ctx.translate(0, oy + wmNeckY * scale + breatheY * 0.5);
+    ctx.rotate(headTilt);
+    ctx.drawImage(imgCanvas, 0, 0, sw, headSrcH, ox, -headSrcH * scale, sw * scale, headSrcH * scale);
+    if (alphaOverride > 0.6 && wp.redScreenActive) {
+      drawFastGlow(ctx, 0, -headSrcH * 0.48 * scale, wp.effRadius * 0.48, '#ef4444', 0.65 + Math.sin(time * 16) * 0.2);
+    }
+    ctx.restore();
+
+    // 6. Right Arm (Astro Purple Blaster)
+    const rightArmBotY = Math.round(sh * 0.78);
+    const rightArmH = Math.max(2, rightArmBotY - armTopY);
+    ctx.save();
+    ctx.translate(wp.rightPivX, shoulderY);
+    ctx.rotate(wp.rightArmAngle);
+    ctx.drawImage(
+      imgCanvas,
+      wmTorsoR,
+      armTopY,
+      sw - wmTorsoR,
+      rightArmH,
+      0,
+      (armTopY - shoulderSrcY) * scale,
+      (sw - wmTorsoR) * scale,
+      rightArmH * scale
+    );
+    if (wp.blasterAnim > 0.08 && alphaOverride > 0.55) {
+      const mAmt = Math.max(0.45, wp.blasterAnim);
+      drawFastGlow(ctx, wp.muzzleRelX, wp.muzzleRelY, wp.effRadius * 0.5 * mAmt, '#a855f7', alphaOverride * 0.95);
+      drawStarFlare(ctx, wp.muzzleRelX, wp.muzzleRelY, wp.effRadius * 0.38 * mAmt, '#f3e8ff', alphaOverride);
+    } else if (alphaOverride > 0.6) {
+      drawFastGlow(ctx, wp.muzzleRelX, wp.muzzleRelY, wp.effRadius * 0.18, '#a855f7', alphaOverride * 0.28);
+    }
+    ctx.restore();
+
+    // 7. Sword in front during active swing/slam/lobby
+    if (wp.swordInFront) {
+      renderSwordArm();
+      drawWatchmanSword(ctx, wp.leftHandLocal.x, wp.leftHandLocal.y, swordLen, wp.swordBladeAngle, swordGlow, alphaOverride, 'purple');
+    }
+  } else {
+    ctx.fillStyle = hitFlash > 0 ? '#ffffff' : '#312e81';
+    ctx.fillRect(-wp.effRadius * 0.48, -wp.effRadius * 0.5, wp.effRadius * 0.96, wp.effRadius);
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(-wp.effRadius * 0.38, -wp.effRadius * 0.85, wp.effRadius * 0.76, wp.effRadius * 0.32);
+  }
+
+  ctx.restore();
+
+  // Purple energy shield bubble (250 HP or 275 HP at Mastery 25)
+  if (shieldRatio > 0.01 && alphaOverride > 0.5) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(192, 132, 252, ${0.58 + shieldRatio * 0.38})`;
+    ctx.fillStyle = `rgba(147, 51, 234, ${0.12 + shieldRatio * 0.14})`;
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.arc(x, y - 4 * wp.s, wp.effRadius * 1.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+export function drawWatchmanClawsProjectile(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  angle: number,
+  time: number,
+  heroEffRadius?: number
+) {
+  const clawsLoaded = getLoadedSprite('watchman_tvman_claws');
+  const heroLoaded = getLoadedSprite('watchman_tvman');
+  ctx.save();
+  ctx.translate(x, y);
+  let w = radius * 2.75;
+  let h = clawsLoaded ? w * (clawsLoaded.height / Math.max(1, clawsLoaded.width)) : radius * 2.75;
+  if (clawsLoaded && heroLoaded) {
+    const effR = heroEffRadius ?? 62 * 1.4;
+    const scale = (effR * 2.52) / Math.max(1, heroLoaded.height);
+    w = clawsLoaded.width * scale;
+    h = clawsLoaded.height * scale;
+  }
+  drawFastGlow(
+    ctx,
+    0,
+    0,
+    Math.max(radius * 1.65, Math.max(w, h) * 0.52),
+    '#a855f7',
+    0.58 + Math.sin(time * 22) * 0.16
+  );
+  ctx.rotate(angle + Math.PI * 0.5);
+  if (clawsLoaded) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(clawsLoaded.canvas, -w * 0.5, -h * 0.5, w, h);
+  } else {
+    ctx.fillStyle = '#a855f7';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawDrillmanBurrowedSprite(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -5442,6 +6003,10 @@ export function drawHeroSprite(
   }
   if (charId === 'gt5') {
     drawGt5HeroSprite(ctx, x, y, radius, opts);
+    return;
+  }
+  if (charId === 'watchman_tvman') {
+    drawWatchmanTvmanHeroSprite(ctx, x, y, radius, opts);
     return;
   }
   const {
@@ -8495,9 +9060,11 @@ function drawWatchmanSword(
   targetLen: number,
   bladeAngle: number,
   glow: number,
-  alpha = 1
+  alpha = 1,
+  variant: 'orange' | 'purple' = 'orange'
 ) {
   const swordLoaded = getLoadedSprite('watchman_sword');
+  const isPurple = variant === 'purple';
   ctx.save();
   ctx.translate(gripX, gripY);
 
@@ -8515,13 +9082,13 @@ function drawWatchmanSword(
     const nativeAngle = Math.atan2(dy, dx);
     const sScale = targetLen / nativeLen;
 
-    // Additive fiery orange heat halo along the blade as glow smoothly rises 0 -> 1
+    // Additive heat/energy halo along the blade as glow smoothly rises 0 -> 1
     if (glow > 0.03) {
       ctx.save();
       ctx.rotate(bladeAngle);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#f97316';
+      ctx.strokeStyle = isPurple ? '#9333ea' : '#f97316';
       ctx.globalAlpha = alpha * glow * 0.48;
       ctx.lineWidth = targetLen * 0.22;
       ctx.beginPath();
@@ -8529,7 +9096,7 @@ function drawWatchmanSword(
       ctx.lineTo(targetLen * 0.96, 0);
       ctx.stroke();
 
-      ctx.strokeStyle = '#fb923c';
+      ctx.strokeStyle = isPurple ? '#c084fc' : '#fb923c';
       ctx.globalAlpha = alpha * glow * 0.72;
       ctx.lineWidth = targetLen * 0.1;
       ctx.beginPath();
@@ -8538,7 +9105,7 @@ function drawWatchmanSword(
       ctx.stroke();
 
       if (glow > 0.35) {
-        ctx.strokeStyle = '#fef3c7';
+        ctx.strokeStyle = isPurple ? '#f3e8ff' : '#fef3c7';
         ctx.globalAlpha = alpha * (glow - 0.35) * 0.9;
         ctx.lineWidth = targetLen * 0.035;
         ctx.beginPath();
@@ -8560,10 +9127,11 @@ function drawWatchmanSword(
       sh * sScale
     );
 
-    if (glow > 0.01 && swordLoaded.orangeCanvas) {
+    const tintCanvas = isPurple ? swordLoaded.purpleCanvas : swordLoaded.orangeCanvas;
+    if (glow > 0.01 && tintCanvas) {
       ctx.globalAlpha = alpha * Math.min(1, glow * 0.92);
       ctx.drawImage(
-        swordLoaded.orangeCanvas,
+        tintCanvas,
         -srcGripX * sScale,
         -srcGripY * sScale,
         sw * sScale,
@@ -8573,7 +9141,7 @@ function drawWatchmanSword(
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha * (glow - 0.45) * 0.65;
         ctx.drawImage(
-          swordLoaded.orangeCanvas,
+          tintCanvas,
           -srcGripX * sScale,
           -srcGripY * sScale,
           sw * sScale,
@@ -8584,7 +9152,7 @@ function drawWatchmanSword(
   } else {
     // Fallback metallic blade if sprite is still decoding
     ctx.rotate(bladeAngle);
-    ctx.fillStyle = glow > 0.4 ? '#f97316' : '#475569';
+    ctx.fillStyle = glow > 0.4 ? (isPurple ? '#a855f7' : '#f97316') : '#475569';
     ctx.fillRect(0, -targetLen * 0.05, targetLen, targetLen * 0.1);
   }
   ctx.restore();

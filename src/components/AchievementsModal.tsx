@@ -29,16 +29,26 @@ import {
   loadGbSkullByMafia,
   isGBossQuestUnlocked,
   G_BOSS_SKIP_COST,
+  loadCharMastery,
+  loadYdJuggByTvman,
+  loadYdDetainerAny,
+  loadYdDamageAny,
+  loadYdSciByTvman,
+  isYourDoomQuestUnlocked,
+  YOUR_DOOM_SKIP_COST,
 } from '../utils/userProfile';
+import { CharMasteryMap, getMasteryLevelInfo } from '../data/mastery';
 
 interface AchievementsModalProps {
   isOpen: boolean;
   userId: string;
   coins?: number;
   unlockedChars?: Record<string, boolean>;
+  charMastery?: CharMasteryMap;
   onSkipInjuredSpeakermanQuest?: () => void;
   onSkipNewAllianceQuest?: () => void;
   onSkipGBossQuest?: () => void;
+  onSkipYourDoomQuest?: () => void;
   onClose: () => void;
 }
 
@@ -47,9 +57,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   userId,
   coins = 0,
   unlockedChars,
+  charMastery,
   onSkipInjuredSpeakermanQuest,
   onSkipNewAllianceQuest,
   onSkipGBossQuest,
+  onSkipYourDoomQuest,
   onClose,
 }) => {
   if (!isOpen) return null;
@@ -94,6 +106,17 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   const gbSkull = Math.min(20, loadGbSkullByMafia(userId));
   const gBossUnlocked = isGBossQuestUnlocked(userId);
   const canSkipGBoss = coins >= G_BOSS_SKIP_COST;
+
+  const effectiveUnlocked = unlockedChars ?? loadUnlockedChars(userId);
+  const effectiveMastery = charMastery ?? loadCharMastery(userId);
+  const ydJugg = Math.min(10, loadYdJuggByTvman(userId));
+  const ydDet = Math.min(10, loadYdDetainerAny(userId));
+  const ydTvMasteryLvl = Math.min(50, getMasteryLevelInfo(effectiveMastery.tvman || 0).level);
+  const hasInjuredTvman = Boolean(effectiveUnlocked.injured_tvman);
+  const ydDamage = Math.min(20000, loadYdDamageAny(userId));
+  const ydSci = Math.min(75, loadYdSciByTvman(userId));
+  const yourDoomUnlocked = isYourDoomQuestUnlocked(userId, effectiveUnlocked, effectiveMastery);
+  const canSkipYourDoom = coins >= YOUR_DOOM_SKIP_COST;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -566,6 +589,73 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
             <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-yellow-300 font-medium">
               Награда: открывает покупку G-T 5.0 за 35000 🪙 (вместе с «The Mafia» и «New Allince»)
+            </div>
+          </div>
+
+          {/* Your Doom Quest */}
+          <div className="bg-slate-950 border-2 border-purple-600/80 p-3.5 mb-4 text-left clip-chamfer-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-display text-sm font-bold text-purple-300">
+                Your Doom
+              </span>
+              <span
+                className={`text-xs font-display px-2 py-0.5 clip-chamfer-sm font-black ${
+                  yourDoomUnlocked
+                    ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400 text-amber-300'
+                }`}
+              >
+                {yourDoomUnlocked ? '✅ ПОЛУЧЕНО' : '🔒 НЕ ПОЛУЧЕНО'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                { label: '1. Убить Astro Juggernaut за Upgrade Titan TV Man', val: ydJugg, target: 10 },
+                { label: '2. Убить Astro Deteiner', val: ydDet, target: 10 },
+                { label: '3. Иметь 50 уровень мастери на Upgrade Titan TV Man', val: ydTvMasteryLvl, target: 50 },
+                { label: '4. Иметь Injured Upgrade Titan TV Man', val: hasInjuredTvman ? 1 : 0, target: 1 },
+                { label: '5. Нанести 20000 урона', val: ydDamage, target: 20000 },
+                { label: '6. Убить Skibidi Scientist за Upgrade Titan TV Man', val: ydSci, target: 75 },
+              ].map((row, idx) => (
+                <div
+                  key={row.label}
+                  className={`${idx > 0 ? 'pt-2 border-t border-slate-800 ' : ''}flex items-center justify-between gap-2`}
+                >
+                  <span className="text-xs text-slate-300">{row.label}</span>
+                  <span
+                    className={`shrink-0 text-[11px] font-mono-num font-bold px-2 py-0.5 border ${
+                      row.val >= row.target
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {row.val >= row.target ? `${row.target} / ${row.target} ✅` : `${row.val} / ${row.target}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {!yourDoomUnlocked && onSkipYourDoomQuest && (
+              <div className="mt-3 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onSkipYourDoomQuest}
+                  disabled={!canSkipYourDoom}
+                  className={`arcade-btn w-full py-1.5 font-display text-xs font-black uppercase clip-chamfer-sm flex items-center justify-center gap-1.5 ${
+                    canSkipYourDoom
+                      ? 'bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 cursor-pointer'
+                      : 'bg-slate-800 border border-slate-600 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span>⏩ СКИПНУТЬ КВЕСТ</span>
+                  <span className="font-mono-num">({YOUR_DOOM_SKIP_COST} 🪙)</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-purple-300 font-medium">
+              Награда: открывает покупку Watch Man Of TV Man за 25000 🪙
             </div>
           </div>
 

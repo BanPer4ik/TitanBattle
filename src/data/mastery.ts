@@ -16,6 +16,7 @@ export const ALL_CHARACTER_IDS: readonly CharacterId[] = [
   'upgrade_scientist',
   'gt5',
   'drillman',
+  'watchman_tvman',
 ] as const;
 
 export const MASTERY_XP_PER_LEVEL = 150;
@@ -171,6 +172,23 @@ export const HERO_MASTERY_REWARDS: Partial<Record<CharacterId, readonly MasteryR
       description: 'Отделённые дроны-руки парят и атакуют врагов на 50% дольше.',
     },
   ],
+  watchman_tvman: [
+    {
+      threshold: 25,
+      label: '+25 хп к щиту',
+      description: 'Энергетический щит получает 275 единиц прочности вместо 250.',
+    },
+    {
+      threshold: 50,
+      label: '+15% к скорости',
+      description: 'Постоянное увеличение скорости передвижения на 15%.',
+    },
+    {
+      threshold: 100,
+      label: 'КД на пушку 5 секунд',
+      description: 'Перезарядка мощного бластера правой руки сокращена до 5 секунд.',
+    },
+  ],
 };
 
 export interface MasteryKillSource {
@@ -286,7 +304,8 @@ export function hasMasteryPerk(
   milestone: MasteryMilestone
 ): boolean {
   if (!HERO_MASTERY_REWARDS[charId]) return false;
-  return masteryXp >= milestone;
+  const info = getMasteryLevelInfo(masteryXp);
+  return info.level >= milestone;
 }
 
 export function getEffectiveHeroMaxHp(
@@ -311,6 +330,9 @@ export function getEffectiveHeroMaxShield(
   if (charId === 'titan' && hasMasteryPerk('titan', xp, 25)) {
     return 175;
   }
+  if (charId === 'watchman_tvman' && baseMaxShield > 0 && hasMasteryPerk('watchman_tvman', xp, 25)) {
+    return baseMaxShield + 25;
+  }
   return baseMaxShield;
 }
 
@@ -324,6 +346,7 @@ export function getEffectiveHeroBaseSpeed(
   if (charId === 'brute' && hasMasteryPerk('brute', xp, 50)) mult *= 1.15;
   if (charId === 'videotaper' && hasMasteryPerk('videotaper', xp, 25)) mult *= 1.2;
   if (charId === 'titan' && hasMasteryPerk('titan', xp, 50)) mult *= 1.1;
+  if (charId === 'watchman_tvman' && hasMasteryPerk('watchman_tvman', xp, 50)) mult *= 1.15;
   return Math.round(baseSpeed * mult);
 }
 
@@ -333,6 +356,7 @@ export function getEffectiveHeroScale(
 ): number {
   if (charId === 'upgrade_scientist') return 1.3;
   if (charId === 'gt5') return 1.5;
+  if (charId === 'watchman_tvman') return 1.4;
   if (charId === 'clockman') {
     const xp = getCharacterMasteryXp('clockman', masteryMap);
     if (hasMasteryPerk('clockman', xp, 100)) return 1.2;

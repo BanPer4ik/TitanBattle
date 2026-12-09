@@ -26,7 +26,7 @@ const SAMPLE_URLS: Record<SampleKey, string> = {
 
 const BGM_URLS: Record<Exclude<BgmMode, 'none'>, string> = {
   menu: './assets/aistudio/Rap_AR_Anime_-_Hydra__SkySound7.com___1__bbe8f13c.mp3',
-  battle: './assets/aistudio/DM_DOKURO_-_Roar_of_The_Jungle_Dragon__SkySound7.com___1___2__0966f655.mp3',
+  battle: './assets/aistudio/The_Long_Faces_-_Sail_Away__SkySound7.com___1__080f2dd6.mp3',
   clockman_battle: './assets/aistudio/I_Am_The_Time.mp3.mpeg_d7aaffa2.mp3',
   infinite_1: './assets/aistudio/2_5204090402298179087_81d78f2e.mp3',
   infinite_2: './assets/aistudio/_____2417de83.mp3',

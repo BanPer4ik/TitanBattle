@@ -204,6 +204,20 @@ const CHARACTER_ALIASES: Record<string, CharacterId> = {
   'дриллмен': 'drillman',
   'дрилл': 'drillman',
   'сверло': 'drillman',
+
+  watchman_tvman: 'watchman_tvman',
+  'watch man of tv man': 'watchman_tvman',
+  'watchman of tv man': 'watchman_tvman',
+  'watchman of tvman': 'watchman_tvman',
+  'watch man tv man': 'watchman_tvman',
+  'watchman tv man': 'watchman_tvman',
+  'watchman tvman': 'watchman_tvman',
+  wmtv: 'watchman_tvman',
+  'вочмен тв мен': 'watchman_tvman',
+  'вотчмен тв мен': 'watchman_tvman',
+  'вотчмен твмен': 'watchman_tvman',
+  'вотчмен оф тв мен': 'watchman_tvman',
+  'страж тв': 'watchman_tvman',
 };
 
 const ENEMY_ALIASES: Record<string, EnemyId> = {

@@ -94,6 +94,13 @@ import {
   isGBossQuestUnlocked,
   unlockGBossQuest,
   isGt5EligibleForPurchase,
+  addYdJuggByTvman,
+  addYdDetainerAny,
+  addYdDamageAny,
+  addYdSciByTvman,
+  isYourDoomQuestUnlocked,
+  unlockYourDoomQuest,
+  YOUR_DOOM_SKIP_COST,
   incrementLocalWins,
   SaveAllCloudsResult,
   UserProfile,
@@ -329,6 +336,11 @@ export default function App() {
         gbSciByUsc: snapshot.gbSciByUsc || 0,
         gbSkullByMafia: snapshot.gbSkullByMafia || 0,
         gBossQuestUnlocked: Boolean(snapshot.gBossQuestUnlocked),
+        ydJuggByTvman: snapshot.ydJuggByTvman || 0,
+        ydDetainerAny: snapshot.ydDetainerAny || 0,
+        ydDamageAny: snapshot.ydDamageAny || 0,
+        ydSciByTvman: snapshot.ydSciByTvman || 0,
+        yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked),
         playtimeSeconds: snapshot.playtimeSeconds || 0,
         charMastery: buildCompactCharMastery(snapshot.charMastery),
         claimedGrantIds: snapshot.claimedGrantIds || [],
@@ -401,8 +413,20 @@ export default function App() {
     const next = addCharMasteryXp(userProfile.id, charId, safeAmount);
     setCharMastery({ ...next });
     const snapshot = buildLocalProfileSnapshot(userProfile.id);
+    let yourDoomUnlockedNow = Boolean(snapshot.yourDoomQuestUnlocked);
+    if (
+      charId === 'tvman' &&
+      !yourDoomUnlockedNow &&
+      isYourDoomQuestUnlocked(userProfile.id, unlockedCharsRef.current, next)
+    ) {
+      unlockYourDoomQuest(userProfile.id);
+      yourDoomUnlockedNow = true;
+      setGrantBanner('🏆 Квест «Your Doom» выполнен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
+      setTimeout(() => setGrantBanner(null), 6500);
+    }
     saveProfileEverywhere(userProfile.id, {
       ...snapshot,
+      yourDoomQuestUnlocked: yourDoomUnlockedNow,
       charMastery: next,
       updatedAt: Date.now(),
     });
@@ -475,6 +499,12 @@ export default function App() {
     ) {
       return;
     }
+    if (
+      charId === 'watchman_tvman' &&
+      !isYourDoomQuestUnlocked(userProfile.id, unlockedChars, charMastery)
+    ) {
+      return;
+    }
     const price = charDef.coinPrice ?? 0;
     if (coins >= price) {
       if (charId === 'clockman') {
@@ -493,6 +523,19 @@ export default function App() {
         !unlockedChars.upgrade_scientist &&
         newAllianceDone &&
         (willUnlockMafia || isMafiaAchievementUnlocked(userProfile.id, Boolean(unlockedChars.executioner) || charId === 'executioner'));
+      const prospectiveUnlocked = {
+        ...unlockedChars,
+        [charId]: true,
+        ...(willUnlockMafia ? { mafia: true } : {}),
+        ...(willUnlockUpgradeScientist ? { upgrade_scientist: true } : {}),
+      };
+      const wasYourDoomDone = isYourDoomQuestUnlocked(userProfile.id, unlockedChars, charMastery);
+      const justCompletedYourDoom =
+        !wasYourDoomDone &&
+        isYourDoomQuestUnlocked(userProfile.id, prospectiveUnlocked, charMastery);
+      if (justCompletedYourDoom) {
+        unlockYourDoomQuest(userProfile.id);
+      }
       setCoins((prev) => {
         const next = Math.max(0, prev - price);
         setUnlockedChars((prevUnlocked) => {
@@ -508,12 +551,19 @@ export default function App() {
           if (newAllianceDone && mafiaAchieved) {
             nextUnlocked.upgrade_scientist = true;
           }
+          const yourDoomAchieved =
+            wasYourDoomDone ||
+            isYourDoomQuestUnlocked(userProfile.id, nextUnlocked, loadCharMastery(userProfile.id));
+          if (yourDoomAchieved) {
+            unlockYourDoomQuest(userProfile.id);
+          }
           const snapshot = buildLocalProfileSnapshot(userProfile.id);
           saveProfileEverywhere(userProfile.id, {
             ...snapshot,
             coins: next,
             unlockedChars: nextUnlocked,
             mafiaAchievementUnlocked: Boolean(snapshot.mafiaAchievementUnlocked) || mafiaAchieved,
+            yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked) || yourDoomAchieved,
             updatedAt: Date.now(),
           });
           scheduleFirestoreAutoSave();
@@ -521,7 +571,10 @@ export default function App() {
         });
         return next;
       });
-      if (willUnlockUpgradeScientist) {
+      if (justCompletedYourDoom) {
+        setGrantBanner('🏆 Квест «Your Doom» выполнен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
+        setTimeout(() => setGrantBanner(null), 6500);
+      } else if (willUnlockUpgradeScientist) {
         setGrantBanner('🏆 Квесты «New Allince» и «The Mafia» выполнены! Upgrade Skibidi Scientis разблокирован!');
         setTimeout(() => setGrantBanner(null), 6500);
       } else if (willUnlockMafia) {
@@ -529,7 +582,7 @@ export default function App() {
         setTimeout(() => setGrantBanner(null), 6500);
       }
     }
-  }, [coins, userProfile.id, unlockedChars, scheduleFirestoreAutoSave]);
+  }, [coins, userProfile.id, unlockedChars, charMastery, scheduleFirestoreAutoSave]);
 
   const handleSkipInjuredSpeakermanQuest = useCallback(() => {
     const skipCost = 15000;
@@ -613,6 +666,28 @@ export default function App() {
     setTimeout(() => setGrantBanner(null), 6000);
   }, [coins, userProfile.id, unlockedChars, scheduleFirestoreAutoSave]);
 
+  const handleSkipYourDoomQuest = useCallback(() => {
+    const skipCost = YOUR_DOOM_SKIP_COST;
+    if (isYourDoomQuestUnlocked(userProfile.id, unlockedChars, charMastery)) return;
+    if (coins < skipCost) return;
+    unlockYourDoomQuest(userProfile.id);
+    setCoins((prev) => {
+      const next = Math.max(0, prev - skipCost);
+      const snapshot = buildLocalProfileSnapshot(userProfile.id);
+      saveProfileEverywhere(userProfile.id, {
+        ...snapshot,
+        coins: next,
+        unlockedChars,
+        yourDoomQuestUnlocked: true,
+        updatedAt: Date.now(),
+      });
+      scheduleFirestoreAutoSave();
+      return next;
+    });
+    setGrantBanner('✅ Квест «Your Doom» пропущен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
+    setTimeout(() => setGrantBanner(null), 6000);
+  }, [coins, userProfile.id, unlockedChars, charMastery, scheduleFirestoreAutoSave]);
+
   const handleAddBonusCoins = useCallback((amount: number) => {
     setCoins((prev) => {
       const next = prev + amount;
@@ -638,6 +713,7 @@ export default function App() {
       hasInitialSyncCompletedRef.current = true;
       setCoins(synced.coins);
       setPlaytimeSeconds(synced.playtimeSeconds || 0);
+      setCharMastery(synced.charMastery || {});
       setUnlockedChars(synced.unlockedChars);
       if (synced.firestoreSynced) {
         lastFirestoreFingerprintRef.current = getProfileFingerprint(synced, 60);
@@ -1028,6 +1104,56 @@ export default function App() {
               });
               setHasUnsavedChanges(true);
             }
+          }
+
+          // "Your Doom" quest progress
+          const wasYourDoomUnlocked = isYourDoomQuestUnlocked(
+            userProfile.id,
+            loadUnlockedChars(userProfile.id),
+            loadCharMastery(userProfile.id)
+          );
+          let ydChanged = false;
+          if (result.damageDealt > 0) {
+            addYdDamageAny(userProfile.id, result.damageDealt);
+            ydChanged = true;
+          }
+          if (result.outcome === 'VICTORY') {
+            if (result.charId === 'tvman' && result.enemyId === 'astrojuggernaut') {
+              addYdJuggByTvman(userProfile.id, 1);
+              ydChanged = true;
+            }
+            if (result.enemyId === 'detainer') {
+              addYdDetainerAny(userProfile.id, 1);
+              ydChanged = true;
+            }
+            if (result.charId === 'tvman' && result.enemyId === 'scientist') {
+              addYdSciByTvman(userProfile.id, 1);
+              ydChanged = true;
+            }
+          }
+          if (ydChanged) {
+            const currentUnlocked = loadUnlockedChars(userProfile.id);
+            const currentMastery = loadCharMastery(userProfile.id);
+            const nowYourDoomUnlocked = isYourDoomQuestUnlocked(
+              userProfile.id,
+              currentUnlocked,
+              currentMastery
+            );
+            if (nowYourDoomUnlocked) {
+              unlockYourDoomQuest(userProfile.id);
+              if (!wasYourDoomUnlocked) {
+                setGrantBanner('🏆 Квест «Your Doom» выполнен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
+                setTimeout(() => setGrantBanner(null), 6500);
+              }
+            }
+            const updatedYdSnap = buildLocalProfileSnapshot(userProfile.id);
+            saveProfileEverywhere(userProfile.id, {
+              ...updatedYdSnap,
+              yourDoomQuestUnlocked: Boolean(updatedYdSnap.yourDoomQuestUnlocked) || nowYourDoomUnlocked,
+              updatedAt: Date.now(),
+            });
+            setHasUnsavedChanges(true);
+            scheduleFirestoreAutoSave();
           }
         }
         if (result.outcome === 'VICTORY') {
@@ -1646,6 +1772,21 @@ export default function App() {
       gbSkullByMafia: Math.max(currentSnapshot.gbSkullByMafia || 0, parsed.gbSkullByMafia || 0),
       gBossQuestUnlocked:
         Boolean(currentSnapshot.gBossQuestUnlocked) || Boolean(parsed.gBossQuestUnlocked),
+      ydJuggByTvman: Math.max(currentSnapshot.ydJuggByTvman || 0, parsed.ydJuggByTvman || 0),
+      ydDetainerAny: Math.max(currentSnapshot.ydDetainerAny || 0, parsed.ydDetainerAny || 0),
+      ydDamageAny: Math.max(currentSnapshot.ydDamageAny || 0, parsed.ydDamageAny || 0),
+      ydSciByTvman: Math.max(currentSnapshot.ydSciByTvman || 0, parsed.ydSciByTvman || 0),
+      yourDoomQuestUnlocked:
+        Boolean(currentSnapshot.yourDoomQuestUnlocked) || Boolean(parsed.yourDoomQuestUnlocked),
+      charMastery: (() => {
+        const mergedM: Record<string, number> = { ...(currentSnapshot.charMastery || {}) };
+        for (const [k, v] of Object.entries(parsed.charMastery || {})) {
+          if (typeof v === 'number' && v > 0) {
+            mergedM[k] = Math.max(mergedM[k] || 0, Math.floor(v));
+          }
+        }
+        return mergedM;
+      })(),
       playtimeSeconds: Math.max(currentSnapshot.playtimeSeconds || 0, parsed.playtimeSeconds || 0),
       claimedGrantIds: currentSnapshot.claimedGrantIds,
       updatedAt: Date.now(),
@@ -1668,6 +1809,16 @@ export default function App() {
     ) {
       mergedProfile.gBossQuestUnlocked = true;
     }
+    if (
+      mergedProfile.ydJuggByTvman >= 10 &&
+      mergedProfile.ydDetainerAny >= 10 &&
+      Math.floor((mergedProfile.charMastery?.tvman || 0) / 150) >= 50 &&
+      Boolean(mergedProfile.unlockedChars.injured_tvman) &&
+      mergedProfile.ydDamageAny >= 20000 &&
+      mergedProfile.ydSciByTvman >= 75
+    ) {
+      mergedProfile.yourDoomQuestUnlocked = true;
+    }
     if (mergedProfile.mafiaAchievementUnlocked) {
       mergedProfile.unlockedChars.mafia = true;
       unlockMafiaAchievement(userProfile.id);
@@ -1681,9 +1832,13 @@ export default function App() {
     if (mergedProfile.gBossQuestUnlocked) {
       unlockGBossQuest(userProfile.id);
     }
+    if (mergedProfile.yourDoomQuestUnlocked) {
+      unlockYourDoomQuest(userProfile.id);
+    }
 
     await saveProfileEverywhere(userProfile.id, mergedProfile, true);
     setCoins(mergedProfile.coins);
+    setCharMastery(mergedProfile.charMastery || {});
     setUnlockedChars(mergedProfile.unlockedChars);
     if (mergedProfile.customNickname) {
       setCustomNicknameState(mergedProfile.customNickname);
@@ -2113,6 +2268,7 @@ export default function App() {
         maxFps={maxFps}
         playtimeSeconds={playtimeSeconds}
         unlockedChars={unlockedChars}
+        charMastery={charMastery}
         onSelectChar={(charId) => {
           if (unlockedChars[charId]) {
             setSelectedChar(charId);
@@ -2131,6 +2287,7 @@ export default function App() {
         onSkipInjuredSpeakermanQuest={handleSkipInjuredSpeakermanQuest}
         onSkipNewAllianceQuest={handleSkipNewAllianceQuest}
         onSkipGBossQuest={handleSkipGBossQuest}
+        onSkipYourDoomQuest={handleSkipYourDoomQuest}
         onOpenSecretCode={() => setSecretCodeModalOpen(true)}
         onOpenAchievements={() => setAchievementsOpen(true)}
         onOpenLeaderboards={() => setLeaderboardOpen(true)}
@@ -2186,9 +2343,11 @@ export default function App() {
         userId={userProfile.id}
         coins={coins}
         unlockedChars={unlockedChars}
+        charMastery={charMastery}
         onSkipInjuredSpeakermanQuest={handleSkipInjuredSpeakermanQuest}
         onSkipNewAllianceQuest={handleSkipNewAllianceQuest}
         onSkipGBossQuest={handleSkipGBossQuest}
+        onSkipYourDoomQuest={handleSkipYourDoomQuest}
         onClose={() => setAchievementsOpen(false)}
       />
 

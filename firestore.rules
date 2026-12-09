@@ -48,7 +48,7 @@ service cloud.firestore {
     function isValidCharacterList(listVal, minLen) {
       return listVal is list &&
         listVal.size() >= minLen &&
-        listVal.size() <= 16 &&
+        listVal.size() <= 20 &&
         listVal.hasOnly([
           'videotaper',
           'brute',
@@ -63,7 +63,9 @@ service cloud.firestore {
           'injured_speakerman',
           'mafia',
           'upgrade_scientist',
-          'gt5'
+          'gt5',
+          'drillman',
+          'watchman_tvman'
         ]);
     }
 
@@ -107,7 +109,13 @@ service cloud.firestore {
           'gbSciByUsc',
           'gbSkullByMafia',
           'gBossQuestUnlocked',
+          'ydJuggByTvman',
+          'ydDetainerAny',
+          'ydDamageAny',
+          'ydSciByTvman',
+          'yourDoomQuestUnlocked',
           'playtimeSeconds',
+          'charMastery',
           'claimedGrantIds',
           'schemaVersion',
           'createdAt',
@@ -145,7 +153,13 @@ service cloud.firestore {
           'gbSciByUsc',
           'gbSkullByMafia',
           'gBossQuestUnlocked',
+          'ydJuggByTvman',
+          'ydDetainerAny',
+          'ydDamageAny',
+          'ydSciByTvman',
+          'yourDoomQuestUnlocked',
           'playtimeSeconds',
+          'charMastery',
           'claimedGrantIds',
           'schemaVersion',
           'createdAt',
@@ -185,7 +199,14 @@ service cloud.firestore {
         isNonNegInt(data.gbSciByUsc, 1000000) &&
         isNonNegInt(data.gbSkullByMafia, 1000000) &&
         data.gBossQuestUnlocked is bool &&
+        isNonNegInt(data.ydJuggByTvman, 1000000) &&
+        isNonNegInt(data.ydDetainerAny, 1000000) &&
+        isNonNegInt(data.ydDamageAny, 1000000000) &&
+        isNonNegInt(data.ydSciByTvman, 1000000) &&
+        data.yourDoomQuestUnlocked is bool &&
         isNonNegInt(data.playtimeSeconds, 1000000000) &&
+        data.charMastery is map &&
+        data.charMastery.size() <= 20 &&
         isValidBoundedStringList(data.claimedGrantIds, 100, 48) &&
         data.schemaVersion is int &&
         data.schemaVersion == 1 &&
@@ -337,6 +358,10 @@ service cloud.firestore {
             (!('gbGman4Any' in existing()) || incoming().gbGman4Any >= existing().gbGman4Any) &&
             (!('gbSciByUsc' in existing()) || incoming().gbSciByUsc >= existing().gbSciByUsc) &&
             (!('gbSkullByMafia' in existing()) || incoming().gbSkullByMafia >= existing().gbSkullByMafia) &&
+            (!('ydJuggByTvman' in existing()) || incoming().ydJuggByTvman >= existing().ydJuggByTvman) &&
+            (!('ydDetainerAny' in existing()) || incoming().ydDetainerAny >= existing().ydDetainerAny) &&
+            (!('ydDamageAny' in existing()) || incoming().ydDamageAny >= existing().ydDamageAny) &&
+            (!('ydSciByTvman' in existing()) || incoming().ydSciByTvman >= existing().ydSciByTvman) &&
             incoming().playtimeSeconds >= existing().playtimeSeconds &&
             (!existing().juggernautKilledByTvman || incoming().juggernautKilledByTvman) &&
             (!existing().tvmanAchievementUnlocked || incoming().tvmanAchievementUnlocked) &&
@@ -346,6 +371,7 @@ service cloud.firestore {
             (!('mafiaAchievementUnlocked' in existing()) || !existing().mafiaAchievementUnlocked || incoming().mafiaAchievementUnlocked) &&
             (!('newAllianceQuestUnlocked' in existing()) || !existing().newAllianceQuestUnlocked || incoming().newAllianceQuestUnlocked) &&
             (!('gBossQuestUnlocked' in existing()) || !existing().gBossQuestUnlocked || incoming().gBossQuestUnlocked) &&
+            (!('yourDoomQuestUnlocked' in existing()) || !existing().yourDoomQuestUnlocked || incoming().yourDoomQuestUnlocked) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'linkedGameIds',
               'coins',
@@ -377,7 +403,13 @@ service cloud.firestore {
               'gbSciByUsc',
               'gbSkullByMafia',
               'gBossQuestUnlocked',
+              'ydJuggByTvman',
+              'ydDetainerAny',
+              'ydDamageAny',
+              'ydSciByTvman',
+              'yourDoomQuestUnlocked',
               'playtimeSeconds',
+              'charMastery',
               'claimedGrantIds',
               'updatedAt'
             ])
@@ -416,7 +448,13 @@ service cloud.firestore {
               'gbSciByUsc',
               'gbSkullByMafia',
               'gBossQuestUnlocked',
+              'ydJuggByTvman',
+              'ydDetainerAny',
+              'ydDamageAny',
+              'ydSciByTvman',
+              'yourDoomQuestUnlocked',
               'playtimeSeconds',
+              'charMastery',
               'claimedGrantIds',
               'updatedAt'
             ])

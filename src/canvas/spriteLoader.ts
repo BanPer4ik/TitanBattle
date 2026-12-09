@@ -13,6 +13,7 @@ export interface LoadedSprite {
   flashCanvas: HTMLCanvasElement;
   redCanvas: HTMLCanvasElement;
   orangeCanvas?: HTMLCanvasElement;
+  purpleCanvas?: HTMLCanvasElement;
   width: number;
   height: number;
   origWidth: number;
@@ -42,7 +43,9 @@ export type SpriteKey =
   | 'inf_large_rocket'
   | 'inf_triple_skibidi'
   | 'inf_gt3'
-  | 'inf_infected_speakerman';
+  | 'inf_infected_speakerman'
+  | 'watchman_tvman'
+  | 'watchman_tvman_claws';
 
 const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   videotaper: './assets/aistudio/IMG_20261201_213351_489_6f940939.jpg',
@@ -84,6 +87,8 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   inf_triple_skibidi: './assets/aistudio/____________336_20261207105627_9ace3cb1.png',
   inf_gt3: './assets/aistudio/____________337_20261207111221_e6ce4194.png',
   inf_infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
+  watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png',
+  watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([
@@ -670,6 +675,7 @@ function processImageToSprite(
     flashCanvas: buildTintCanvas(trimmed, 'rgba(255, 255, 255, 0.78)'),
     redCanvas: buildTintCanvas(trimmed, 'rgba(220, 38, 38, 0.92)'),
     orangeCanvas: id === 'watchman_sword' ? buildTintCanvas(trimmed, 'rgba(255, 115, 0, 0.96)') : undefined,
+    purpleCanvas: id === 'watchman_sword' ? buildTintCanvas(trimmed, 'rgba(168, 85, 247, 0.96)') : undefined,
     width: tw,
     height: th,
     origWidth: w,

@@ -500,6 +500,7 @@ export const SkillIcon: React.FC<SkillIconProps> = ({
           </svg>
         );
 
+      case 'wm_tv_absorb':
       case 'tv_absorb':
         // TV Man emerald absorption vortex
         return (
@@ -1121,6 +1122,97 @@ export const SkillIcon: React.FC<SkillIconProps> = ({
             <path d="M10 18l-4-3M15 22l-1 5M21 10l3 2" stroke="#f97316" strokeWidth="1.4" strokeLinecap="round" />
             <circle cx="10" cy="18" r="2" fill="#ffedd5" />
             <circle cx="21" cy="10" r="2" fill="#ffedd5" />
+          </svg>
+        );
+
+      case 'wm_tv_sword':
+        // Watch Man Of TV Man: purple Doom blade
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M7 25l4-4" stroke="#64748b" strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M8.5 18.5l5 5" stroke="#c084fc" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M12 20L25 5l2 2-12 16-3-3z" fill="#7e22ce" stroke="#d8b4fe" strokeWidth="1.5" />
+            <path d="M14 18L25 6" stroke="#f3e8ff" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'wm_tv_sweep':
+        // Watch Man Of TV Man: glowing purple greatsword slam into floor explosion
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M7 10a13 13 0 0 1 13 13" stroke="#a855f7" strokeWidth="2" strokeDasharray="3 2" />
+            <path d="M12 6l12 15-3 2L9 8l3-2z" fill="#9333ea" stroke="#e9d5ff" strokeWidth="1.4" />
+            <ellipse cx="19" cy="25" rx="9" ry="3.2" fill="#581c87" stroke="#c084fc" strokeWidth="1.4" />
+            <path d="M19 21v-3M14 23l-2-2M24 23l2-2" stroke="#f3e8ff" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'wm_tv_blaster':
+        // Watch Man Of TV Man: right-arm purple astro blaster orb
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="3" y="12" width="11" height="8" rx="2" fill="#312e81" stroke="#a855f7" strokeWidth="1.5" />
+            <circle cx="22" cy="16" r="6.5" fill="#7e22ce" stroke="#d8b4fe" strokeWidth="1.6" />
+            <circle cx="22" cy="16" r="3" fill="#f3e8ff" />
+            <path d="M14 16h3" stroke="#c084fc" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'wm_tv_core_shot':
+        // Watch Man Of TV Man: purple core orb
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="9" fill="#581c87" fillOpacity="0.45" stroke="#a855f7" strokeWidth="1.6" />
+            <circle cx="16" cy="16" r="5" fill="#9333ea" stroke="#e9d5ff" strokeWidth="1.4" />
+            <circle cx="16" cy="16" r="2" fill="#ffffff" />
+            <path d="M6 16h4M22 16h4M16 6v4M16 22v4" stroke="#c084fc" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'wm_tv_shield':
+        // Watch Man Of TV Man: purple energy shield (250 HP)
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M16 4l10 4v8c0 7-6 11-10 12-4-1-10-5-10-12V8l10-4z" fill="#581c87" stroke="#c084fc" strokeWidth="1.8" />
+            <path d="M16 8l6 2.5v5c0 4.5-4 7-6 8-2-1-6-3.5-6-8v-5l6-2.5z" fill="#7e22ce" stroke="#f3e8ff" strokeWidth="1.2" />
+            <circle cx="16" cy="15" r="2.2" fill="#f3e8ff" />
+          </svg>
+        );
+
+      case 'wm_tv_core_beam':
+        // Watch Man Of TV Man: purple core laser beam
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="8" cy="16" r="5.5" fill="#581c87" stroke="#c084fc" strokeWidth="1.6" />
+            <circle cx="8" cy="16" r="2.5" fill="#f3e8ff" />
+            <path d="M13 16h15" stroke="#a855f7" strokeWidth="5.5" strokeLinecap="round" opacity="0.7" />
+            <path d="M13 16h14" stroke="#f3e8ff" strokeWidth="2" strokeLinecap="round" />
+            <path d="M24 11l4 5-4 5" stroke="#e9d5ff" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'wm_tv_red_screen':
+        // Watch Man Of TV Man: 4 flying red screens
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="6" width="11" height="8" rx="1.2" fill="#991b1b" stroke="#f87171" strokeWidth="1.4" />
+            <rect x="17" y="6" width="11" height="8" rx="1.2" fill="#991b1b" stroke="#f87171" strokeWidth="1.4" />
+            <rect x="4" y="18" width="11" height="8" rx="1.2" fill="#991b1b" stroke="#f87171" strokeWidth="1.4" />
+            <rect x="17" y="18" width="11" height="8" rx="1.2" fill="#991b1b" stroke="#f87171" strokeWidth="1.4" />
+            <circle cx="9.5" cy="10" r="1.5" fill="#fecaca" />
+            <circle cx="22.5" cy="10" r="1.5" fill="#fecaca" />
+            <circle cx="9.5" cy="22" r="1.5" fill="#fecaca" />
+            <circle cx="22.5" cy="22" r="1.5" fill="#fecaca" />
+          </svg>
+        );
+
+      case 'wm_tv_claws':
+        // Watch Man Of TV Man: homing purple shoulder claws
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M5 24l4-10-4-7 6 4 3-6 2 8-7 11H5z" fill="#312e81" stroke="#c084fc" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M27 24l-4-10 4-7-6 4-3-6-2 8 7 11h4z" fill="#312e81" stroke="#c084fc" strokeWidth="1.4" strokeLinejoin="round" />
+            <circle cx="16" cy="22" r="2.5" fill="#a855f7" stroke="#f3e8ff" strokeWidth="1" />
           </svg>
         );
 

@@ -2,6 +2,7 @@ import {
   ALL_CHARACTER_IDS,
   buildCompactCharMastery,
   CharMasteryMap,
+  getMasteryLevelInfo,
   sanitizeCharMastery,
 } from '../data/mastery';
 import { findMatchingRestoredRecords } from '../data/restoredPlayers';
@@ -50,6 +51,11 @@ export interface CloudPlayerProfile {
   gbSciByUsc?: number;
   gbSkullByMafia?: number;
   gBossQuestUnlocked?: boolean;
+  ydJuggByTvman?: number;
+  ydDetainerAny?: number;
+  ydDamageAny?: number;
+  ydSciByTvman?: number;
+  yourDoomQuestUnlocked?: boolean;
   playtimeSeconds?: number;
   charMastery?: Record<string, number>;
   claimedGrantIds?: string[];
@@ -60,6 +66,7 @@ export interface CloudPlayerProfile {
 export const CLOCKMAN_UNLOCK_PLAYTIME_SECONDS = 3600;
 export const NEW_ALLIANCE_SKIP_COST = 35000;
 export const G_BOSS_SKIP_COST = 50000;
+export const YOUR_DOOM_SKIP_COST = 50000;
 
 const VALID_CHARACTER_IDS = new Set([
   'videotaper',
@@ -77,6 +84,7 @@ const VALID_CHARACTER_IDS = new Set([
   'upgrade_scientist',
   'gt5',
   'drillman',
+  'watchman_tvman',
 ]);
 
 const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-ql2sbaavh5d3brlpkda2f6-742002135758.europe-west2.run.app';
@@ -991,6 +999,78 @@ export function isGt5EligibleForPurchase(userId: string, hasExecutionerOverride?
   );
 }
 
+export function getYdJuggByTvmanKey(userId: string): string {
+  return `titan_yd_jugg_tvman_${userId}`;
+}
+export function getYdDetainerAnyKey(userId: string): string {
+  return `titan_yd_detainer_any_${userId}`;
+}
+export function getYdDamageAnyKey(userId: string): string {
+  return `titan_yd_damage_any_${userId}`;
+}
+export function getYdSciByTvmanKey(userId: string): string {
+  return `titan_yd_sci_tvman_${userId}`;
+}
+export function getYourDoomQuestStorageKey(userId: string): string {
+  return `titan_quest_your_doom_${userId}`;
+}
+
+export function loadYdJuggByTvman(userId: string): number {
+  return loadIntKey(getYdJuggByTvmanKey(userId));
+}
+export function addYdJuggByTvman(userId: string, count: number = 1): number {
+  return addIntKey(getYdJuggByTvmanKey(userId), count);
+}
+export function loadYdDetainerAny(userId: string): number {
+  return loadIntKey(getYdDetainerAnyKey(userId));
+}
+export function addYdDetainerAny(userId: string, count: number = 1): number {
+  return addIntKey(getYdDetainerAnyKey(userId), count);
+}
+export function loadYdDamageAny(userId: string): number {
+  return loadIntKey(getYdDamageAnyKey(userId));
+}
+export function addYdDamageAny(userId: string, amount: number): number {
+  return addIntKey(getYdDamageAnyKey(userId), Math.round(amount));
+}
+export function loadYdSciByTvman(userId: string): number {
+  return loadIntKey(getYdSciByTvmanKey(userId));
+}
+export function addYdSciByTvman(userId: string, count: number = 1): number {
+  return addIntKey(getYdSciByTvmanKey(userId), count);
+}
+
+export function isYourDoomQuestUnlocked(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>,
+  charMasteryOverride?: CharMasteryMap
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(getYourDoomQuestStorageKey(userId)) === 'true') return true;
+    const unlocked = unlockedCharsOverride ?? loadUnlockedChars(userId);
+    const mastery = charMasteryOverride ?? loadCharMastery(userId);
+    const tvmanMasteryLvl = getMasteryLevelInfo(mastery?.tvman || 0).level;
+    return (
+      loadYdJuggByTvman(userId) >= 10 &&
+      loadYdDetainerAny(userId) >= 10 &&
+      tvmanMasteryLvl >= 50 &&
+      Boolean(unlocked.injured_tvman) &&
+      loadYdDamageAny(userId) >= 20000 &&
+      loadYdSciByTvman(userId) >= 75
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function unlockYourDoomQuest(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getYourDoomQuestStorageKey(userId), 'true');
+  } catch {}
+}
+
 export function getPlaytimeStorageKey(userId: string): string {
   return `titan_playtime_seconds_${userId}`;
 }
@@ -1096,6 +1176,12 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
   const gbSciByUsc = loadGbSciByUsc(userId);
   const gbSkullByMafia = loadGbSkullByMafia(userId);
   const gBossQuestUnlocked = isGBossQuestUnlocked(userId);
+  const charMastery = loadCharMastery(userId);
+  const ydJuggByTvman = loadYdJuggByTvman(userId);
+  const ydDetainerAny = loadYdDetainerAny(userId);
+  const ydDamageAny = loadYdDamageAny(userId);
+  const ydSciByTvman = loadYdSciByTvman(userId);
+  const yourDoomQuestUnlocked = isYourDoomQuestUnlocked(userId, unlockedChars, charMastery);
   return {
     coins: loadLocalCoins(userId),
     unlockedChars,
@@ -1126,8 +1212,13 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
     gbSciByUsc,
     gbSkullByMafia,
     gBossQuestUnlocked,
+    ydJuggByTvman,
+    ydDetainerAny,
+    ydDamageAny,
+    ydSciByTvman,
+    yourDoomQuestUnlocked,
     playtimeSeconds,
-    charMastery: loadCharMastery(userId),
+    charMastery,
     claimedGrantIds: loadClaimedGrantIds(userId),
     wins: loadLocalWins(userId),
     updatedAt: loadLocalUpdatedAt(userId) || Date.now(),
@@ -1305,15 +1396,51 @@ export function applyProfileLocally(userId: string, profile: CloudPlayerProfile)
   if (typeof profile.wins === 'number' && !isNaN(profile.wins) && profile.wins >= 0) {
     saveLocalWins(userId, Math.max(loadLocalWins(userId), Math.floor(profile.wins)));
   }
-  if (profile.charMastery && typeof profile.charMastery === 'object') {
-    const existingMastery = loadCharMastery(userId);
-    const incomingMastery = sanitizeCharMastery(profile.charMastery);
-    const mergedMastery: CharMasteryMap = { ...existingMastery };
-    for (const cid of ALL_CHARACTER_IDS) {
-      const val = Math.max(existingMastery[cid] || 0, incomingMastery[cid] || 0);
-      if (val > 0) mergedMastery[cid] = val;
-    }
-    saveCharMastery(userId, mergedMastery);
+  const existingMastery = loadCharMastery(userId);
+  const incomingMastery = profile.charMastery && typeof profile.charMastery === 'object' ? sanitizeCharMastery(profile.charMastery) : {};
+  const mergedMastery: CharMasteryMap = { ...existingMastery };
+  for (const cid of ALL_CHARACTER_IDS) {
+    const val = Math.max(existingMastery[cid] || 0, incomingMastery[cid] || 0);
+    if (val > 0) mergedMastery[cid] = val;
+  }
+  saveCharMastery(userId, mergedMastery);
+
+  if (typeof profile.ydJuggByTvman === 'number') {
+    try {
+      const next = Math.max(loadYdJuggByTvman(userId), Math.floor(profile.ydJuggByTvman));
+      localStorage.setItem(getYdJuggByTvmanKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.ydDetainerAny === 'number') {
+    try {
+      const next = Math.max(loadYdDetainerAny(userId), Math.floor(profile.ydDetainerAny));
+      localStorage.setItem(getYdDetainerAnyKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.ydDamageAny === 'number') {
+    try {
+      const next = Math.max(loadYdDamageAny(userId), Math.floor(profile.ydDamageAny));
+      localStorage.setItem(getYdDamageAnyKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.ydSciByTvman === 'number') {
+    try {
+      const next = Math.max(loadYdSciByTvman(userId), Math.floor(profile.ydSciByTvman));
+      localStorage.setItem(getYdSciByTvmanKey(userId), String(next));
+    } catch {}
+  }
+  const tvmanMasteryLvl = getMasteryLevelInfo(mergedMastery.tvman || 0).level;
+  const yourDoomDone = Boolean(
+    profile.yourDoomQuestUnlocked ||
+      (loadYdJuggByTvman(userId) >= 10 &&
+        loadYdDetainerAny(userId) >= 10 &&
+        tvmanMasteryLvl >= 50 &&
+        Boolean(unlocked.injured_tvman) &&
+        loadYdDamageAny(userId) >= 20000 &&
+        loadYdSciByTvman(userId) >= 75)
+  );
+  if (yourDoomDone) {
+    unlockYourDoomQuest(userId);
   }
   if (profile.updatedAt) {
     saveLocalUpdatedAt(userId, profile.updatedAt);
@@ -1403,6 +1530,19 @@ function sanitizeIncomingProfile(raw: any): CloudPlayerProfile | null {
       ? Math.min(1_000_000, Math.floor(raw.gbSkullByMafia))
       : 0,
     gBossQuestUnlocked: Boolean(raw.gBossQuestUnlocked),
+    ydJuggByTvman: typeof raw.ydJuggByTvman === 'number' && isFinite(raw.ydJuggByTvman) && raw.ydJuggByTvman >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ydJuggByTvman))
+      : 0,
+    ydDetainerAny: typeof raw.ydDetainerAny === 'number' && isFinite(raw.ydDetainerAny) && raw.ydDetainerAny >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ydDetainerAny))
+      : 0,
+    ydDamageAny: typeof raw.ydDamageAny === 'number' && isFinite(raw.ydDamageAny) && raw.ydDamageAny >= 0
+      ? Math.min(1_000_000_000, Math.floor(raw.ydDamageAny))
+      : 0,
+    ydSciByTvman: typeof raw.ydSciByTvman === 'number' && isFinite(raw.ydSciByTvman) && raw.ydSciByTvman >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ydSciByTvman))
+      : 0,
+    yourDoomQuestUnlocked: Boolean(raw.yourDoomQuestUnlocked),
     playtimeSeconds,
     charMastery: sanitizeCharMastery(raw.charMastery),
     claimedGrantIds: sanitizeGrantIds(raw.claimedGrantIds, 100),
@@ -1439,6 +1579,10 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
     (profile.gbGman4Any || 0) > 0 ||
     (profile.gbSciByUsc || 0) > 0 ||
     (profile.gbSkullByMafia || 0) > 0 ||
+    (profile.ydJuggByTvman || 0) > 0 ||
+    (profile.ydDetainerAny || 0) > 0 ||
+    (profile.ydDamageAny || 0) > 0 ||
+    (profile.ydSciByTvman || 0) > 0 ||
     profile.juggernautKilledByTvman ||
     profile.tvmanAchievementUnlocked ||
     profile.juggernautKilledByTitan ||
@@ -1447,6 +1591,7 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
     Boolean(profile.mafiaAchievementUnlocked) ||
     Boolean(profile.newAllianceQuestUnlocked) ||
     Boolean(profile.gBossQuestUnlocked) ||
+    Boolean(profile.yourDoomQuestUnlocked) ||
     (profile.playtimeSeconds || 0) >= 60 ||
     (profile.claimedGrantIds?.length || 0) > 0 ||
     Boolean(profile.customNickname && profile.customNickname.trim())
@@ -1502,6 +1647,11 @@ export function getProfileFingerprint(
     Math.floor(Math.max(0, profile.gbSciByUsc || 0)),
     Math.floor(Math.max(0, profile.gbSkullByMafia || 0)),
     profile.gBossQuestUnlocked ? 1 : 0,
+    Math.floor(Math.max(0, profile.ydJuggByTvman || 0)),
+    Math.floor(Math.max(0, profile.ydDetainerAny || 0)),
+    Math.floor(Math.max(0, profile.ydDamageAny || 0)),
+    Math.floor(Math.max(0, profile.ydSciByTvman || 0)),
+    profile.yourDoomQuestUnlocked ? 1 : 0,
     pt,
     masteryStr,
     grants,
@@ -1565,6 +1715,11 @@ export async function saveProfileToTelegramCloud(profile: CloudPlayerProfile): P
       gbSciByUsc: Math.max(0, Math.floor(profile.gbSciByUsc || 0)),
       gbSkullByMafia: Math.max(0, Math.floor(profile.gbSkullByMafia || 0)),
       gBossQuestUnlocked: Boolean(profile.gBossQuestUnlocked),
+      ydJuggByTvman: Math.max(0, Math.floor(profile.ydJuggByTvman || 0)),
+      ydDetainerAny: Math.max(0, Math.floor(profile.ydDetainerAny || 0)),
+      ydDamageAny: Math.max(0, Math.floor(profile.ydDamageAny || 0)),
+      ydSciByTvman: Math.max(0, Math.floor(profile.ydSciByTvman || 0)),
+      yourDoomQuestUnlocked: Boolean(profile.yourDoomQuestUnlocked),
       playtimeSeconds: Math.max(0, Math.floor(profile.playtimeSeconds || 0)),
       ...(Object.keys(compactMastery).length > 0 ? { charMastery: compactMastery } : {}),
       ...(compactGrants.length > 0 ? { claimedGrantIds: compactGrants } : {}),
@@ -1662,6 +1817,11 @@ export async function saveAllCloudsNow(
           gbSciByUsc: stamped.gbSciByUsc || 0,
           gbSkullByMafia: stamped.gbSkullByMafia || 0,
           gBossQuestUnlocked: Boolean(stamped.gBossQuestUnlocked),
+          ydJuggByTvman: stamped.ydJuggByTvman || 0,
+          ydDetainerAny: stamped.ydDetainerAny || 0,
+          ydDamageAny: stamped.ydDamageAny || 0,
+          ydSciByTvman: stamped.ydSciByTvman || 0,
+          yourDoomQuestUnlocked: Boolean(stamped.yourDoomQuestUnlocked),
           playtimeSeconds: stamped.playtimeSeconds || 0,
           charMastery: buildCompactCharMastery(stamped.charMastery),
           claimedGrantIds: stamped.claimedGrantIds || [],
@@ -1860,6 +2020,20 @@ function mergeProfiles(
     }
   }
 
+  const ydJuggByTvman = Math.max(...sources.map((s) => s.ydJuggByTvman || 0), 0);
+  const ydDetainerAny = Math.max(...sources.map((s) => s.ydDetainerAny || 0), 0);
+  const ydDamageAny = Math.max(...sources.map((s) => s.ydDamageAny || 0), 0);
+  const ydSciByTvman = Math.max(...sources.map((s) => s.ydSciByTvman || 0), 0);
+  const tvmanMasteryLvl = getMasteryLevelInfo(charMastery.tvman || 0).level;
+  const yourDoomQuestUnlocked =
+    sources.some((s) => s.yourDoomQuestUnlocked) ||
+    (ydJuggByTvman >= 10 &&
+      ydDetainerAny >= 10 &&
+      tvmanMasteryLvl >= 50 &&
+      Boolean(unlockedChars.injured_tvman) &&
+      ydDamageAny >= 20000 &&
+      ydSciByTvman >= 75);
+
   const updatedAt = Math.max(...sources.map((s) => s.updatedAt || 0), Date.now());
 
   return {
@@ -1892,6 +2066,11 @@ function mergeProfiles(
     gbSciByUsc,
     gbSkullByMafia,
     gBossQuestUnlocked,
+    ydJuggByTvman,
+    ydDetainerAny,
+    ydDamageAny,
+    ydSciByTvman,
+    yourDoomQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds,
@@ -2156,6 +2335,11 @@ export async function syncFullProfile(
         gbSciByUsc: firestoreRes.profile.gbSciByUsc,
         gbSkullByMafia: firestoreRes.profile.gbSkullByMafia,
         gBossQuestUnlocked: firestoreRes.profile.gBossQuestUnlocked,
+        ydJuggByTvman: firestoreRes.profile.ydJuggByTvman,
+        ydDetainerAny: firestoreRes.profile.ydDetainerAny,
+        ydDamageAny: firestoreRes.profile.ydDamageAny,
+        ydSciByTvman: firestoreRes.profile.ydSciByTvman,
+        yourDoomQuestUnlocked: firestoreRes.profile.yourDoomQuestUnlocked,
         playtimeSeconds: firestoreRes.profile.playtimeSeconds,
         charMastery: firestoreRes.profile.charMastery,
         claimedGrantIds: firestoreRes.profile.claimedGrantIds,
@@ -2312,6 +2496,11 @@ export async function syncFullProfile(
           (tgCloud.gbSciByUsc || 0) < (merged.gbSciByUsc || 0) ||
           (tgCloud.gbSkullByMafia || 0) < (merged.gbSkullByMafia || 0) ||
           Boolean(tgCloud.gBossQuestUnlocked) !== Boolean(merged.gBossQuestUnlocked) ||
+          (tgCloud.ydJuggByTvman || 0) < (merged.ydJuggByTvman || 0) ||
+          (tgCloud.ydDetainerAny || 0) < (merged.ydDetainerAny || 0) ||
+          (tgCloud.ydDamageAny || 0) < (merged.ydDamageAny || 0) ||
+          (tgCloud.ydSciByTvman || 0) < (merged.ydSciByTvman || 0) ||
+          Boolean(tgCloud.yourDoomQuestUnlocked) !== Boolean(merged.yourDoomQuestUnlocked) ||
           ALL_CHARACTER_IDS.some((cid) => (tgCloud.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)))));
 
   if (needTgPush) {
@@ -2351,6 +2540,11 @@ export async function syncFullProfile(
       (serverProfile.gbSciByUsc || 0) < (merged.gbSciByUsc || 0) ||
       (serverProfile.gbSkullByMafia || 0) < (merged.gbSkullByMafia || 0) ||
       Boolean(serverProfile.gBossQuestUnlocked) !== Boolean(merged.gBossQuestUnlocked) ||
+      (serverProfile.ydJuggByTvman || 0) < (merged.ydJuggByTvman || 0) ||
+      (serverProfile.ydDetainerAny || 0) < (merged.ydDetainerAny || 0) ||
+      (serverProfile.ydDamageAny || 0) < (merged.ydDamageAny || 0) ||
+      (serverProfile.ydSciByTvman || 0) < (merged.ydSciByTvman || 0) ||
+      Boolean(serverProfile.yourDoomQuestUnlocked) !== Boolean(merged.yourDoomQuestUnlocked) ||
       ALL_CHARACTER_IDS.some((cid) => (serverProfile.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)));
 
   if (needServerPush) {
@@ -2404,6 +2598,11 @@ export async function syncFullProfile(
       gbSciByUsc: merged.gbSciByUsc || 0,
       gbSkullByMafia: merged.gbSkullByMafia || 0,
       gBossQuestUnlocked: Boolean(merged.gBossQuestUnlocked),
+      ydJuggByTvman: merged.ydJuggByTvman || 0,
+      ydDetainerAny: merged.ydDetainerAny || 0,
+      ydDamageAny: merged.ydDamageAny || 0,
+      ydSciByTvman: merged.ydSciByTvman || 0,
+      yourDoomQuestUnlocked: Boolean(merged.yourDoomQuestUnlocked),
       playtimeSeconds: merged.playtimeSeconds || 0,
       charMastery: buildCompactCharMastery(merged.charMastery),
       claimedGrantIds: merged.claimedGrantIds || [],
@@ -2455,6 +2654,11 @@ export function exportProgressCode(userId: string): string {
     gb2: snapshot.gbSciByUsc || 0,
     gb3: snapshot.gbSkullByMafia || 0,
     gb: snapshot.gBossQuestUnlocked ? 1 : 0,
+    yd1: snapshot.ydJuggByTvman || 0,
+    yd2: snapshot.ydDetainerAny || 0,
+    yd3: snapshot.ydDamageAny || 0,
+    yd4: snapshot.ydSciByTvman || 0,
+    yd: snapshot.yourDoomQuestUnlocked ? 1 : 0,
     p: snapshot.playtimeSeconds || 0,
     cm: buildCompactCharMastery(snapshot.charMastery),
   };
@@ -2524,6 +2728,20 @@ export function parseProgressCode(rawCode: string): CloudPlayerProfile | null {
     const gBossQuestUnlocked =
       Boolean(data.gb) || (gbGman4Any >= 35 && gbSciByUsc >= 15 && gbSkullByMafia >= 20);
 
+    const parsedMastery = sanitizeCharMastery(data.cm);
+    const ydJuggByTvman = typeof data.yd1 === 'number' && data.yd1 >= 0 ? Math.floor(data.yd1) : 0;
+    const ydDetainerAny = typeof data.yd2 === 'number' && data.yd2 >= 0 ? Math.floor(data.yd2) : 0;
+    const ydDamageAny = typeof data.yd3 === 'number' && data.yd3 >= 0 ? Math.floor(data.yd3) : 0;
+    const ydSciByTvman = typeof data.yd4 === 'number' && data.yd4 >= 0 ? Math.floor(data.yd4) : 0;
+    const yourDoomQuestUnlocked =
+      Boolean(data.yd) ||
+      (ydJuggByTvman >= 10 &&
+        ydDetainerAny >= 10 &&
+        getMasteryLevelInfo(parsedMastery.tvman || 0).level >= 50 &&
+        Boolean(unlockedChars.injured_tvman) &&
+        ydDamageAny >= 20000 &&
+        ydSciByTvman >= 75);
+
     return {
       coins: typeof data.c === 'number' && data.c >= 0 ? Math.floor(data.c) : 0,
       unlockedChars,
@@ -2554,8 +2772,13 @@ export function parseProgressCode(rawCode: string): CloudPlayerProfile | null {
       gbSciByUsc,
       gbSkullByMafia,
       gBossQuestUnlocked,
+      ydJuggByTvman,
+      ydDetainerAny,
+      ydDamageAny,
+      ydSciByTvman,
+      yourDoomQuestUnlocked,
       playtimeSeconds,
-      charMastery: sanitizeCharMastery(data.cm),
+      charMastery: parsedMastery,
       updatedAt: Date.now(),
     };
   } catch {
