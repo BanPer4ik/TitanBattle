@@ -87,7 +87,7 @@ const VALID_CHARACTER_IDS = new Set([
   'watchman_tvman',
 ]);
 
-const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-ql2sbaavh5d3brlpkda2f6-742002135758.europe-west2.run.app';
+const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-gtaltw4xkg2qdwh5rvhnkl-514645942015.europe-west1.run.app';
 
 const API_BASE = (
   (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_BASE) ||

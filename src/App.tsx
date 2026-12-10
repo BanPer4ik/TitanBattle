@@ -26,6 +26,7 @@ import { AchievementsModal } from './components/AchievementsModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { SandboxCommandsModal } from './components/SandboxCommandsModal';
 import { SandboxConsole } from './components/SandboxConsole';
+import { runLegacyFirebaseMigration } from './utils/legacyMigration';
 import { INFINITE_ENEMY_LABELS, parseSandboxCommand } from './utils/sandboxCommands';
 import { CHARACTERS, ENEMIES } from './data/roster';
 import {
@@ -1921,17 +1922,28 @@ export default function App() {
     try {
       await signInWithGoogle();
       return { ok: true };
-    } catch (err) {
-      const code = (err as { code?: string })?.code || '';
+    } catch (err: unknown) {
+      const e = err as { code?: string; message?: string };
+      const code = e?.code || '';
+      const msg = e?.message || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return { ok: false, error: 'Вход отменён.' };
       }
       if (code === 'auth/popup-blocked') {
-        return { ok: false, error: 'Всплывающее окно заблокировано браузером.' };
+        return {
+          ok: false,
+          error: 'Всплывающее окно заблокировано браузером (разрешите всплывающие окна в настройках).',
+        };
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return {
+          ok: false,
+          error: `Домен ${window.location.hostname} не добавлен в Authorized domains Firebase Console!`,
+        };
       }
       return {
         ok: false,
-        error: 'Не удалось войти через Google (встроенный браузер Telegram может блокировать вход — откройте в обычном браузере).',
+        error: `Не удалось войти [${code || 'error'}]: ${msg || 'ошибка входа'}.`,
       };
     }
   }, []);
@@ -1961,9 +1973,20 @@ export default function App() {
     pendingGrantCount?: number;
     errorMessage?: string;
   }> => {
-    const user = firebaseUserRef.current;
+    let user = firebaseUserRef.current || auth.currentUser;
+    if (!user && !isAuto) {
+      try {
+        user = await signInWithGoogle();
+      } catch {
+        return { ok: false, errorMessage: 'Сначала выполните вход через Google в игре.' };
+      }
+    }
     if (!isVerifiedAdminUser(user) || !user) {
-      return { ok: false, errorMessage: 'Доступно только администратору.' };
+      if (isAuto) return { ok: false, skipped: true };
+      return {
+        ok: false,
+        errorMessage: `Аккаунт ${user?.email || 'текущий'} не администратор. Войдите с banperikbanper@gmail.com или stanislavmirosnikov81@gmail.com.`,
+      };
     }
     const now = Date.now();
     if (!isAuto && now - lastAdminBackupAtRef.current < 30_000) {
@@ -2017,9 +2040,19 @@ export default function App() {
     totalPendingGrants?: number;
     errorMessage?: string;
   }> => {
-    const user = firebaseUserRef.current;
+    let user = firebaseUserRef.current || auth.currentUser;
+    if (!user) {
+      try {
+        user = await signInWithGoogle();
+      } catch {
+        return { ok: false, errorMessage: 'Сначала выполните вход через Google в игре.' };
+      }
+    }
     if (!isVerifiedAdminUser(user) || !user) {
-      return { ok: false, errorMessage: 'Доступно только администратору.' };
+      return {
+        ok: false,
+        errorMessage: `Аккаунт ${user?.email || 'текущий'} не администратор. Войдите с banperikbanper@gmail.com или stanislavmirosnikov81@gmail.com.`,
+      };
     }
     const loaded = await loadAdminServerBackupFromFirestore();
     if (loaded.quotaExceeded) {
@@ -2511,6 +2544,7 @@ export default function App() {
         onAdminSyncRestored={handleAdminSyncRestored}
         onAdminBackupServer={() => handleAdminBackupServer(false)}
         onAdminRestoreServer={handleAdminRestoreServer}
+        onAdminMigrateLegacy={runLegacyFirebaseMigration}
       />
 
       {grantBanner && (

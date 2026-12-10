@@ -25,6 +25,10 @@ import {
 } from './data/mastery';
 import { RESTORED_PLAYER_RECORDS } from './data/restoredPlayers';
 
+export const ADMIN_EMAILS = new Set<string>([
+  'banperikbanper@gmail.com',
+  'stanislavmirosnikov81@gmail.com',
+]);
 export const ADMIN_EMAIL = 'banperikbanper@gmail.com';
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
@@ -136,7 +140,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function isVerifiedAdminUser(user: User | null): boolean {
-  return Boolean(user && user.emailVerified && user.email === ADMIN_EMAIL);
+  return Boolean(user && user.emailVerified && user.email && ADMIN_EMAILS.has(user.email));
 }
 
 export async function signInWithGoogle(): Promise<User> {
@@ -689,9 +693,20 @@ export async function syncRestoredSnapshotsToFirestore(): Promise<{
   errorMessage?: string;
   quotaExceeded?: boolean;
 }> {
-  const user = auth.currentUser;
+  let user = auth.currentUser;
+  if (!user) {
+    try {
+      user = await signInWithGoogle();
+    } catch {
+      return { ok: false, count: 0, errorMessage: 'Сначала выполните вход через Google-аккаунт администратора.' };
+    }
+  }
   if (!isVerifiedAdminUser(user) || !user) {
-    return { ok: false, count: 0, errorMessage: 'Доступно только администратору.' };
+    return {
+      ok: false,
+      count: 0,
+      errorMessage: `Аккаунт ${user?.email || 'текущий'} не администратор. Войдите с banperikbanper@gmail.com или stanislavmirosnikov81@gmail.com.`,
+    };
   }
 
   try {
@@ -768,9 +783,20 @@ export async function loadAdminServerBackupFromFirestore(): Promise<{
   quotaExceeded?: boolean;
   errorMessage?: string;
 }> {
-  const user = auth.currentUser;
+  let user = auth.currentUser;
+  if (!user) {
+    try {
+      user = await signInWithGoogle();
+    } catch {
+      return { status: 'error', backup: null, errorMessage: 'Сначала выполните вход через Google в игре.' };
+    }
+  }
   if (!isVerifiedAdminUser(user) || !user) {
-    return { status: 'error', backup: null, errorMessage: 'Доступно только администратору.' };
+    return {
+      status: 'error',
+      backup: null,
+      errorMessage: `Аккаунт ${user?.email || 'текущий'} не администратор базы. Войдите с banperikbanper@gmail.com или stanislavmirosnikov81@gmail.com.`,
+    };
   }
   const docPath = `adminBackups/${SERVER_BACKUP_DOC_ID}`;
   try {
@@ -839,9 +865,19 @@ export async function saveAdminServerBackupToFirestore(payload: {
   quotaExceeded?: boolean;
   errorMessage?: string;
 }> {
-  const user = auth.currentUser;
+  let user = auth.currentUser;
+  if (!user) {
+    try {
+      user = await signInWithGoogle();
+    } catch {
+      return { ok: false, errorMessage: 'Сначала выполните вход через Google в игре.' };
+    }
+  }
   if (!isVerifiedAdminUser(user) || !user) {
-    return { ok: false, errorMessage: 'Доступно только администратору.' };
+    return {
+      ok: false,
+      errorMessage: `Аккаунт ${user?.email || 'текущий'} не администратор базы. Войдите с banperikbanper@gmail.com или stanislavmirosnikov81@gmail.com.`,
+    };
   }
   if (
     typeof payload.payloadJson !== 'string' ||

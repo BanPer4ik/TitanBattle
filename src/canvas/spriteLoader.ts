@@ -87,8 +87,8 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   inf_triple_skibidi: './assets/aistudio/____________336_20261207105627_9ace3cb1.png',
   inf_gt3: './assets/aistudio/____________337_20261207111221_e6ce4194.png',
   inf_infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
-  watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png',
-  watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png',
+  watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png?v=2',
+  watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png?v=2',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([

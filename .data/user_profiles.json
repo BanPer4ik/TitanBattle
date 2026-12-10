@@ -1,7 +1,7 @@
 {
   "guest_vlpr59zipjz": {
     "userId": "guest_vlpr59zipjz",
-    "coins": 100300,
+    "coins": 186850,
     "unlockedChars": {
       "videotaper": true,
       "brute": true,
@@ -12,7 +12,9 @@
       "tvman": true,
       "speakerman": true,
       "injured_tvman": true,
-      "clockman": true
+      "clockman": true,
+      "injured_speakerman": true,
+      "mafia": true
     },
     "tvmanDamage": 0,
     "juggernautKilledByTvman": false,
@@ -20,11 +22,54 @@
     "titanDamage": 0,
     "juggernautKilledByTitan": false,
     "titanAchievementUnlocked": false,
-    "playtimeSeconds": 783,
+    "playtimeSeconds": 3240,
     "claimedGrantIds": [
       "restore_20261205_guest_vlpr59zipjz"
     ],
-    "updatedAt": 1796632883603
+    "updatedAt": 1796830523903,
+    "speakermanDamage": 0,
+    "scientistKilledByTitan": 0,
+    "scientistKilledByTvman": 0,
+    "gman4KilledAny": 10,
+    "speakermanAchievementUnlocked": true,
+    "scientistKilledAny": 0,
+    "skullKilledAny": 5,
+    "mafiaAchievementUnlocked": false
+  },
+  "guest_cfkbig234i2": {
+    "userId": "guest_cfkbig234i2",
+    "coins": 288270,
+    "unlockedChars": {
+      "videotaper": true,
+      "brute": true,
+      "clockman": true,
+      "titan": true,
+      "pcman": true,
+      "tvman": true,
+      "executioner": true,
+      "speakerman": true,
+      "injured_titan": true,
+      "injured_tvman": true,
+      "injured_speakerman": true
+    },
+    "tvmanDamage": 5028,
+    "juggernautKilledByTvman": false,
+    "tvmanAchievementUnlocked": false,
+    "titanDamage": 6595,
+    "juggernautKilledByTitan": true,
+    "titanAchievementUnlocked": true,
+    "playtimeSeconds": 31075,
+    "claimedGrantIds": [
+      "g_mx9alyf9_b2a657",
+      "g_mx9bd181_7c841a"
+    ],
+    "updatedAt": 1796553145964,
+    "customNickname": "BanPer4ik",
+    "speakermanDamage": 3991,
+    "scientistKilledByTitan": 2,
+    "scientistKilledByTvman": 0,
+    "gman4KilledAny": 28,
+    "speakermanAchievementUnlocked": true
   },
   "guest_ueyquaramjn": {
     "userId": "guest_ueyquaramjn",
@@ -74,7 +119,7 @@
   },
   "guest_2ije5xhl0k0": {
     "userId": "guest_2ije5xhl0k0",
-    "coins": 100410,
+    "coins": 1219475,
     "unlockedChars": {
       "videotaper": true,
       "brute": true,
@@ -90,7 +135,8 @@
       "mafia": true,
       "upgrade_scientist": true,
       "gt5": true,
-      "drillman": true
+      "drillman": true,
+      "watchman_tvman": true
     },
     "tvmanDamage": 1808,
     "juggernautKilledByTvman": false,
@@ -101,9 +147,60 @@
     "speakermanDamage": 0,
     "scientistKilledByTitan": 0,
     "scientistKilledByTvman": 1,
-    "gman4KilledAny": 1,
+    "gman4KilledAny": 9,
     "speakermanAchievementUnlocked": false,
     "scientistKilledAny": 1,
+    "skullKilledAny": 27,
+    "mafiaAchievementUnlocked": false,
+    "naGman4ByTvman": 0,
+    "naGman4ByTitan": 0,
+    "naGman4BySpeakerman": 0,
+    "naJuggernautAny": 3,
+    "naWatchmanAny": 2,
+    "naDetainerAny": 0,
+    "naAstroufoAny": 0,
+    "newAllianceQuestUnlocked": false,
+    "gbGman4Any": 9,
+    "gbSciByUsc": 0,
+    "gbSkullByMafia": 0,
+    "gBossQuestUnlocked": false,
+    "playtimeSeconds": 9362,
+    "claimedGrantIds": [],
+    "updatedAt": 1796892925923,
+    "charMastery": {
+      "videotaper": 355,
+      "tvman": 315,
+      "injured_titan": 625,
+      "injured_speakerman": 2150,
+      "gt5": 6380,
+      "watchman_tvman": 3374
+    },
+    "wins": 42,
+    "ydJuggByTvman": 0,
+    "ydDetainerAny": 0,
+    "ydDamageAny": 31091,
+    "ydSciByTvman": 0,
+    "yourDoomQuestUnlocked": false
+  },
+  "guest_0xp5iqq74mh": {
+    "userId": "guest_0xp5iqq74mh",
+    "coins": 0,
+    "unlockedChars": {
+      "videotaper": true,
+      "brute": true
+    },
+    "tvmanDamage": 0,
+    "juggernautKilledByTvman": false,
+    "tvmanAchievementUnlocked": false,
+    "titanDamage": 0,
+    "juggernautKilledByTitan": false,
+    "titanAchievementUnlocked": false,
+    "speakermanDamage": 0,
+    "scientistKilledByTitan": 0,
+    "scientistKilledByTvman": 0,
+    "gman4KilledAny": 0,
+    "speakermanAchievementUnlocked": false,
+    "scientistKilledAny": 0,
     "skullKilledAny": 0,
     "mafiaAchievementUnlocked": false,
     "naGman4ByTvman": 0,
@@ -114,17 +211,19 @@
     "naDetainerAny": 0,
     "naAstroufoAny": 0,
     "newAllianceQuestUnlocked": false,
-    "gbGman4Any": 1,
+    "gbGman4Any": 0,
     "gbSciByUsc": 0,
     "gbSkullByMafia": 0,
     "gBossQuestUnlocked": false,
-    "playtimeSeconds": 895,
+    "ydJuggByTvman": 0,
+    "ydDetainerAny": 0,
+    "ydDamageAny": 0,
+    "ydSciByTvman": 0,
+    "yourDoomQuestUnlocked": false,
+    "charMastery": {},
+    "playtimeSeconds": 840,
     "claimedGrantIds": [],
-    "updatedAt": 1796821700256,
-    "charMastery": {
-      "videotaper": 355,
-      "tvman": 315
-    },
+    "updatedAt": 1796832643961,
     "wins": 0
   }
 }

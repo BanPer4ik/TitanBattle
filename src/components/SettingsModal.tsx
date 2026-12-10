@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { exportProgressCode, type SaveAllCloudsResult } from '../utils/userProfile';
 import { getFirestoreUpgradeUrl } from '../firebase';
+import { importRawLegacyJson } from '../utils/legacyMigration';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -55,6 +56,13 @@ interface SettingsModalProps {
     totalPendingGrants?: number;
     errorMessage?: string;
   }>;
+  onAdminMigrateLegacy?: () => Promise<{
+    ok: boolean;
+    importedCount?: number;
+    totalPlayers?: number;
+    errorMessage?: string;
+    names?: string[];
+  }>;
 }
 
 const FPS_OPTIONS: Array<{ value: number; label: string }> = [
@@ -103,14 +111,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onAdminSyncRestored,
   onAdminBackupServer,
   onAdminRestoreServer,
+  onAdminMigrateLegacy,
 }) => {
   const [nickInput, setNickInput] = useState(currentNickname);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [importCode, setImportCode] = useState('');
   const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'err'>('idle');
-  const [unlockPromptOpen, setUnlockPromptOpen] = useState(false);
-  const [unlockCode, setUnlockCode] = useState('');
   const [unlockStatus, setUnlockStatus] = useState<'idle' | 'ok' | 'err'>('idle');
   const [manualSaveResult, setManualSaveResult] = useState<SaveAllCloudsResult | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -119,6 +126,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [adminSeedBusy, setAdminSeedBusy] = useState(false);
   const [adminServerBusy, setAdminServerBusy] = useState<'idle' | 'backup' | 'restore'>('idle');
   const [adminServerMsg, setAdminServerMsg] = useState<string | null>(null);
+  const [adminMigrateBusy, setAdminMigrateBusy] = useState(false);
+  const [adminMigrateMsg, setAdminMigrateMsg] = useState<string | null>(null);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
+  const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPasscodeError, setAdminPasscodeError] = useState(false);
+  const [rawJsonOpen, setRawJsonOpen] = useState(false);
+  const [rawJsonInput, setRawJsonInput] = useState('');
+  const [rawJsonMsg, setRawJsonMsg] = useState<string | null>(null);
+  const [rawJsonBusy, setRawJsonBusy] = useState(false);
 
   useEffect(() => {
     setNickInput(currentNickname);
@@ -126,12 +143,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setCopiedCode(false);
     setImportCode('');
     setImportStatus('idle');
-    setUnlockPromptOpen(false);
-    setUnlockCode('');
     setUnlockStatus('idle');
     setAuthError(null);
     setAdminSeedMsg(null);
     setAdminServerMsg(null);
+    setAdminMigrateMsg(null);
+    setAdminPasscodeInput('');
+    setAdminPasscodeError(false);
+    setRawJsonOpen(false);
+    setRawJsonInput('');
+    setRawJsonMsg(null);
   }, [currentNickname, isOpen]);
 
   if (!isOpen) return null;
@@ -141,6 +162,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onSaveNickname(nickInput.trim());
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2000);
+  };
+
+  const handleCheckAdminPasscode = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPasscodeInput.trim() === '772171319') {
+      setAdminUnlocked(true);
+      setAdminPasscodeError(false);
+      setAdminPasscodeInput('');
+    } else {
+      setAdminPasscodeError(true);
+    }
   };
 
   const handleCopyProgress = async () => {
@@ -167,19 +199,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTimeout(() => setImportStatus('idle'), 3000);
   };
 
-  const handleApplyUnlockAll = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!unlockCode.trim()) return;
-    const ok = await onUnlockAllWithCode(unlockCode);
-    setUnlockStatus(ok ? 'ok' : 'err');
-    if (ok) {
-      setUnlockCode('');
-      setTimeout(() => {
-        setUnlockPromptOpen(false);
-        setUnlockStatus('idle');
-      }, 1500);
-    }
-  };
 
   const handleClickSaveAll = async () => {
     if (manualSaving || manualSaveCooldown > 0) return;
@@ -256,6 +275,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     } finally {
       setAdminServerBusy('idle');
+    }
+  };
+
+  const handleClickAdminMigrateLegacy = async () => {
+    if (!onAdminMigrateLegacy) return;
+    setAdminMigrateBusy(true);
+    setAdminMigrateMsg(null);
+    try {
+      const res = await onAdminMigrateLegacy();
+      if (res.ok) {
+        setAdminMigrateMsg(
+          `✓ Перенесено ${res.importedCount ?? 0} игроков (всего в базе: ${res.totalPlayers ?? 0})`
+        );
+        void onAdminBackupServer();
+      } else {
+        setAdminMigrateMsg(`✕ ${res.errorMessage || 'Ошибка переноса'}`);
+      }
+    } finally {
+      setAdminMigrateBusy(false);
+    }
+  };
+
+  const handleImportRawJson = async () => {
+    if (!rawJsonInput.trim()) return;
+    setRawJsonBusy(true);
+    setRawJsonMsg(null);
+    try {
+      const res = await importRawLegacyJson(rawJsonInput);
+      if (res.ok) {
+        setRawJsonMsg(`✓ Перенесено ${res.importedCount ?? 0} игроков!`);
+        setRawJsonInput('');
+        void onAdminBackupServer();
+      } else {
+        setRawJsonMsg(`✕ ${res.errorMessage || 'Ошибка импорта JSON'}`);
+      }
+    } finally {
+      setRawJsonBusy(false);
     }
   };
 
@@ -605,66 +661,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {authError && (
                   <div className="text-[10px] text-rose-400 leading-snug">{authError}</div>
                 )}
-                {isFirebaseAdmin && (
-                  <div className="pt-1.5 space-y-1.5 border-t border-slate-800/80">
-                    <div className="text-[10px] text-amber-300/90 font-display uppercase tracking-wide">
-                      Облачный бэкап базы бота (/base и /give)
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={adminServerBusy !== 'idle'}
-                        onClick={handleClickAdminBackupServer}
-                        className="arcade-btn py-1.5 px-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/70 text-emerald-200 font-display text-[10px] uppercase cursor-pointer disabled:opacity-50"
-                      >
-                        {adminServerBusy === 'backup' ? '⏳ СОХР...' : '💾 БЭКАП БАЗЫ'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={adminServerBusy !== 'idle'}
-                        onClick={handleClickAdminRestoreServer}
-                        className="arcade-btn py-1.5 px-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/70 text-cyan-200 font-display text-[10px] uppercase cursor-pointer disabled:opacity-50"
-                      >
-                        {adminServerBusy === 'restore' ? '⏳ ЗАГР...' : '♻️ ВОССТ. БАЗУ'}
-                      </button>
-                    </div>
-                    <div className="text-[10px] text-slate-400 leading-snug">
-                      1 запись на всю базу (пропускает, если изменений нет). Авто-восстановление при входе админа и проверка раз в 10 мин.
-                    </div>
-                    {adminServerMsg && (
-                      <div
-                        className={`text-[10px] font-bold ${
-                          adminServerMsg.startsWith('✓')
-                            ? 'text-emerald-400'
-                            : adminServerMsg.startsWith('•')
-                              ? 'text-slate-300'
-                              : 'text-rose-400'
-                        }`}
-                      >
-                        {adminServerMsg}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      disabled={adminSeedBusy}
-                      onClick={handleClickAdminSeed}
-                      className="arcade-btn w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-200 font-display text-[11px] uppercase cursor-pointer disabled:opacity-50"
-                    >
-                      {adminSeedBusy
-                        ? '⏳ ЗАПИСЬ В FIRESTORE...'
-                        : '📦 ЗАПИСАТЬ БЭКАП 4 ИГРОКОВ В FIRESTORE'}
-                    </button>
-                    {adminSeedMsg && (
-                      <div
-                        className={`text-[10px] font-bold ${
-                          adminSeedMsg.startsWith('✓') ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {adminSeedMsg}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
 
               <button
@@ -705,47 +701,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
             </div>
 
-            {/* Unlock All by Secret Code */}
-            <div className="bg-slate-950 border-2 border-amber-500/40 p-3 space-y-2">
+            {/* Admin Panel (Password Protected) */}
+            <div className="bg-slate-950 border-2 border-amber-500/50 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-display text-xs text-amber-300">ПОЛУЧИТЬ ВСЁ</div>
+                  <div className="font-display text-xs text-amber-300">АДМИН ПАНЕЛЬ</div>
                   <div className="text-[11px] text-slate-400">
-                    Открыть всех персонажей и монеты по секретному коду
+                    Управление сервером, бэкапы и спец-функции
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    setUnlockPromptOpen((prev) => !prev);
-                    setUnlockCode('');
-                    setUnlockStatus('idle');
+                    setAdminPanelOpen(!adminPanelOpen);
+                    setAdminPasscodeError(false);
                   }}
                   className="arcade-btn px-3 py-1.5 bg-amber-400 hover:bg-amber-300 border-2 border-amber-200 text-slate-950 font-display text-xs font-bold uppercase shrink-0 cursor-pointer"
                 >
-                  ПОЛУЧИТЬ ВСЁ
+                  {adminPanelOpen ? 'ЗАКРЫТЬ' : 'ОТКРЫТЬ'}
                 </button>
               </div>
 
-              {unlockPromptOpen && (
+              {adminPanelOpen && !adminUnlocked && (
                 <form
-                  onSubmit={handleApplyUnlockAll}
+                  onSubmit={handleCheckAdminPasscode}
                   className="pt-2 border-t border-slate-800 space-y-2"
                 >
                   <div className="text-[11px] text-amber-200 font-display uppercase tracking-wide">
-                    Введите код:
+                    Введите код доступа:
                   </div>
                   <div className="flex gap-2">
                     <input
-                      type="text"
+                      type="password"
                       inputMode="numeric"
                       autoFocus
-                      value={unlockCode}
+                      value={adminPasscodeInput}
                       onChange={(e) => {
-                        setUnlockCode(e.target.value);
-                        setUnlockStatus('idle');
+                        setAdminPasscodeInput(e.target.value);
+                        setAdminPasscodeError(false);
                       }}
-                      placeholder="Введите код..."
+                      placeholder="Код доступа..."
                       className="flex-1 bg-slate-900 border border-amber-400/60 focus:border-amber-300 text-white text-xs px-2.5 py-1.5 outline-none clip-chamfer-sm font-mono-num tracking-wider"
                     />
                     <button
@@ -754,29 +749,207 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     >
                       ОК
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUnlockPromptOpen(false);
-                        setUnlockCode('');
-                        setUnlockStatus('idle');
-                      }}
-                      className="arcade-btn px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-display text-xs cursor-pointer"
-                    >
-                      ✕
-                    </button>
                   </div>
-                  {unlockStatus === 'ok' && (
-                    <div className="text-[11px] text-emerald-400 font-bold">
-                      ✓ Выдано +100 000 🪙 и все персонажи!
-                    </div>
-                  )}
-                  {unlockStatus === 'err' && (
+                  {adminPasscodeError && (
                     <div className="text-[11px] text-rose-400 font-bold">
-                      ✕ Неверный код
+                      ✕ Неверный код доступа
                     </div>
                   )}
                 </form>
+              )}
+
+              {adminPanelOpen && adminUnlocked && (
+                <div className="pt-2 border-t border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-emerald-300 font-display uppercase tracking-wide">
+                      ✓ Панель администратора
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAdminUnlocked(false)}
+                      className="text-[10px] text-slate-400 hover:text-slate-200 underline font-display cursor-pointer"
+                    >
+                      Заблокировать
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between bg-slate-900 border border-slate-700 px-2 py-1 clip-chamfer-sm">
+                    <div className="text-[10px] text-slate-300 truncate max-w-[240px]">
+                      Google:{' '}
+                      {firebaseUserEmail ? (
+                        <span className={isFirebaseAdmin ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                          {firebaseUserEmail} {isFirebaseAdmin ? '✓ (Админ)' : '✕ (Не админ)'}
+                        </span>
+                      ) : (
+                        <span className="text-amber-300 font-bold">не подключён</span>
+                      )}
+                    </div>
+                    {!firebaseUserEmail ? (
+                      <button
+                        type="button"
+                        onClick={handleClickGoogleAuth}
+                        className="text-[10px] text-sky-300 hover:text-sky-200 underline font-display cursor-pointer"
+                      >
+                        Войти
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleClickGoogleAuth}
+                        className="text-[9px] text-slate-400 hover:text-slate-200 underline font-display cursor-pointer"
+                      >
+                        Сменить
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={adminMigrateBusy}
+                    onClick={handleClickAdminMigrateLegacy}
+                    className="arcade-btn w-full py-1.5 bg-violet-500/25 hover:bg-violet-500/35 border border-violet-400 text-violet-200 font-display text-[11px] uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    {adminMigrateBusy
+                      ? '⏳ ПЕРЕНОС СО СТАРОЙ БАЗЫ...'
+                      : '📥 ПЕРЕНЕСТИ 25-35 ИГРОКОВ ИЗ СТАРОЙ БАЗЫ'}
+                  </button>
+                  {adminMigrateMsg && (
+                    <div
+                      className={`text-[10px] font-bold ${
+                        adminMigrateMsg.startsWith('✓') ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {adminMigrateMsg}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setRawJsonOpen((prev) => !prev)}
+                      className="text-[9px] text-violet-300 hover:text-violet-100 underline font-display cursor-pointer"
+                    >
+                      {rawJsonOpen ? '✕ Скрыть ввод JSON' : 'или вставить JSON игроков вручную'}
+                    </button>
+                  </div>
+
+                  {rawJsonOpen && (
+                    <div className="bg-slate-950 p-2 border border-slate-700 space-y-1.5 clip-chamfer-sm">
+                      <div className="text-[9px] text-slate-400">
+                        Вставьте снимок базы или массив профилей:
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={rawJsonInput}
+                        onChange={(e) => setRawJsonInput(e.target.value)}
+                        placeholder='[{"userId":"...","coins":50000,"unlockedChars":["titan"]}]'
+                        className="w-full bg-slate-900 border border-slate-700 focus:border-violet-400 text-white text-[10px] p-1.5 outline-none font-mono"
+                      />
+                      <button
+                        type="button"
+                        disabled={rawJsonBusy || !rawJsonInput.trim()}
+                        onClick={handleImportRawJson}
+                        className="arcade-btn w-full py-1 bg-violet-600 hover:bg-violet-500 text-white font-display text-[10px] uppercase cursor-pointer disabled:opacity-50"
+                      >
+                        {rawJsonBusy ? '⏳ ИМПОРТ...' : 'ПРИМЕНИТЬ JSON'}
+                      </button>
+                      {rawJsonMsg && (
+                        <div
+                          className={`text-[10px] font-bold ${
+                            rawJsonMsg.startsWith('✓') ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {rawJsonMsg}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={adminServerBusy !== 'idle'}
+                      onClick={handleClickAdminBackupServer}
+                      className="arcade-btn py-1.5 px-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/70 text-emerald-200 font-display text-[10px] uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      {adminServerBusy === 'backup' ? '⏳ СОХР...' : '💾 БЭКАП БАЗЫ'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={adminServerBusy !== 'idle'}
+                      onClick={handleClickAdminRestoreServer}
+                      className="arcade-btn py-1.5 px-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/70 text-cyan-200 font-display text-[10px] uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      {adminServerBusy === 'restore' ? '⏳ ЗАГР...' : '♻️ ВОССТ. БАЗУ'}
+                    </button>
+                  </div>
+                  {adminServerMsg && (
+                    <div
+                      className={`text-[10px] font-bold ${
+                        adminServerMsg.startsWith('✓')
+                          ? 'text-emerald-400'
+                          : adminServerMsg.startsWith('•')
+                            ? 'text-slate-300'
+                            : 'text-rose-400'
+                      }`}
+                    >
+                      {adminServerMsg}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={adminSeedBusy}
+                    onClick={handleClickAdminSeed}
+                    className="arcade-btn w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-200 font-display text-[11px] uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    {adminSeedBusy
+                      ? '⏳ ЗАПИСЬ В FIRESTORE...'
+                      : '📦 ЗАПИСАТЬ БЭКАП 4 ИГРОКОВ В FIRESTORE'}
+                  </button>
+                  {adminSeedMsg && (
+                    <div
+                      className={`text-[10px] font-bold ${
+                        adminSeedMsg.startsWith('✓') ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {adminSeedMsg}
+                    </div>
+                  )}
+
+                  {/* ПОЛУЧИТЬ ВСЁ inside Admin Panel */}
+                  <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-display text-xs text-amber-300">ПОЛУЧИТЬ ВСЁ</div>
+                        <div className="text-[10px] text-slate-400">
+                          Открыть всех персонажей и +100 000 🪙
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await onUnlockAllWithCode('772171319');
+                          setUnlockStatus(ok ? 'ok' : 'err');
+                          setTimeout(() => setUnlockStatus('idle'), 3000);
+                        }}
+                        className="arcade-btn px-2.5 py-1 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display text-[10px] font-bold uppercase shrink-0 cursor-pointer"
+                      >
+                        ПОЛУЧИТЬ
+                      </button>
+                    </div>
+                    {unlockStatus === 'ok' && (
+                      <div className="text-[10px] text-emerald-400 font-bold">
+                        ✓ Выдано +100 000 🪙 и все персонажи!
+                      </div>
+                    )}
+                    {unlockStatus === 'err' && (
+                      <div className="text-[10px] text-rose-400 font-bold">
+                        ✕ Ошибка выдачи
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>
