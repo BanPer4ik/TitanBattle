@@ -2865,6 +2865,7 @@ async function startServer() {
     'astroufo',
     'infected_speakerman',
     'astrojuggernaut',
+    'astroduchess',
     'watchman',
   ]);
   const sanitizeBossId = (raw: unknown) => {

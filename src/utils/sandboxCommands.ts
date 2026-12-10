@@ -270,6 +270,14 @@ const ENEMY_ALIASES: Record<string, EnemyId> = {
   'астро джаггернаут': 'astrojuggernaut',
   'джага': 'astrojuggernaut',
 
+  astroduchess: 'astroduchess',
+  'astro duchess': 'astroduchess',
+  duchess: 'astroduchess',
+  'астро дюшес': 'astroduchess',
+  'дюшес': 'astroduchess',
+  'герцогиня': 'astroduchess',
+  'астро герцогиня': 'astroduchess',
+
   watchman: 'watchman',
   'watch man': 'watchman',
   'watch man of doom': 'watchman',

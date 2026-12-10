@@ -48,13 +48,16 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   const rematchCount = coopRoom
     ? coopRoom.players.filter((p) => p.postChoice === 'rematch').length
     : 0;
+  const isSecretDoom = Boolean(lastResult?.doomSecretVictory);
   const oppCharId = lastResult?.pvpOpponentCharId || 'videotaper';
   const oppHeroName = CHARACTERS[oppCharId]?.name || 'Боец';
   const opponentLabel = isPvp
     ? `${lastResult?.pvpOpponentName} (${oppHeroName})`
     : isInfinite
       ? `БЕСКОНЕЧНЫЙ РЕЖИМ · ВОЛНА ${infiniteWaveReached}`
-      : (ENEMIES[lastResult?.enemyId ?? selectedEnemy]?.name || 'Босс');
+      : isSecretDoom
+        ? 'Watch Man Of Doom + Astro Duchess'
+        : (ENEMIES[lastResult?.enemyId ?? selectedEnemy]?.name || 'Босс');
   const bossMult = lastResult?.coopBossMult ?? 1;
   const multLabel = bossMult % 1 === 0 ? `×${bossMult}.0` : `×${bossMult.toFixed(1)}`;
   const scoreboard = lastResult?.coopScoreboard ?? [];
@@ -108,7 +111,12 @@ export const ResultModal: React.FC<ResultModalProps> = ({
               </div>
               <div className="text-right">
                 <div className="font-mono-num font-black text-amber-300 text-lg leading-none">
-                  +{lastResult?.enemyId && ENEMIES[lastResult.enemyId] ? ENEMIES[lastResult.enemyId].coinReward : 150} 🪙
+                  +{lastResult?.doomSecretVictory
+                    ? 4000
+                    : lastResult?.enemyId && ENEMIES[lastResult.enemyId]
+                      ? ENEMIES[lastResult.enemyId].coinReward
+                      : 150}{' '}
+                  🪙
                 </div>
                 <div className="text-[10px] font-display text-slate-300 mt-0.5">Баланс: {coins}</div>
               </div>

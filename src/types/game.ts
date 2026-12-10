@@ -1,5 +1,5 @@
 export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman';
-export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'watchman';
+export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman';
 export type GamePhase = 'MENU' | 'PLAYING' | 'VICTORY' | 'DEFEAT';
 
 export interface SkillDef {
@@ -54,6 +54,8 @@ export interface HudSnapshot {
   bossName: string;
   bossHp: number;
   bossMaxHp: number;
+  bossShield?: number;
+  bossMaxShield?: number;
   bossColor: string;
   cooldowns: number[];
   maxCooldowns: number[];
@@ -109,6 +111,7 @@ export interface HudSnapshot {
   infiniteWave?: number;
   infiniteEnemyCount?: number;
   cutsceneActive?: boolean;
+  doomChoicePending?: boolean;
   isCoop?: boolean;
   coopAliveCount?: number;
   coopTotalCount?: number;
@@ -152,6 +155,7 @@ export interface BattleResult {
   elapsedSeconds: number;
   remainingHp: number;
   masteryEarned?: number;
+  doomSecretVictory?: boolean;
 }
 
 export interface PvpPlayerInfo {

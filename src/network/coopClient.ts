@@ -65,6 +65,7 @@ const VALID_BOSS_IDS = new Set<EnemyId>([
   'astroufo',
   'infected_speakerman',
   'astrojuggernaut',
+  'astroduchess',
   'watchman',
 ]);
 

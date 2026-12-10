@@ -1652,6 +1652,17 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     description: 'Астро Джаггернаут. ХП 2700, удары 54, таран 68, мега-дэш 35 (100% попадание + стан 2с), мега-выстрел 365, лазер 13.5/с, щит 100 и спин 40.5/с.',
     coinReward: 800,
   },
+  astroduchess: {
+    id: 'astroduchess',
+    name: 'Astro Duchess',
+    maxHp: 1750,
+    speed: 225,
+    radius: 54,
+    accentHex: '#ef4444',
+    cardBorderActive: 'border-red-500 ring-2 ring-red-500/40',
+    description: '1 фаза (1750 ХП): отходит от игрока, удар 15, лазеры из 4 клешень (3/0.2с × 3с), раскрутка кольца 3с + рывок с лазером 40. Во 2 фазе (800 ХП): светится красным, ×2 урон, не убегает, дэш и щит 200 ХП!',
+    coinReward: 600,
+  },
   watchman: {
     id: 'watchman',
     name: 'Watch Man Of Doom',
@@ -1689,5 +1700,6 @@ export const ENEMY_LIST: EnemyDef[] = [
   ENEMIES.astroufo,
   ENEMIES.infected_speakerman,
   ENEMIES.astrojuggernaut,
+  ENEMIES.astroduchess,
   ENEMIES.watchman,
 ];

@@ -45,7 +45,9 @@ export type SpriteKey =
   | 'inf_gt3'
   | 'inf_infected_speakerman'
   | 'watchman_tvman'
-  | 'watchman_tvman_claws';
+  | 'watchman_tvman_claws'
+  | 'astroduchess_ring'
+  | 'doom_god';
 
 const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   videotaper: './assets/aistudio/IMG_20261201_213351_489_6f940939.jpg',
@@ -89,6 +91,9 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   inf_infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
   watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png?v=2',
   watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png?v=2',
+  astroduchess: './assets/aistudio/____________340_20261210091032_9b34f556.png',
+  astroduchess_ring: './assets/aistudio/____________340_20261210001132_cfc975f6.png',
+  doom_god: './assets/aistudio/____________341_20261210115924_f5cf3517.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([

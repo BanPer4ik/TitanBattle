@@ -267,6 +267,21 @@ export const TopHud: React.FC<TopHudProps> = ({
               style={{ width: `${bossPct}%` }}
             />
           </div>
+          {(hud.bossMaxShield ?? 0) > 0 && (hud.bossShield ?? 0) > 0 && (
+            <div className="mt-0.5 flex items-center gap-1">
+              <div className="flex-1 bg-slate-900 border border-rose-500/60 p-[1px] h-1 md:h-1.5">
+                <div
+                  className="h-full bg-gradient-to-r from-rose-500 via-red-400 to-cyan-300 transition-all duration-150"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, ((hud.bossShield ?? 0) / (hud.bossMaxShield ?? 1)) * 100))}%`,
+                  }}
+                />
+              </div>
+              <span className="text-[7px] md:text-[8.5px] font-mono-num font-bold text-rose-300 leading-none shrink-0">
+                🛡{Math.ceil(hud.bossShield ?? 0)}
+              </span>
+            </div>
+          )}
           {hud.isCoop && (
             <div className="flex justify-between items-center mt-0.5 text-[7px] md:text-[8.5px] font-mono-num leading-none text-amber-200/90">
               <span>👥 {hud.coopAliveCount ?? 1}/{hud.coopTotalCount ?? 1}</span>

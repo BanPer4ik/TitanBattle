@@ -404,7 +404,7 @@ export default function App() {
     };
   }, [flushFirestoreIfDirty]);
 
-  const awardVictoryCoinRef = useRef<(enemyId?: EnemyId) => void>(() => {});
+  const awardVictoryCoinRef = useRef<(enemyId?: EnemyId, secretVictory?: boolean) => void>(() => {});
   const earnInfiniteCoinRef = useRef<(amount: number) => void>(() => {});
   const earnMasteryRef = useRef<(charId: CharacterId, amount: number) => void>(() => {});
 
@@ -435,8 +435,12 @@ export default function App() {
     scheduleFirestoreAutoSave();
   }, [userProfile.id, scheduleFirestoreAutoSave]);
 
-  const awardVictoryCoin = useCallback((enemyId?: EnemyId) => {
-    const reward = enemyId && ENEMIES[enemyId] ? ENEMIES[enemyId].coinReward : 150;
+  const awardVictoryCoin = useCallback((enemyId?: EnemyId, secretVictory?: boolean) => {
+    const reward = secretVictory
+      ? 4000
+      : enemyId && ENEMIES[enemyId]
+        ? ENEMIES[enemyId].coinReward
+        : 150;
     setCoins((prev) => {
       const next = prev + reward;
       const snapshot = buildLocalProfileSnapshot(userProfile.id);
@@ -1160,7 +1164,7 @@ export default function App() {
         if (result.outcome === 'VICTORY') {
           incrementLocalWins(userProfile.id);
           if (!result.pvpOpponentName && !result.isInfinite) {
-            awardVictoryCoinRef.current(result.enemyId);
+            awardVictoryCoinRef.current(result.enemyId, result.doomSecretVictory);
           }
         }
       }
@@ -2268,6 +2272,47 @@ export default function App() {
             }}
             onRunCommand={handleRunSandboxCommand}
           />
+        )}
+
+        {phase === 'PLAYING' && hud.doomChoicePending && (
+          <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="relative w-full max-w-md bg-slate-900/95 border-2 border-orange-500 clip-chamfer p-5 sm:p-6 text-center shadow-[0_0_40px_rgba(249,115,22,0.35)]">
+              <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-40" />
+              <div className="relative z-10">
+                <div className="text-[11px] font-display font-bold uppercase tracking-[0.2em] text-cyan-300 mb-1">
+                  ЭКРАНЫ УНИЧТОЖЕНЫ
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-black uppercase tracking-wider text-orange-400 mb-2">
+                  ВЫБОР СУДЬБЫ
+                </h2>
+                <p className="text-xs font-display text-slate-300 mb-5 leading-relaxed">
+                  Засчитать победу сейчас или продолжить сражение?
+                </p>
+                {(!coopRoom || coopRoom.players.some((p) => p.id === coopMyId && p.isHost)) ? (
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.resolveDoomChoice('victory')}
+                      className="arcade-btn flex-1 py-3 px-4 bg-emerald-400 hover:bg-emerald-300 border-2 border-emerald-200 text-slate-950 font-display text-xs sm:text-sm tracking-wider uppercase cursor-pointer font-black"
+                    >
+                      🏆 ПОБЕДА
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.resolveDoomChoice('continue')}
+                      className="arcade-btn flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-500 border-2 border-purple-400 text-white font-display text-xs sm:text-sm tracking-wider uppercase cursor-pointer font-black shadow-[0_0_18px_rgba(168,85,247,0.45)]"
+                    >
+                      🔥 ПРОДОЛЖИТЬ
+                    </button>
+                  </div>
+                ) : (
+                  <div className="py-2.5 px-3 bg-slate-950/90 border border-cyan-500/60 text-cyan-200 font-display text-xs uppercase tracking-wider">
+                    ⏳ ХОСТ ДЕЛАЕТ ВЫБОР...
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         <BottomHud

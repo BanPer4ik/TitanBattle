@@ -36,6 +36,7 @@ import {
   AttackAnimKind,
   drawClockShuriken,
   drawDoomFloatingScreen,
+  drawDoomGodSprite,
   drawEnemySprite,
   drawGt5DetachedArmSprite,
   drawHammerProjectile,
@@ -49,6 +50,7 @@ import {
   drawUpgradeScientistTeleportGrab,
   drawWatchmanClawsProjectile,
   drawWatchmanSwordProjectile,
+  getAstroDuchessEmitterWorldPositions,
   getAstroUfoEmitterWorldPositions,
   getDetainerClawWorldPositions,
   getDetainerEyeWorldPositions,
@@ -77,6 +79,8 @@ type DoomPhase =
   | 'red_lock'
   | 'cyan_stun'
   | 'red_doom'
+  | 'outro_choice'
+  | 'secret_cutscene'
   | 'outro_flyin'
   | 'camera_offline';
 
@@ -365,6 +369,8 @@ interface Afterimage {
   astroBroken?: boolean;
   astroRedCombo?: boolean;
   infectedGt3Phase?: boolean;
+  duchessPhase2?: boolean;
+  allyEnemyId?: 'detainer' | 'astroduchess';
 }
 
 interface EnemyTarget {
@@ -1002,7 +1008,33 @@ export class ArenaEngine {
   private eInfectedRamHitDone = false;
   private eInfectedTrailTimer = 0;
 
+  // Astro Duchess state
+  private eDuchessPhase: 'phase1' | 'cutscene' | 'phase2' = 'phase1';
+  private eDuchessCutsceneTimer = 0;
+  private eDuchessCutsceneBlastDone = false;
+  private eDuchessCutsceneLaserTimer = 0;
+  private eDuchessFallProgress = 0;
+  private eDuchessMeleeCd = 0.8;
+  private eDuchessPunchAnim = 0;
+  private eDuchessLaserCd = 3.2;
+  private eDuchessLaserTimer = 0;
+  private eDuchessLaserTick = 0;
+  private eDuchessLaserAngle = Math.PI;
+  private eDuchessRingCd = 5.5;
+  private eDuchessRingState: 'idle' | 'windup' | 'charge' = 'idle';
+  private eDuchessRingTimer = 0;
+  private eDuchessRingSpin = 0;
+  private eDuchessRingAngle = Math.PI;
+  private eDuchessRingLaserBurstTimer = 0;
+  private eDuchessDashCd = 3.2;
+  private eDuchessDashTimer = 0;
+  private eDuchessDashVx = 0;
+  private eDuchessDashVy = 0;
+  private eDuchessShieldCd = 5.0;
+  private eDuchessTrailTimer = 0;
+
   private allyActive = false;
+  private allyEnemyId: 'detainer' | 'astroduchess' = 'detainer';
   private allyEx = ARENA_W / 2 + 420;
   private allyEy = ARENA_H / 2;
   private allyVx = 0;
@@ -1022,6 +1054,18 @@ export class ArenaEngine {
   private allyLaserAngle = Math.PI;
   private allyTrailTimer = 0;
   private allyOrbHoldTimer = 0;
+  private allyDuchessMeleeCd = 0.9;
+  private allyDuchessLaserCd = 3.2;
+  private allyDuchessLaserTimer = 0;
+  private allyDuchessLaserTick = 0;
+  private allyDuchessLaserAngle = Math.PI;
+  private allyDuchessRingCd = 6.0;
+  private allyDuchessRingState: 'idle' | 'windup' | 'charge' = 'idle';
+  private allyDuchessRingTimer = 0;
+  private allyDuchessRingSpin = 0;
+  private allyDuchessRingAngle = Math.PI;
+  private allyDuchessRingLaserBurstTimer = 0;
+  private allyDuchessTrailTimer = 0;
   private allyHeldOrbs: {
     slot: 0 | 1 | 2;
     color: string;
@@ -1081,6 +1125,33 @@ export class ArenaEngine {
   private eDoomSlamCraterX = 0;
   private eDoomSlamCraterY = 0;
   private eDoomFinaleTriggered = false;
+  private eDoomSecretFight = false;
+  private eDoomVoidMap = false;
+  private eDoomSecretMafiaX = 0;
+  private eDoomSecretMafiaY = 0;
+  private eDoomSecretMafiaAngle = 0;
+  private eDoomSecretMafiaSwing = 0;
+  private eDoomSecretMafiaAlpha = 0;
+  private eDoomSecretDuchessX = 0;
+  private eDoomSecretDuchessY = 0;
+  private eDoomSecretDuchessAngle = Math.PI;
+  private eDoomSecretDuchessAlpha = 0;
+  private eDoomSecretDuchessLaserTimer = 0;
+  private eDoomSecretCyanActive = false;
+  private eDoomSecretCyanBroken = false;
+  private eDoomSecretSmokeAlpha = 0;
+  private eDoomSecretGodX = 0;
+  private eDoomSecretGodY = 0;
+  private eDoomSecretGodAngle = Math.PI;
+  private eDoomSecretGodSwing = 0;
+  private eDoomSecretGodAlpha = 0;
+  private eDoomSecretStrikeDone = false;
+  private eDoomSecretVoidSwapped = false;
+  private eDoomSecretMafiaPunchTick = 0;
+  private eDoomSecretBeamLaserPlayed = false;
+  private eDoomSecretInterceptPlayed = false;
+  private eDoomSecretSmokePlayed = false;
+  private eDoomSecretGodAppearPlayed = false;
 
   // Effects
   private projectiles: Projectile[] = [];
@@ -1637,6 +1708,30 @@ export class ArenaEngine {
     this.eInfectedRamHitDone = false;
     this.eInfectedTrailTimer = 0;
 
+    this.eDuchessPhase = 'phase1';
+    this.eDuchessCutsceneTimer = 0;
+    this.eDuchessCutsceneBlastDone = false;
+    this.eDuchessCutsceneLaserTimer = 0;
+    this.eDuchessFallProgress = 0;
+    this.eDuchessMeleeCd = 0.8;
+    this.eDuchessPunchAnim = 0;
+    this.eDuchessLaserCd = 3.2;
+    this.eDuchessLaserTimer = 0;
+    this.eDuchessLaserTick = 0;
+    this.eDuchessLaserAngle = Math.PI;
+    this.eDuchessRingCd = 5.5;
+    this.eDuchessRingState = 'idle';
+    this.eDuchessRingTimer = 0;
+    this.eDuchessRingSpin = 0;
+    this.eDuchessRingAngle = Math.PI;
+    this.eDuchessRingLaserBurstTimer = 0;
+    this.eDuchessDashCd = 3.2;
+    this.eDuchessDashTimer = 0;
+    this.eDuchessDashVx = 0;
+    this.eDuchessDashVy = 0;
+    this.eDuchessShieldCd = 5.0;
+    this.eDuchessTrailTimer = 0;
+
     this.allyActive = false;
     this.allyEx = this.ex + 420;
     this.allyEy = this.ey;
@@ -1730,6 +1825,24 @@ export class ArenaEngine {
     this.eDoomOfflineSfxPlayed = false;
     this.eDoomSlamCraterTimer = 0;
     this.eDoomFinaleTriggered = false;
+    this.eDoomSecretFight = false;
+    this.eDoomVoidMap = false;
+    this.eDoomSecretMafiaAlpha = 0;
+    this.eDoomSecretMafiaSwing = 0;
+    this.eDoomSecretDuchessAlpha = 0;
+    this.eDoomSecretDuchessLaserTimer = 0;
+    this.eDoomSecretCyanActive = false;
+    this.eDoomSecretCyanBroken = false;
+    this.eDoomSecretSmokeAlpha = 0;
+    this.eDoomSecretGodAlpha = 0;
+    this.eDoomSecretGodSwing = 0;
+    this.eDoomSecretStrikeDone = false;
+    this.eDoomSecretVoidSwapped = false;
+    this.eDoomSecretMafiaPunchTick = 0;
+    this.eDoomSecretBeamLaserPlayed = false;
+    this.eDoomSecretInterceptPlayed = false;
+    this.eDoomSecretSmokePlayed = false;
+    this.eDoomSecretGodAppearPlayed = false;
   }
 
   private isWatchmanActiveBoss(): boolean {
@@ -1745,6 +1858,7 @@ export class ArenaEngine {
       this.isWatchmanActiveBoss() &&
       (this.eDoomPhase === 'intro' ||
         this.eDoomPhase === 'finale_speech' ||
+        this.eDoomPhase === 'secret_cutscene' ||
         this.eDoomPhase === 'outro_flyin' ||
         this.eDoomPhase === 'camera_offline')
     );
@@ -1754,7 +1868,9 @@ export class ArenaEngine {
     return (
       this.isDoomFullCutscene() ||
       (this.isWatchmanActiveBoss() &&
-        (this.eDoomPhase === 'red_lock' || this.eDoomPhase === 'red_doom'))
+        (this.eDoomPhase === 'red_lock' ||
+          this.eDoomPhase === 'red_doom' ||
+          this.eDoomPhase === 'outro_choice'))
     );
   }
 
@@ -1791,6 +1907,7 @@ export class ArenaEngine {
         !(this.isSandboxMode && (this.sandboxEnemyKind === 'none' || this.sandboxEnemyKind === 'infinite_enemy')) &&
         !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
         !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+        !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') &&
         doomMainTargetable,
       x: this.ex,
       y: this.ey,
@@ -3246,7 +3363,16 @@ export class ArenaEngine {
     this.telegraphs = [];
     this.acidPools = [];
     this.allyActive = false;
+    this.allyEnemyId = 'detainer';
     this.allyHp = 0;
+    this.allyDuchessMeleeCd = 0.9;
+    this.allyDuchessLaserCd = 3.2;
+    this.allyDuchessLaserTimer = 0;
+    this.allyDuchessRingCd = 6.0;
+    this.allyDuchessRingState = 'idle';
+    this.allyDuchessRingTimer = 0;
+    this.allyDuchessRingSpin = 0;
+    this.allyDuchessRingLaserBurstTimer = 0;
     this.allyHeldOrbs = [];
     this.eHeldOrbs = [];
     this.eClockFreezeTimer = 0;
@@ -3287,6 +3413,17 @@ export class ArenaEngine {
     this.eDetainerRedEyeLaserTimer = 0;
     this.eDetainerRedEyeLaserTick = 0;
     this.eDetainerSelfPunchTick = 0;
+    this.eDuchessPhase = 'phase1';
+    this.eDuchessCutsceneTimer = 0;
+    this.eDuchessCutsceneBlastDone = false;
+    this.eDuchessCutsceneLaserTimer = 0;
+    this.eDuchessFallProgress = 0;
+    this.eDuchessPunchAnim = 0;
+    this.eDuchessLaserTimer = 0;
+    this.eDuchessRingState = 'idle';
+    this.eDuchessRingTimer = 0;
+    this.eDuchessRingLaserBurstTimer = 0;
+    this.eDuchessDashTimer = 0;
     this.resetDoomState(false);
     this.sfx.stopTvScreen(0.12);
   }
@@ -3646,6 +3783,29 @@ export class ArenaEngine {
     this.eInfectedRamAngle = this.eAngle;
     this.eInfectedRamHitDone = false;
     this.eInfectedTrailTimer = 0;
+    this.eDuchessPhase = 'phase1';
+    this.eDuchessCutsceneTimer = 0;
+    this.eDuchessCutsceneBlastDone = false;
+    this.eDuchessCutsceneLaserTimer = 0;
+    this.eDuchessFallProgress = 0;
+    this.eDuchessMeleeCd = 0.8;
+    this.eDuchessPunchAnim = 0;
+    this.eDuchessLaserCd = 3.2;
+    this.eDuchessLaserTimer = 0;
+    this.eDuchessLaserTick = 0;
+    this.eDuchessLaserAngle = this.eAngle;
+    this.eDuchessRingCd = 5.5;
+    this.eDuchessRingState = 'idle';
+    this.eDuchessRingTimer = 0;
+    this.eDuchessRingSpin = 0;
+    this.eDuchessRingAngle = this.eAngle;
+    this.eDuchessRingLaserBurstTimer = 0;
+    this.eDuchessDashCd = 3.2;
+    this.eDuchessDashTimer = 0;
+    this.eDuchessDashVx = 0;
+    this.eDuchessDashVy = 0;
+    this.eDuchessShieldCd = 5.0;
+    this.eDuchessTrailTimer = 0;
     this.resetDoomState(enemyId === 'watchman');
 
     this.sfx.dash();
@@ -4480,7 +4640,42 @@ export class ArenaEngine {
       this.coopBossTargetX = state.ex;
       this.coopBossTargetY = state.ey;
     }
+    if (typeof state.eDuchessPhase === 'string') {
+      this.eDuchessPhase = state.eDuchessPhase as 'phase1' | 'cutscene' | 'phase2';
+    }
+    if (typeof state.eDuchessCutsceneTimer === 'number') this.eDuchessCutsceneTimer = state.eDuchessCutsceneTimer;
+    if (typeof state.eDuchessCutsceneLaserTimer === 'number') {
+      this.eDuchessCutsceneLaserTimer = state.eDuchessCutsceneLaserTimer;
+    }
+    if (typeof state.eDuchessFallProgress === 'number') this.eDuchessFallProgress = state.eDuchessFallProgress;
+    if (typeof state.eDuchessPunchAnim === 'number') this.eDuchessPunchAnim = state.eDuchessPunchAnim;
+    if (typeof state.eDuchessLaserTimer === 'number') this.eDuchessLaserTimer = state.eDuchessLaserTimer;
+    if (typeof state.eDuchessLaserAngle === 'number') this.eDuchessLaserAngle = state.eDuchessLaserAngle;
+    if (typeof state.eDuchessRingState === 'string') {
+      this.eDuchessRingState = state.eDuchessRingState as 'idle' | 'windup' | 'charge';
+    }
+    if (typeof state.eDuchessRingTimer === 'number') this.eDuchessRingTimer = state.eDuchessRingTimer;
+    if (typeof state.eDuchessRingSpin === 'number') this.eDuchessRingSpin = state.eDuchessRingSpin;
+    if (typeof state.eDuchessRingAngle === 'number') this.eDuchessRingAngle = state.eDuchessRingAngle;
+    if (typeof state.eDuchessRingLaserBurstTimer === 'number') {
+      this.eDuchessRingLaserBurstTimer = state.eDuchessRingLaserBurstTimer;
+    }
+    if (typeof state.eDuchessDashTimer === 'number') this.eDuchessDashTimer = state.eDuchessDashTimer;
     if (typeof state.allyActive === 'boolean') this.allyActive = state.allyActive;
+    if (state.allyEnemyId === 'detainer' || state.allyEnemyId === 'astroduchess') {
+      this.allyEnemyId = state.allyEnemyId;
+      this.allyRadius = ENEMIES[this.allyEnemyId].radius;
+    }
+    if (typeof state.allyDuchessLaserTimer === 'number') this.allyDuchessLaserTimer = state.allyDuchessLaserTimer;
+    if (typeof state.allyDuchessLaserAngle === 'number') this.allyDuchessLaserAngle = state.allyDuchessLaserAngle;
+    if (typeof state.allyDuchessRingState === 'string') {
+      this.allyDuchessRingState = state.allyDuchessRingState as 'idle' | 'windup' | 'charge';
+    }
+    if (typeof state.allyDuchessRingTimer === 'number') this.allyDuchessRingTimer = state.allyDuchessRingTimer;
+    if (typeof state.allyDuchessRingSpin === 'number') this.allyDuchessRingSpin = state.allyDuchessRingSpin;
+    if (typeof state.allyDuchessRingLaserBurstTimer === 'number') {
+      this.allyDuchessRingLaserBurstTimer = state.allyDuchessRingLaserBurstTimer;
+    }
     if (typeof state.allyEx === 'number') this.coopAllyTargetX = state.allyEx;
     if (typeof state.allyEy === 'number') this.coopAllyTargetY = state.allyEy;
     if (typeof state.allyAngle === 'number') this.coopAllyTargetAngle = state.allyAngle;
@@ -4629,6 +4824,26 @@ export class ArenaEngine {
       if (typeof d.slamCraterX === 'number') this.eDoomSlamCraterX = d.slamCraterX;
       if (typeof d.slamCraterY === 'number') this.eDoomSlamCraterY = d.slamCraterY;
       if (typeof d.finaleTriggered === 'boolean') this.eDoomFinaleTriggered = d.finaleTriggered;
+      if (typeof d.secretFight === 'boolean') this.eDoomSecretFight = d.secretFight;
+      if (typeof d.voidMap === 'boolean') this.eDoomVoidMap = d.voidMap;
+      if (typeof d.sMafiaX === 'number') this.eDoomSecretMafiaX = d.sMafiaX;
+      if (typeof d.sMafiaY === 'number') this.eDoomSecretMafiaY = d.sMafiaY;
+      if (typeof d.sMafiaAngle === 'number') this.eDoomSecretMafiaAngle = d.sMafiaAngle;
+      if (typeof d.sMafiaSwing === 'number') this.eDoomSecretMafiaSwing = d.sMafiaSwing;
+      if (typeof d.sMafiaAlpha === 'number') this.eDoomSecretMafiaAlpha = d.sMafiaAlpha;
+      if (typeof d.sDuchessX === 'number') this.eDoomSecretDuchessX = d.sDuchessX;
+      if (typeof d.sDuchessY === 'number') this.eDoomSecretDuchessY = d.sDuchessY;
+      if (typeof d.sDuchessAngle === 'number') this.eDoomSecretDuchessAngle = d.sDuchessAngle;
+      if (typeof d.sDuchessAlpha === 'number') this.eDoomSecretDuchessAlpha = d.sDuchessAlpha;
+      if (typeof d.sDuchessLaser === 'number') this.eDoomSecretDuchessLaserTimer = d.sDuchessLaser;
+      if (typeof d.sCyanActive === 'boolean') this.eDoomSecretCyanActive = d.sCyanActive;
+      if (typeof d.sCyanBroken === 'boolean') this.eDoomSecretCyanBroken = d.sCyanBroken;
+      if (typeof d.sSmokeAlpha === 'number') this.eDoomSecretSmokeAlpha = d.sSmokeAlpha;
+      if (typeof d.sGodX === 'number') this.eDoomSecretGodX = d.sGodX;
+      if (typeof d.sGodY === 'number') this.eDoomSecretGodY = d.sGodY;
+      if (typeof d.sGodAngle === 'number') this.eDoomSecretGodAngle = d.sGodAngle;
+      if (typeof d.sGodSwing === 'number') this.eDoomSecretGodSwing = d.sGodSwing;
+      if (typeof d.sGodAlpha === 'number') this.eDoomSecretGodAlpha = d.sGodAlpha;
       if (Array.isArray(d.screens)) {
         this.eDoomScreens = d.screens.map((s: any, idx: number) => {
           const prev = this.eDoomScreens[idx];
@@ -4918,7 +5133,12 @@ export class ArenaEngine {
       case 'coop_match_end': {
         if (this.coopMatchEnded) break;
         const outcome: 'VICTORY' | 'DEFEAT' = event.outcome === 'VICTORY' ? 'VICTORY' : 'DEFEAT';
-        if (outcome === 'VICTORY') this.eHp = 0;
+        if (outcome === 'VICTORY') {
+          this.eHp = 0;
+          if (typeof event.secretVictory === 'boolean') {
+            this.eDoomSecretFight = event.secretVictory;
+          }
+        }
         if (Array.isArray(event.scoreboard)) {
           this.coopFinalScoreboard = event.scoreboard.map((s: any) => ({
             id: String(s.id || ''),
@@ -5105,6 +5325,7 @@ export class ArenaEngine {
     }
     if (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') return;
     if (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') return;
+    if (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') return;
 
     if (targetKey.startsWith('screen')) {
       if (!this.isWatchmanActiveBoss() || this.eDoomPhase !== 'cyan_stun') return;
@@ -5126,7 +5347,7 @@ export class ArenaEngine {
           true
         );
         if (remaining === 0) {
-          this.startDoomOutroCutscene();
+          this.triggerDoomOutroChoice();
         }
       }
       return;
@@ -5141,8 +5362,15 @@ export class ArenaEngine {
       this.spawnBurst(this.allyEx, this.allyEy, color, 5);
       if (this.allyHp <= 0) {
         this.sfx.explosion(0.36);
-        this.spawnBurst(this.allyEx, this.allyEy, '#fb923c', 26);
-        this.spawnFloatingText(this.allyEx, this.allyEy - 60, 'ASTRO DETEINER ПОВЕРЖЕН!', '#fb923c', true);
+        const isDuchess = this.allyEnemyId === 'astroduchess';
+        this.spawnBurst(this.allyEx, this.allyEy, isDuchess ? '#ef4444' : '#fb923c', 26);
+        this.spawnFloatingText(
+          this.allyEx,
+          this.allyEy - 60,
+          isDuchess ? 'ASTRO DUCHESS ПОВЕРЖЕНА!' : 'ASTRO DETEINER ПОВЕРЖЕН!',
+          isDuchess ? '#ef4444' : '#fb923c',
+          true
+        );
         if (this.eHp <= 0) this.finishBattle('VICTORY');
       }
       return;
@@ -5150,7 +5378,10 @@ export class ArenaEngine {
 
     if (this.eHp <= 0) return;
     if (this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') return;
-    if (this.enemyId === 'astrojuggernaut' && this.eShieldHp > 0) {
+    if (
+      (this.enemyId === 'astrojuggernaut' || this.enemyId === 'astroduchess') &&
+      this.eShieldHp > 0
+    ) {
       const absorbed = Math.min(this.eShieldHp, amount);
       this.eShieldHp -= absorbed;
       amount -= absorbed;
@@ -5187,6 +5418,17 @@ export class ArenaEngine {
       }
       if (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'phase1') {
         this.startInfectedCutscene();
+        return;
+      }
+      if (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'phase1') {
+        this.startDuchessCutscene();
+        return;
+      }
+      if (this.enemyId === 'watchman' && this.eDoomSecretFight) {
+        this.sfx.explosion(0.35);
+        this.spawnBurst(this.ex, this.ey, '#f97316', 26);
+        this.spawnFloatingText(this.ex, this.ey - 60, 'WATCH MAN OF DOOM ПОВЕРЖЕН!', '#f97316', true);
+        if (!this.allyActive || this.allyHp <= 0) this.finishBattle('VICTORY');
         return;
       }
       this.finishBattle('VICTORY');
@@ -5525,6 +5767,7 @@ export class ArenaEngine {
     if (
       (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') ||
       (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
+      (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
       this.pBruteCutsceneActive
     ) return;
     if (this.isDoomPlayerLocked()) return;
@@ -9152,7 +9395,8 @@ export class ArenaEngine {
     if (
       this.eHp > 0 &&
       !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
-      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene')
+      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+      !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene')
     ) {
       targets.push({
         key: 'main',
@@ -9163,10 +9407,10 @@ export class ArenaEngine {
         hp: this.eHp,
       });
     }
-    if (this.allyActive && this.allyHp > 0 && this.eAstroPhase === 'phase2') {
+    if (this.allyActive && this.allyHp > 0 && (this.eAstroPhase === 'phase2' || this.eDoomSecretFight)) {
       targets.push({
         key: 'ally',
-        enemyId: 'detainer',
+        enemyId: this.allyEnemyId,
         x: this.allyEx,
         y: this.allyEy,
         radius: this.allyRadius,
@@ -9243,9 +9487,15 @@ export class ArenaEngine {
         !(this.enemyId === 'detainer' && this.eDetainerLaserTimer > 0) &&
         !(this.enemyId === 'astroufo' && (this.eAstroPhase === 'cutscene' || this.eAstroComboWindup > 0 || this.eAstroRedLaserWindup > 0)) &&
         !(this.enemyId === 'infected_speakerman' && (this.eInfectedLaserWindup > 0 || this.eInfectedRamWindup > 0 || (this.eInfectedPhase === 'cutscene' && this.eInfectedCutsceneTimer < 0.65))) &&
+        !(this.enemyId === 'astroduchess' && (this.eDuchessPhase === 'cutscene' || this.eDuchessRingState === 'windup')) &&
         !(this.enemyId === 'watchman' && (this.eDoomPhase !== 'combat' || this.eDoomSlamTimer > 0)),
       hitFlash: this.eHitFlash,
-      shieldRatio: this.enemyId === 'astrojuggernaut' ? Math.max(0, Math.min(1, this.eShieldHp / 100)) : 0,
+      shieldRatio:
+        this.enemyId === 'astrojuggernaut'
+          ? Math.max(0, Math.min(1, this.eShieldHp / (100 * Math.max(1, this.coopBossHpMult))))
+          : this.enemyId === 'astroduchess'
+            ? Math.max(0, Math.min(1, this.eShieldHp / (200 * Math.max(1, this.coopBossHpMult))))
+            : 0,
       attackSwing:
         this.enemyId === 'detainer'
           ? this.eDetainerPunchAnim
@@ -9255,15 +9505,18 @@ export class ArenaEngine {
               ? this.eAstroPunchAnim
               : this.enemyId === 'infected_speakerman'
                 ? this.eInfectedPunchAnim
-                : this.enemyId === 'watchman'
-                  ? this.eDoomSlashAnim
-                  : 0,
+                : this.enemyId === 'astroduchess'
+                  ? this.eDuchessPunchAnim
+                  : this.enemyId === 'watchman'
+                    ? this.eDoomSlashAnim
+                    : 0,
       castAnim: this.eCastAnim,
       isDashing:
         this.eDashTimer > 0 ||
         this.eAstroComboDashTimer > 0 ||
         (this.enemyId === 'astrojuggernaut' && (this.eJuggRamTimer > 0 || this.eJuggMegaDashActive)) ||
         (this.enemyId === 'infected_speakerman' && (this.eInfectedRamTimer > 0 || (this.eInfectedPhase === 'cutscene' && this.eInfectedCutsceneTimer >= 0.65 && this.eInfectedCutsceneTimer < 4.1))) ||
+        (this.enemyId === 'astroduchess' && (this.eDuchessDashTimer > 0 || this.eDuchessRingState === 'charge')) ||
         (this.enemyId === 'skull' && this.eVomitWindup <= 0),
       teleportAlpha: this.eTeleportAlpha,
       acidTelegraph: this.eVomitWindup > 0 ? 1 - this.eVomitWindup / 0.78 : 0,
@@ -9278,7 +9531,9 @@ export class ArenaEngine {
                 ? 1 - this.eJuggMegaDashWindup / 0.45
                 : this.enemyId === 'infected_speakerman' && this.eInfectedRamWindup > 0
                   ? 1 - this.eInfectedRamWindup / 0.55
-                  : 0,
+                  : this.enemyId === 'astroduchess' && this.eDuchessRingState === 'windup'
+                    ? Math.max(0, Math.min(1, 1 - this.eDuchessRingTimer / 3.0))
+                    : 0,
       laserWindup:
         this.enemyId === 'infected_speakerman' && this.eInfectedLaserWindup > 0
           ? Math.max(0, Math.min(1, 1 - this.eInfectedLaserWindup / 0.6))
@@ -9326,10 +9581,48 @@ export class ArenaEngine {
       infectedLaserActive:
         this.enemyId === 'infected_speakerman' &&
         (this.eInfectedLaserTimer > 0 || this.eInfectedLaserWindup > 0),
+      duchessPhase2:
+        this.enemyId === 'astroduchess' &&
+        (this.eDuchessPhase === 'phase2' ||
+          (this.eDuchessPhase === 'cutscene' && this.eDuchessCutsceneTimer >= 2.55)),
+      duchessRingSpin: this.enemyId === 'astroduchess' ? this.eDuchessRingSpin : 0,
+      duchessRingWindup:
+        this.enemyId === 'astroduchess' && this.eDuchessRingState === 'windup'
+          ? Math.max(0, Math.min(1, 1 - this.eDuchessRingTimer / 3.0))
+          : 0,
+      duchessLasersActive:
+        this.enemyId === 'astroduchess' &&
+        (this.eDuchessLaserTimer > 0 || this.eDuchessRingLaserBurstTimer > 0),
+      duchessEyeLasersActive:
+        this.enemyId === 'astroduchess' && this.eDuchessCutsceneLaserTimer > 0,
+      duchessFallProgress: this.enemyId === 'astroduchess' ? this.eDuchessFallProgress : 0,
     };
   }
 
   private getAllySpriteOpts(): SpriteRenderOptions {
+    if (this.allyEnemyId === 'astroduchess') {
+      return {
+        angle: this.allyAngle,
+        time: this.time,
+        walkPhase: this.time * 14,
+        isMoving:
+          this.allyDuchessRingState !== 'windup' &&
+          (this.allyDuchessRingState === 'charge' ||
+            Math.hypot(this.px - this.allyEx, this.py - this.allyEy) < 470),
+        hitFlash: this.allyHitFlash,
+        attackSwing: this.allyPunchAnim,
+        castAnim: this.allyCastAnim,
+        isDashing: this.allyDuchessRingState === 'charge',
+        duchessPhase2: false,
+        duchessRingSpin: this.allyDuchessRingSpin,
+        duchessRingWindup:
+          this.allyDuchessRingState === 'windup'
+            ? Math.max(0, Math.min(1, 1 - this.allyDuchessRingTimer / 3.0))
+            : 0,
+        duchessLasersActive:
+          this.allyDuchessLaserTimer > 0 || this.allyDuchessRingLaserBurstTimer > 0,
+      };
+    }
     return {
       angle: this.allyAngle,
       time: this.time,
@@ -10126,6 +10419,71 @@ export class ArenaEngine {
     this.emitHud();
   }
 
+  private startDuchessCutscene() {
+    this.pBruteCutsceneActive = false;
+    this.eDuchessPhase = 'cutscene';
+    this.eDuchessCutsceneTimer = 0;
+    this.eDuchessCutsceneBlastDone = false;
+    this.eDuchessCutsceneLaserTimer = 0;
+    this.eDuchessFallProgress = 0;
+    this.eHp = 0;
+    this.eShieldHp = 0;
+    this.evx = 0;
+    this.evy = 0;
+    this.eDashTimer = 0;
+    this.eDuchessLaserTimer = 0;
+    this.eDuchessRingState = 'idle';
+    this.eDuchessRingTimer = 0;
+    this.eDuchessRingLaserBurstTimer = 0;
+    this.eDuchessDashTimer = 0;
+    this.eDuchessPunchAnim = 0;
+    this.pDashTimer = 0;
+    this.pFlameTimer = 0;
+    this.pTitanHammerSpinTimer = 0;
+    this.pSoundScreenTimer = 0;
+    this.pExecScytheLaserWindup = 0;
+    this.pExecScytheLaserTimer = 0;
+    this.pExecScytheSpinTimer = 0;
+    this.pExecEnergyBlockActive = false;
+    if (!this.pExecScytheBroken) {
+      this.pExecScytheFlightState = 'held';
+    }
+    this.pTvmanSpinTimer = 0;
+    this.pTvmanScreenTimer = 0;
+    this.sfx.stopTvScreen(0.12);
+    this.pTvmanCoreLaserTimer = 0;
+    this.pInjuredAbsorbActive = false;
+    this.pInjuredAbsorbTime = 0;
+    this.pTvmanSlamTimer = 0;
+    this.pTvmanPortalTimer = 0;
+    this.pTvmanScreenFreezeMainTimer = 0;
+    this.pTvmanScreenFreezeAllyTimer = 0;
+    this.pTvmanScreenSlowMainTimer = 0;
+    this.pTvmanScreenSlowAllyTimer = 0;
+    this.pUscReflectActive = false;
+    this.pUscGrabTimer = 0;
+    this.pUscLaserActive = false;
+
+    this.projectiles = [];
+    this.beams = [];
+    this.telegraphs = [];
+    this.slashes = [];
+
+    this.sfx.explosion(0.42);
+    this.screenShake = 16;
+    this.spawnBurst(this.ex, this.ey, '#ef4444', 28);
+    this.shockwaves.push({
+      x: this.ex,
+      y: this.ey,
+      radius: 20,
+      maxRadius: 210,
+      color: '#ef4444',
+      life: 0.45,
+      maxLife: 0.45,
+    });
+    this.emitHud();
+  }
+
   private damageTarget(
     targetKey: TargetKey,
     amount: number,
@@ -10144,6 +10502,7 @@ export class ArenaEngine {
     if (!this.running) return;
     if (!this.isPvpMode && this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') return;
     if (!this.isPvpMode && this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') return;
+    if (!this.isPvpMode && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') return;
 
     if (targetKey.startsWith('inf:')) {
       const id = targetKey.slice(4);
@@ -10232,7 +10591,7 @@ export class ArenaEngine {
           true
         );
         if (remaining === 0) {
-          this.startDoomOutroCutscene();
+          this.triggerDoomOutroChoice();
         }
       }
       return;
@@ -10338,8 +10697,15 @@ export class ArenaEngine {
 
       if (this.allyHp <= 0) {
         this.sfx.explosion(0.36);
-        this.spawnBurst(this.allyEx, this.allyEy, '#fb923c', 28);
-        this.spawnFloatingText(this.allyEx, this.allyEy - 60, 'ASTRO DETEINER ПОВЕРЖЕН!', '#fb923c', true);
+        const isDuchess = this.allyEnemyId === 'astroduchess';
+        this.spawnBurst(this.allyEx, this.allyEy, isDuchess ? '#ef4444' : '#fb923c', 28);
+        this.spawnFloatingText(
+          this.allyEx,
+          this.allyEy - 60,
+          isDuchess ? 'ASTRO DUCHESS ПОВЕРЖЕНА!' : 'ASTRO DETEINER ПОВЕРЖЕН!',
+          isDuchess ? '#ef4444' : '#fb923c',
+          true
+        );
         if (this.eHp <= 0) {
           this.finishBattle('VICTORY');
         }
@@ -10353,17 +10719,22 @@ export class ArenaEngine {
     if (!isSandboxDummy && this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') {
       return;
     }
-    if (!isSandboxDummy && this.enemyId === 'astrojuggernaut' && this.eShieldHp > 0) {
+    if (
+      !isSandboxDummy &&
+      (this.enemyId === 'astrojuggernaut' || this.enemyId === 'astroduchess') &&
+      this.eShieldHp > 0
+    ) {
       const absorbed = Math.min(this.eShieldHp, amount);
       this.eShieldHp -= absorbed;
       amount -= absorbed;
+      const shCol = this.enemyId === 'astroduchess' ? '#fb7185' : '#38bdf8';
       this.spawnFloatingText(
         this.ex + (Math.random() - 0.5) * 26,
         this.ey - this.eRadius - 24,
         `-${Math.round(absorbed)} ЩИТ`,
-        '#38bdf8'
+        shCol
       );
-      this.spawnBurst(this.ex, this.ey, '#38bdf8', 6);
+      this.spawnBurst(this.ex, this.ey, shCol, 6);
       if (amount <= 0) {
         this.eHitFlash = 0.08;
         this.sfx.shield();
@@ -10421,8 +10792,128 @@ export class ArenaEngine {
         this.startInfectedCutscene();
         return;
       }
+      if (!isSandboxDummy && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'phase1') {
+        this.startDuchessCutscene();
+        return;
+      }
+      if (!isSandboxDummy && this.enemyId === 'watchman' && this.eDoomSecretFight) {
+        this.sfx.explosion(0.35);
+        this.spawnBurst(this.ex, this.ey, '#f97316', 26);
+        this.spawnFloatingText(this.ex, this.ey - 60, 'WATCH MAN OF DOOM ПОВЕРЖЕН!', '#f97316', true);
+        if (!this.allyActive || this.allyHp <= 0) {
+          this.finishBattle('VICTORY');
+        }
+        return;
+      }
       this.finishBattle('VICTORY');
     }
+  }
+
+  private triggerDoomOutroChoice() {
+    if (!this.running || !this.isWatchmanActiveBoss() || this.eDoomPhase !== 'cyan_stun') return;
+    this.eDoomPhase = 'outro_choice';
+    this.eDoomPhaseTimer = 0;
+    this.sfx.stopTvScreen(0.16);
+    this.projectiles = [];
+    this.beams = [];
+    this.telegraphs = [];
+    this.slashes = [];
+    this.pDashTimer = 0;
+    this.pvx = 0;
+    this.pvy = 0;
+    this.evx = 0;
+    this.evy = 0;
+    this.eDoomSlamTimer = 0;
+    this.eDoomSwordState = 'held';
+    this.emitHud();
+  }
+
+  public resolveDoomChoice(action: 'victory' | 'continue') {
+    if (!this.running || !this.isWatchmanActiveBoss() || this.eDoomPhase !== 'outro_choice') return;
+    if (this.isCoopMode && !this.isCoopHost) return;
+    if (action === 'victory') {
+      this.finishBattle('VICTORY');
+      return;
+    }
+    this.startDoomSecretCutscene();
+  }
+
+  private startDoomSecretCutscene() {
+    this.eDoomPhase = 'secret_cutscene';
+    this.eDoomPhaseTimer = 0;
+    this.eDoomScreens = [];
+    this.eDoomSecretFight = false;
+    this.eDoomVoidMap = false;
+    this.eDoomSecretStrikeDone = false;
+    this.eDoomSecretVoidSwapped = false;
+    this.eDoomSecretMafiaPunchTick = 0.25;
+    this.eDoomSecretBeamLaserPlayed = false;
+    this.eDoomSecretInterceptPlayed = false;
+    this.eDoomSecretSmokePlayed = false;
+    this.eDoomSecretGodAppearPlayed = false;
+
+    const cyanFromLeft = this.eDoomCyanOriginX < this.ex;
+    const mafiaSide = cyanFromLeft ? 1 : -1;
+    const duchessSide = cyanFromLeft ? -1 : 1;
+
+    this.eDoomSecretMafiaX = this.ex + mafiaSide * 620;
+    this.eDoomSecretMafiaY = this.ey - 90;
+    this.eDoomSecretMafiaAngle = Math.atan2(this.ey - this.eDoomSecretMafiaY, this.ex - this.eDoomSecretMafiaX);
+    this.eDoomSecretMafiaSwing = 0;
+    this.eDoomSecretMafiaAlpha = 0;
+
+    this.eDoomSecretDuchessX = this.ex + duchessSide * 780;
+    this.eDoomSecretDuchessY = this.ey - 240;
+    this.eDoomSecretDuchessAngle = 0;
+    this.eDoomSecretDuchessAlpha = 0;
+    this.eDoomSecretDuchessLaserTimer = 0;
+
+    this.eDoomSecretCyanActive = false;
+    this.eDoomSecretCyanBroken = false;
+    this.eDoomSecretSmokeAlpha = 0;
+    this.eDoomSecretGodX = this.ex + 180;
+    this.eDoomSecretGodY = this.ey;
+    this.eDoomSecretGodAngle = Math.PI;
+    this.eDoomSecretGodSwing = 0;
+    this.eDoomSecretGodAlpha = 0;
+
+    this.sfx.stopTvScreen(0.18);
+    this.sfx.dash();
+    this.projectiles = [];
+    this.beams = [];
+    this.telegraphs = [];
+    this.slashes = [];
+    this.pDashTimer = 0;
+    this.pvx = 0;
+    this.pvy = 0;
+    this.pSoundScreenTimer = 0;
+    this.pTvmanScreenTimer = 0;
+    this.pTvmanCoreLaserTimer = 0;
+    this.pTvmanSpinTimer = 0;
+    this.pExecScytheLaserWindup = 0;
+    this.pExecScytheLaserTimer = 0;
+    this.pExecAstroSpeedTimer = 0;
+    this.pSpeakerCoreLaserActive = false;
+    this.pSpeakerSpinTimer = 0;
+    this.pSpeakerSoundBlastTimer = 0;
+    this.pInjuredSpeakerCoreActive = false;
+    this.pInjuredSpeakerSpinTimer = 0;
+    this.pInjuredSpeakerSoundBlastTimer = 0;
+    this.pInjuredSpeakerRushTimer = 0;
+    this.pMafiaAcidSprayActive = false;
+    this.pMafiaLasersActive = false;
+    this.pMafiaSpinTimer = 0;
+    this.pUscReflectActive = false;
+    this.pUscLaserActive = false;
+    this.pUscSoundBlastTimer = 0;
+    this.pUscGrabTimer = 0;
+    this.pUscPushTimer = 0;
+    this.pGt5LaserActive = false;
+    this.pGt5ShieldRushTimer = 0;
+    this.pGt5SlamTimer = 0;
+    this.pClockTimeStopTimer = 0;
+    this.eClockFreezeTimer = 0;
+    this.emitHud();
   }
 
   private startDoomOutroCutscene() {
@@ -10716,6 +11207,7 @@ export class ArenaEngine {
           outcome,
           scoreboard: coopScoreboard,
           infiniteWave: this.isInfiniteMode ? this.infiniteWave : undefined,
+          secretVictory: outcome === 'VICTORY' && this.eDoomSecretFight ? true : undefined,
         });
       } else {
         coopScoreboard = this.coopFinalScoreboard ?? this.buildCoopScoreboard();
@@ -10727,13 +11219,14 @@ export class ArenaEngine {
     if (!fromCameraOffline) {
       this.sfx.explosion(0.36);
     }
+    const isSecretVictory = outcome === 'VICTORY' && this.enemyId === 'watchman' && this.eDoomSecretFight;
     if (outcome === 'VICTORY') {
       this.sfx.victory();
       if (!fromCameraOffline) {
         this.spawnBurst(this.ex, this.ey, '#fbbf24', 34);
       }
       if (!this.isSandboxMode && !this.isPvpMode && !this.isInfiniteMode) {
-        const bossXp = BOSS_KILL_MASTERY_XP[this.enemyId] ?? 150;
+        const bossXp = isSecretVictory ? 1500 : (BOSS_KILL_MASTERY_XP[this.enemyId] ?? 150);
         if (bossXp > 0) {
           this.awardMasteryXp(this.charId, bossXp, this.ex, this.ey - this.eRadius - 44);
         }
@@ -10761,6 +11254,7 @@ export class ArenaEngine {
       elapsedSeconds: this.elapsedSeconds,
       remainingHp: Math.round(this.pHp),
       masteryEarned: this.battleMasteryEarned > 0 ? this.battleMasteryEarned : undefined,
+      doomSecretVictory: isSecretVictory || undefined,
     });
   }
 
@@ -10842,6 +11336,7 @@ export class ArenaEngine {
     const inCutscene =
       (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') ||
       (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
+      (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
       this.pBruteCutsceneActive ||
       doomCutscene;
     if (!inCutscene) {
@@ -11059,7 +11554,8 @@ export class ArenaEngine {
       this.gt5ArmDrones.some((d) => d.hp > 0) &&
       !(this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') &&
       !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
-      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene');
+      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+      !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene');
 
     const pickNearestGt5ArmDrone = (): Gt5ArmDrone | null => {
       let best: Gt5ArmDrone | null = null;
@@ -11080,7 +11576,8 @@ export class ArenaEngine {
       this.mafiaSummons.length > 0 &&
       !(this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') &&
       !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
-      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene');
+      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+      !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene');
 
     const pickNearestMafiaSummon = (): MafiaSummon | null => {
       let best: MafiaSummon | null = null;
@@ -11212,7 +11709,8 @@ export class ArenaEngine {
           // All alive players are invisible or downed
           if (
             this.eDetainerCutsceneTimer > 0 ||
-            (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene')
+            (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
+            (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene')
           ) {
             this.updateBoss(dt);
           } else {
@@ -11497,7 +11995,21 @@ export class ArenaEngine {
               eInfectedScreamTimer: Number(this.eInfectedScreamTimer.toFixed(2)),
               eInfectedRamTimer: Number(this.eInfectedRamTimer.toFixed(2)),
               eInfectedRamWindup: Number(this.eInfectedRamWindup.toFixed(2)),
+              eDuchessPhase: this.eDuchessPhase,
+              eDuchessCutsceneTimer: Number(this.eDuchessCutsceneTimer.toFixed(2)),
+              eDuchessCutsceneLaserTimer: Number(this.eDuchessCutsceneLaserTimer.toFixed(2)),
+              eDuchessFallProgress: Number(this.eDuchessFallProgress.toFixed(2)),
+              eDuchessPunchAnim: Number(this.eDuchessPunchAnim.toFixed(2)),
+              eDuchessLaserTimer: Number(this.eDuchessLaserTimer.toFixed(2)),
+              eDuchessLaserAngle: Number(this.eDuchessLaserAngle.toFixed(3)),
+              eDuchessRingState: this.eDuchessRingState,
+              eDuchessRingTimer: Number(this.eDuchessRingTimer.toFixed(2)),
+              eDuchessRingSpin: Number(this.eDuchessRingSpin.toFixed(2)),
+              eDuchessRingAngle: Number(this.eDuchessRingAngle.toFixed(3)),
+              eDuchessRingLaserBurstTimer: Number(this.eDuchessRingLaserBurstTimer.toFixed(2)),
+              eDuchessDashTimer: Number(this.eDuchessDashTimer.toFixed(2)),
               allyActive: this.allyActive,
+              allyEnemyId: this.allyEnemyId,
               allyEx: Math.round(this.allyEx),
               allyEy: Math.round(this.allyEy),
               allyAngle: Number(this.allyAngle.toFixed(3)),
@@ -11506,6 +12018,12 @@ export class ArenaEngine {
               allyHitFlash: Number(this.allyHitFlash.toFixed(2)),
               allyLaserTimer: Number(this.allyLaserTimer.toFixed(2)),
               allyLaserAngle: Number(this.allyLaserAngle.toFixed(3)),
+              allyDuchessLaserTimer: Number(this.allyDuchessLaserTimer.toFixed(2)),
+              allyDuchessLaserAngle: Number(this.allyDuchessLaserAngle.toFixed(3)),
+              allyDuchessRingState: this.allyDuchessRingState,
+              allyDuchessRingTimer: Number(this.allyDuchessRingTimer.toFixed(2)),
+              allyDuchessRingSpin: Number(this.allyDuchessRingSpin.toFixed(2)),
+              allyDuchessRingLaserBurstTimer: Number(this.allyDuchessRingLaserBurstTimer.toFixed(2)),
               ...(this.enemyId === 'watchman'
                 ? {
                     doom: {
@@ -11548,6 +12066,26 @@ export class ArenaEngine {
                       slamCraterX: Math.round(this.eDoomSlamCraterX),
                       slamCraterY: Math.round(this.eDoomSlamCraterY),
                       finaleTriggered: this.eDoomFinaleTriggered,
+                      secretFight: this.eDoomSecretFight,
+                      voidMap: this.eDoomVoidMap,
+                      sMafiaX: Math.round(this.eDoomSecretMafiaX),
+                      sMafiaY: Math.round(this.eDoomSecretMafiaY),
+                      sMafiaAngle: Number(this.eDoomSecretMafiaAngle.toFixed(3)),
+                      sMafiaSwing: Number(this.eDoomSecretMafiaSwing.toFixed(2)),
+                      sMafiaAlpha: Number(this.eDoomSecretMafiaAlpha.toFixed(2)),
+                      sDuchessX: Math.round(this.eDoomSecretDuchessX),
+                      sDuchessY: Math.round(this.eDoomSecretDuchessY),
+                      sDuchessAngle: Number(this.eDoomSecretDuchessAngle.toFixed(3)),
+                      sDuchessAlpha: Number(this.eDoomSecretDuchessAlpha.toFixed(2)),
+                      sDuchessLaser: Number(this.eDoomSecretDuchessLaserTimer.toFixed(2)),
+                      sCyanActive: this.eDoomSecretCyanActive,
+                      sCyanBroken: this.eDoomSecretCyanBroken,
+                      sSmokeAlpha: Number(this.eDoomSecretSmokeAlpha.toFixed(2)),
+                      sGodX: Math.round(this.eDoomSecretGodX),
+                      sGodY: Math.round(this.eDoomSecretGodY),
+                      sGodAngle: Number(this.eDoomSecretGodAngle.toFixed(3)),
+                      sGodSwing: Number(this.eDoomSecretGodSwing.toFixed(2)),
+                      sGodAlpha: Number(this.eDoomSecretGodAlpha.toFixed(2)),
                       screens: this.eDoomScreens.map((sc) => ({
                         x: Math.round(sc.x),
                         y: Math.round(sc.y),
@@ -11657,13 +12195,37 @@ export class ArenaEngine {
       if (this.eDoomPhase === 'outro_flyin') {
         focusX = this.px * 0.56 + this.eDoomOutroDetX * 0.44;
         focusY = this.py * 0.56 + (this.eDoomOutroDetY + this.eDoomOutroUfoY) * 0.22;
+      } else if (this.eDoomPhase === 'secret_cutscene') {
+        const st = this.eDoomPhaseTimer;
+        if (st < 3.9) {
+          focusX = this.ex * 0.65 + (this.eDoomSecretDuchessAlpha > 0.1 ? this.eDoomSecretDuchessX : this.eDoomSecretMafiaX) * 0.35;
+          focusY = this.ey * 0.65 + (this.eDoomSecretDuchessAlpha > 0.1 ? this.eDoomSecretDuchessY : this.eDoomSecretMafiaY) * 0.35;
+        } else if (st < 7.85) {
+          focusX = (this.ex + this.px + this.eDoomSecretDuchessX) / 3;
+          focusY = (this.ey + this.py + this.eDoomSecretDuchessY) / 3;
+        } else {
+          focusX = this.ex * 0.52 + this.eDoomSecretGodX * 0.28 + this.px * 0.2;
+          focusY = this.ey * 0.52 + this.eDoomSecretGodY * 0.28 + this.py * 0.2;
+        }
       }
       const camLerp = 1 - Math.pow(0.002, dt);
       this.camX += (focusX - this.camX) * camLerp;
       this.camY += (focusY - this.camY) * camLerp;
     } else if (inCutscene) {
-      const focusX = this.allyActive ? (this.ex + this.allyEx) * 0.5 : this.ex;
-      const focusY = this.allyActive ? (this.ey + this.allyEy) * 0.5 : this.ey;
+      const duchessBlastFocus =
+        this.enemyId === 'astroduchess' &&
+        this.eDuchessPhase === 'cutscene' &&
+        this.eDuchessCutsceneTimer >= 2.55;
+      const focusX = duchessBlastFocus
+        ? (this.ex + this.px) * 0.5
+        : this.allyActive
+          ? (this.ex + this.allyEx) * 0.5
+          : this.ex;
+      const focusY = duchessBlastFocus
+        ? (this.ey + this.py) * 0.5
+        : this.allyActive
+          ? (this.ey + this.allyEy) * 0.5
+          : this.ey;
       const camLerp = 1 - Math.pow(0.002, dt);
       this.camX += (focusX - this.camX) * camLerp;
       this.camY += (focusY - this.camY) * camLerp;
@@ -13018,7 +13580,8 @@ export class ArenaEngine {
               this.pInjuredSpeakerEyeKnifeMain &&
               this.eHp > 0 &&
               !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
-              !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene')
+              !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+              !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene')
             ) {
               this.damageTarget('main', 16, 0, 0, '#dc2626'); // 16 DPS continuously (7 × 2.3)
             }
@@ -14301,6 +14864,15 @@ export class ArenaEngine {
       this.updateWatchmanOfDoom(rawDt, 0);
       return;
     }
+    if (
+      this.enemyId === 'watchman' &&
+      this.eDoomPhase === 'combat' &&
+      this.eDoomSecretFight &&
+      this.allyActive &&
+      this.allyHp > 0
+    ) {
+      this.updateAllyDuchess(rawDt);
+    }
     if (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') {
       this.evx = 0;
       this.evy = 0;
@@ -14449,6 +15021,129 @@ export class ArenaEngine {
         this.spawnFloatingText(this.ex, this.ey - 70, 'G-T 3.0 ВСТУПАЕТ В БОЙ!', '#fb923c', true);
         this.emitHud();
       }
+      return;
+    }
+    if (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') {
+      this.eDuchessCutsceneTimer += rawDt;
+      const t = this.eDuchessCutsceneTimer;
+      this.eDuchessCutsceneLaserTimer = Math.max(0, this.eDuchessCutsceneLaserTimer - rawDt);
+      this.eDuchessRingSpin += rawDt * (t >= 2.55 ? 16 : t < 1.3 ? 2 : 6.5);
+      const angToPl = Math.atan2(this.py - this.ey, this.px - this.ex);
+      this.eAngle = angToPl;
+
+      if (t < 1.3) {
+        this.eDuchessFallProgress = Math.min(1, t / 0.85);
+        if (Math.random() < 0.35) {
+          this.addParticle({
+            x: this.ex + (Math.random() - 0.5) * 40,
+            y: this.ey + (Math.random() - 0.5) * 24,
+            vx: (Math.random() - 0.5) * 80,
+            vy: -30 - Math.random() * 55,
+            size: 4.5,
+            color: Math.random() > 0.35 ? '#ef4444' : '#94a3b8',
+            life: 0.3,
+            maxLife: 0.3,
+          });
+        }
+      } else if (t < 2.6) {
+        this.eDuchessFallProgress = 1;
+        if (Math.random() < 0.55) {
+          this.addParticle({
+            x: this.ex + (Math.random() - 0.5) * 56,
+            y: this.ey + (Math.random() - 0.5) * 40,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -45 - Math.random() * 70,
+            size: 5,
+            color: Math.random() > 0.4 ? '#ef4444' : '#fecaca',
+            life: 0.32,
+            maxLife: 0.32,
+          });
+        }
+      } else if (t < 4.35) {
+        const riseU = Math.min(1, (t - 2.6) / 0.25);
+        this.eDuchessFallProgress = Math.max(0, 1 - riseU);
+        if (t >= 2.8 && !this.eDuchessCutsceneBlastDone) {
+          this.eDuchessCutsceneBlastDone = true;
+          this.eDuchessCutsceneLaserTimer = 1.25;
+          this.eCastAnim = 1.0;
+          this.sfx.laser(1.25);
+          this.screenShake = Math.min(20, this.screenShake + 16);
+          const blastAng = Math.atan2(this.py - this.ey, this.px - this.ex);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 18,
+            maxRadius: 210,
+            color: '#ef4444',
+            life: 0.38,
+            maxLife: 0.38,
+          });
+          this.spawnBurst(this.px, this.py, '#ef4444', 28);
+          this.damagePlayer(
+            325,
+            Math.cos(blastAng) * 980,
+            Math.sin(blastAng) * 980,
+            this.ex,
+            this.ey,
+            false
+          );
+          if (this.isCoopMode && this.isCoopHost) {
+            for (const peer of this.coopPeers.values()) {
+              if (!peer.alive || peer.hp <= 0 || peer.id === this.coopActiveAiTargetId) continue;
+              const pAng = Math.atan2(peer.y - this.ey, peer.x - this.ex);
+              this.onCoopEvent?.({
+                kind: 'coop_boss_hit',
+                targetId: peer.id,
+                amount: 325,
+                kbx: Math.cos(pAng) * 980,
+                kby: Math.sin(pAng) * 980,
+                srcX: this.ex,
+                srcY: this.ey,
+                isLaser: false,
+              });
+            }
+          }
+        }
+      } else {
+        const p2Hp = Math.round(800 * this.coopBossHpMult);
+        const p2Shield = Math.round(200 * this.coopBossHpMult);
+        this.eDuchessPhase = 'phase2';
+        this.eDuchessFallProgress = 0;
+        this.eDuchessCutsceneLaserTimer = 0;
+        this.eHp = p2Hp;
+        this.eMaxHp = p2Hp;
+        this.eShieldHp = p2Shield;
+        this.eDuchessShieldCd = 5.0;
+        this.eDuchessMeleeCd = 0.8;
+        this.eDuchessLaserCd = 2.6;
+        this.eDuchessRingCd = 5.0;
+        this.eDuchessDashCd = 2.4;
+        this.sfx.shield();
+        this.sfx.explosion(0.34);
+        this.screenShake = Math.min(18, this.screenShake + 12);
+        this.spawnBurst(this.ex, this.ey, '#ef4444', 28);
+        this.shockwaves.push({
+          x: this.ex,
+          y: this.ey,
+          radius: 26,
+          maxRadius: 240,
+          color: '#ef4444',
+          life: 0.45,
+          maxLife: 0.45,
+        });
+        this.spawnFloatingText(this.ex, this.ey - this.eRadius - 24, 'ФАЗА 2 · ЯРОСТЬ!', '#ef4444', true);
+        this.emitHud();
+      }
+
+      // Integrate knockback on player smoothly during letterbox cutscene
+      const pDamp = Math.pow(0.008, rawDt);
+      this.px += this.pvx * rawDt;
+      this.py += this.pvy * rawDt;
+      this.pvx *= pDamp;
+      this.pvy *= pDamp;
+      const ppad = this.pRadius * this.pScaleMultiplier + 18;
+      this.px = Math.max(ppad, Math.min(ARENA_W - ppad, this.px));
+      this.py = Math.max(ppad, Math.min(ARENA_H - ppad, this.py));
       return;
     }
     if (this.pSoundScreenTimer > 0) {
@@ -16157,6 +16852,304 @@ export class ArenaEngine {
           }
         }
       }
+    } else if (this.enemyId === 'astroduchess') {
+      if (this.eHp > 0 && dt > 0) {
+        const isPhase2 = this.eDuchessPhase === 'phase2';
+        const dmgMult = isPhase2 ? 2 : 1;
+        const playerRadius = this.pRadius * this.pScaleMultiplier;
+
+        this.eDuchessPunchAnim = Math.max(0, this.eDuchessPunchAnim - dt * 3.8);
+        this.eDuchessMeleeCd = Math.max(0, this.eDuchessMeleeCd - dt);
+        this.eDuchessLaserCd = Math.max(0, this.eDuchessLaserCd - dt);
+        this.eDuchessRingCd = Math.max(0, this.eDuchessRingCd - dt);
+        this.eDuchessRingLaserBurstTimer = Math.max(0, this.eDuchessRingLaserBurstTimer - dt);
+        if (isPhase2) {
+          this.eDuchessDashCd = Math.max(0, this.eDuchessDashCd - dt);
+          this.eDuchessShieldCd = Math.max(0, this.eDuchessShieldCd - dt);
+          if (this.eShieldHp <= 0 && this.eDuchessShieldCd <= 0 && this.eDuchessRingState === 'idle') {
+            this.eShieldHp = Math.round(200 * this.coopBossHpMult);
+            this.eDuchessShieldCd = 5.0;
+            this.sfx.shield();
+            this.spawnBurst(this.ex, this.ey, '#fb7185', 16);
+            this.spawnFloatingText(this.ex, this.ey - this.eRadius - 22, '🛡 ЩИТ (200 HP)', '#fb7185', true);
+          }
+        }
+
+        const ringSpinRate =
+          this.eDuchessRingState === 'windup'
+            ? 6 + Math.max(0, 1 - this.eDuchessRingTimer / 3.0) * 26
+            : this.eDuchessRingState === 'charge'
+              ? 34
+              : isPhase2
+                ? 5.5
+                : 2.6;
+        this.eDuchessRingSpin += dt * ringSpinRate;
+
+        // Active 3s Rear Claw Lasers (3 dmg/0.2s in P1, 6 dmg/0.2s in P2)
+        if (this.eDuchessLaserTimer > 0) {
+          this.eDuchessLaserTimer = Math.max(0, this.eDuchessLaserTimer - dt);
+          const lDiff = Math.atan2(
+            Math.sin(angleToPlayer - this.eDuchessLaserAngle),
+            Math.cos(angleToPlayer - this.eDuchessLaserAngle)
+          );
+          this.eDuchessLaserAngle += Math.sign(lDiff) * Math.min(Math.abs(lDiff), dt * 1.75);
+          this.eCastAnim = 0.85;
+          this.eDuchessLaserTick -= dt;
+          if (this.eDuchessLaserTick <= 0) {
+            this.eDuchessLaserTick = 0.2;
+            const emitters = getAstroDuchessEmitterWorldPositions(
+              this.ex,
+              this.ey,
+              this.eRadius,
+              this.getEnemySpriteOpts()
+            );
+            const focusDist = Math.min(920, Math.max(220, dist));
+            const aimX = this.ex + Math.cos(this.eDuchessLaserAngle) * focusDist;
+            const aimY = this.ey + Math.sin(this.eDuchessLaserAngle) * focusDist;
+            let hitClaw: { x: number; y: number } | null = null;
+            for (const cl of emitters.claws) {
+              const cAng = Math.atan2(aimY - cl.y, aimX - cl.x);
+              const lx2 = cl.x + Math.cos(cAng) * 1020;
+              const ly2 = cl.y + Math.sin(cAng) * 1020;
+              if (this.segmentCircleHit(cl.x, cl.y, lx2, ly2, this.px, this.py, playerRadius + 10)) {
+                hitClaw = cl;
+                break;
+              }
+            }
+            if (hitClaw) {
+              const tickDmg = 3 * dmgMult;
+              if (!this.coopActiveAiTargetId || this.coopActiveAiTargetId === this.coopMyId) {
+                if (this.isPlayerAbsorbingLasers()) {
+                  this.healTvmanFromLaser(tickDmg);
+                } else {
+                  this.damagePlayer(tickDmg, 0, 0, hitClaw.x, hitClaw.y, true);
+                }
+              } else {
+                this.damagePlayer(tickDmg, 0, 0, hitClaw.x, hitClaw.y, true);
+              }
+            }
+          }
+        }
+
+        // Ring Spin Attack: 3s spin-up -> high-speed flight -> pre-collision laser knockback (40 / 80 dmg)
+        if (this.eDuchessRingState === 'windup') {
+          this.eDuchessRingTimer = Math.max(0, this.eDuchessRingTimer - dt);
+          this.eAngle = angleToPlayer;
+          const driftSpd = bossMoveSpeed * 0.25;
+          this.ex += (Math.cos(angleToPlayer) * driftSpd + this.evx) * dt;
+          this.ey += (Math.sin(angleToPlayer) * driftSpd + this.evy) * dt;
+          if (Math.random() < 0.45) {
+            this.addParticle({
+              x: this.ex + (Math.random() - 0.5) * this.eRadius * 1.4,
+              y: this.ey + (Math.random() - 0.5) * this.eRadius * 1.4,
+              vx: (Math.random() - 0.5) * 60,
+              vy: (Math.random() - 0.5) * 60,
+              size: 4.5,
+              color: Math.random() > 0.35 ? '#ef4444' : '#fecaca',
+              life: 0.24,
+              maxLife: 0.24,
+            });
+          }
+          if (this.eDuchessRingTimer <= 0) {
+            this.eDuchessRingState = 'charge';
+            this.eDuchessRingTimer = 1.15;
+            this.eDuchessRingAngle = angleToPlayer;
+            this.eDuchessTrailTimer = 0;
+            this.sfx.dash();
+          }
+        } else if (this.eDuchessRingState === 'charge') {
+          this.eDuchessRingTimer = Math.max(0, this.eDuchessRingTimer - dt);
+          const angDiff = Math.atan2(
+            Math.sin(angleToPlayer - this.eDuchessRingAngle),
+            Math.cos(angleToPlayer - this.eDuchessRingAngle)
+          );
+          this.eDuchessRingAngle += Math.sign(angDiff) * Math.min(Math.abs(angDiff), dt * 1.45);
+          this.eAngle = this.eDuchessRingAngle;
+          const flySpeed = (isPhase2 ? 930 : 850) * bossSlowMult;
+          this.ex += Math.cos(this.eDuchessRingAngle) * flySpeed * dt;
+          this.ey += Math.sin(this.eDuchessRingAngle) * flySpeed * dt;
+          this.eDuchessTrailTimer -= dt;
+          if (this.eDuchessTrailTimer <= 0) {
+            this.eDuchessTrailTimer = 0.04;
+            this.afterimages.push({
+              kind: 'enemy',
+              x: this.ex,
+              y: this.ey,
+              angle: this.eAngle,
+              life: 0.2,
+              maxLife: 0.2,
+              duchessPhase2: isPhase2,
+            });
+          }
+          // Right before collision: stop and blast player away with lasers (40 dmg P1 / 80 dmg P2)
+          if (dist <= this.eRadius + playerRadius + 78) {
+            this.eDuchessRingState = 'idle';
+            this.eDuchessRingCd = 7.5;
+            this.eDuchessRingTimer = 0;
+            this.eDuchessRingLaserBurstTimer = 0.34;
+            this.eDuchessRingAngle = angleToPlayer;
+            this.evx = 0;
+            this.evy = 0;
+            this.eCastAnim = 1.0;
+            this.sfx.laser(0.45);
+            this.screenShake = Math.min(18, this.screenShake + 11);
+            const ringDmg = 40 * dmgMult;
+            this.shockwaves.push({
+              x: this.px,
+              y: this.py,
+              radius: 16,
+              maxRadius: 155,
+              color: '#ef4444',
+              life: 0.3,
+              maxLife: 0.3,
+            });
+            this.spawnBurst(this.px, this.py, '#ef4444', 18);
+            if (!this.coopActiveAiTargetId || this.coopActiveAiTargetId === this.coopMyId) {
+              if (this.isPlayerAbsorbingLasers()) {
+                this.healTvmanFromLaser(ringDmg);
+              } else {
+                this.damagePlayer(
+                  ringDmg,
+                  Math.cos(angleToPlayer) * 780,
+                  Math.sin(angleToPlayer) * 780,
+                  this.ex,
+                  this.ey,
+                  true
+                );
+              }
+            } else {
+              this.damagePlayer(
+                ringDmg,
+                Math.cos(angleToPlayer) * 780,
+                Math.sin(angleToPlayer) * 780,
+                this.ex,
+                this.ey,
+                true
+              );
+            }
+          } else if (this.eDuchessRingTimer <= 0) {
+            this.eDuchessRingState = 'idle';
+            this.eDuchessRingCd = 7.5;
+          }
+        } else if (this.eDuchessDashTimer > 0) {
+          // Phase 2 Dash
+          this.eDuchessDashTimer = Math.max(0, this.eDuchessDashTimer - dt);
+          this.eAngle = angleToPlayer;
+          this.ex += this.eDuchessDashVx * bossSlowMult * dt;
+          this.ey += this.eDuchessDashVy * bossSlowMult * dt;
+          this.eDuchessTrailTimer -= dt;
+          if (this.eDuchessTrailTimer <= 0) {
+            this.eDuchessTrailTimer = 0.045;
+            this.afterimages.push({
+              kind: 'enemy',
+              x: this.ex,
+              y: this.ey,
+              angle: this.eAngle,
+              life: 0.2,
+              maxLife: 0.2,
+              duchessPhase2: true,
+            });
+          }
+        } else {
+          this.eAngle = angleToPlayer;
+          const moveScale = this.eDuchessLaserTimer > 0 ? 0.52 : 1;
+          if (!isPhase2) {
+            // Phase 1 Signature: constantly backs away if player gets too close
+            if (dist < 330) {
+              this.ex += (-Math.cos(angleToPlayer) * bossMoveSpeed * 1.05 * moveScale + this.evx) * dt;
+              this.ey += (-Math.sin(angleToPlayer) * bossMoveSpeed * 1.05 * moveScale + this.evy) * dt;
+            } else if (dist <= 470) {
+              const strafeAng = angleToPlayer + Math.PI / 2;
+              const strafeDir = Math.sin(this.time * 1.35) >= 0 ? 1 : -1;
+              this.ex += (Math.cos(strafeAng) * strafeDir * bossMoveSpeed * 0.65 * moveScale + this.evx) * dt;
+              this.ey += (Math.sin(strafeAng) * strafeDir * bossMoveSpeed * 0.65 * moveScale + this.evy) * dt;
+            } else {
+              this.ex += (Math.cos(angleToPlayer) * bossMoveSpeed * 0.78 * moveScale + this.evx) * dt;
+              this.ey += (Math.sin(angleToPlayer) * bossMoveSpeed * 0.78 * moveScale + this.evy) * dt;
+            }
+          } else {
+            // Phase 2: relentless pursuit (never backs away)
+            if (dist > this.eRadius + playerRadius + 16) {
+              this.ex += (Math.cos(angleToPlayer) * bossMoveSpeed * 1.12 * moveScale + this.evx) * dt;
+              this.ey += (Math.sin(angleToPlayer) * bossMoveSpeed * 1.12 * moveScale + this.evy) * dt;
+            } else {
+              this.ex += this.evx * dt;
+              this.ey += this.evy * dt;
+            }
+          }
+
+          // 1. Melee Strike (15 dmg P1 / 30 dmg P2, max once per 1.2s)
+          if (this.eDuchessMeleeCd <= 0 && dist <= this.eRadius + playerRadius + 40) {
+            this.eDuchessMeleeCd = 1.2;
+            this.eDuchessPunchAnim = 1.0;
+            this.sfx.punch();
+            this.slashes.push({
+              x: this.ex + Math.cos(angleToPlayer) * 38,
+              y: this.ey + Math.sin(angleToPlayer) * 38,
+              angle: angleToPlayer,
+              radius: 96,
+              color: '#ef4444',
+              isSmash: false,
+              life: 0.2,
+              maxLife: 0.2,
+            });
+            this.damagePlayer(
+              15 * dmgMult,
+              Math.cos(angleToPlayer) * 260,
+              Math.sin(angleToPlayer) * 260,
+              this.ex,
+              this.ey
+            );
+          }
+
+          // 2. Ring Spin Windup -> Fly -> Laser Knockback (max once per ~7.5s, 3s spin)
+          if (this.eDuchessRingCd <= 0 && this.eDuchessLaserTimer <= 0 && dist <= 920) {
+            this.eDuchessRingCd = 7.5;
+            this.eDuchessRingState = 'windup';
+            this.eDuchessRingTimer = 3.0;
+            this.sfx.hammerSpin();
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '⭕ РАСКРУТКА КОЛЬЦА!',
+              '#ef4444',
+              true
+            );
+          } else if (this.eDuchessLaserCd <= 0 && this.eDuchessLaserTimer <= 0 && dist <= 920) {
+            // 3. Rear Claw Lasers (3 dmg/0.2s P1, 6 dmg/0.2s P2, 3s duration, max once per 5s)
+            this.eDuchessLaserCd = 5.0;
+            this.eDuchessLaserTimer = 3.0;
+            this.eDuchessLaserTick = 0;
+            this.eDuchessLaserAngle = angleToPlayer;
+            this.eCastAnim = 1.0;
+            this.sfx.laser(3.0);
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '⚡ ЛАЗЕРЫ КЛЕШЕН!',
+              '#ef4444',
+              true
+            );
+          } else if (isPhase2 && this.eDuchessDashCd <= 0 && this.eDuchessLaserTimer <= 0 && dist > 160) {
+            // 4. Phase 2 Dash
+            this.eDuchessDashCd = 3.2;
+            this.eDuchessDashTimer = 0.36;
+            this.eDuchessDashVx = Math.cos(angleToPlayer) * 900;
+            this.eDuchessDashVy = Math.sin(angleToPlayer) * 900;
+            this.eDuchessTrailTimer = 0;
+            this.sfx.dash();
+            this.shockwaves.push({
+              x: this.ex,
+              y: this.ey,
+              radius: 18,
+              maxRadius: 135,
+              color: '#ef4444',
+              life: 0.28,
+              maxLife: 0.28,
+            });
+          }
+        }
+      }
     }
 
     const damp = Math.pow(0.002, dt);
@@ -16464,6 +17457,389 @@ export class ArenaEngine {
     this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy));
   }
 
+  private updateAllyDuchess(rawDt: number) {
+    if (!this.allyActive || this.allyHp <= 0 || this.allyEnemyId !== 'astroduchess') return;
+
+    this.allyDuchessRingLaserBurstTimer = Math.max(0, this.allyDuchessRingLaserBurstTimer - rawDt);
+    this.allyPunchAnim = Math.max(0, this.allyPunchAnim - rawDt * 3.8);
+    let dt = rawDt;
+
+    if (this.pSoundScreenTimer > 0) {
+      const distToPlayer = Math.hypot(this.px - this.allyEx, this.py - this.allyEy);
+      if (distToPlayer <= 400 + this.allyRadius) {
+        if (Math.random() < 0.35) {
+          this.addParticle({
+            x: this.allyEx + (Math.random() - 0.5) * this.allyRadius * 1.5,
+            y: this.allyEy + (Math.random() - 0.5) * this.allyRadius * 1.5,
+            vx: (Math.random() - 0.5) * 40,
+            vy: (Math.random() - 0.5) * 40,
+            size: 5,
+            color: '#ffffff',
+            life: 0.2,
+            maxLife: 0.2,
+          });
+        }
+        dt = 0;
+      }
+    }
+
+    if (
+      this.sandboxTimeStopped ||
+      this.pTvmanCoreLaserTimer > 0 ||
+      this.pTvmanScreenFreezeAllyTimer > 0 ||
+      this.pClockTimeStopTimer > 0 ||
+      this.eClockFreezeTimer > 0 ||
+      (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
+      (this.charId === 'injured_titan' &&
+        this.pInjuredTitanYouAreMineTimer > 0 &&
+        this.pInjuredTitanYouAreMineTargetKey === 'ally')
+    ) {
+      dt = 0;
+    }
+
+    if (this.allyGeneralStunTimer > 0 && dt > 0) {
+      this.allyGeneralStunTimer = Math.max(0, this.allyGeneralStunTimer - dt);
+      const damp = Math.pow(0.002, dt);
+      this.allyVx *= damp;
+      this.allyVy *= damp;
+      this.allyEx += this.allyVx * dt;
+      this.allyEy += this.allyVy * dt;
+      const apad = this.allyRadius + 24;
+      this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx));
+      this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy));
+      return;
+    }
+
+    if (
+      dt > 0 &&
+      !this.isPvpMode &&
+      !this.isCoopMode &&
+      ((this.charId === 'gt5' && this.pGt5InvisibleTimer > 0) ||
+        (this.charId === 'drillman' && this.pDrillBurrowTimer > 0)) &&
+      this.allyCharmedTimer <= 0
+    ) {
+      this.allyDuchessLaserTimer = 0;
+      this.allyDuchessRingState = 'idle';
+      const damp = Math.pow(0.002, dt);
+      this.allyVx *= damp;
+      this.allyVy *= damp;
+      this.allyEx += this.allyVx * dt;
+      this.allyEy += this.allyVy * dt;
+      const apad = this.allyRadius + 24;
+      this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx));
+      this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy));
+      return;
+    }
+
+    if (this.allyCharmedTimer > 0 && dt > 0) {
+      this.allyCharmAttackCd = Math.max(0, this.allyCharmAttackCd - dt);
+      const dSpeed = ENEMIES.astroduchess.speed;
+      if (this.eHp > 0 && this.eCharmedTimer <= 0) {
+        const dxMain = this.ex - this.allyEx;
+        const dyMain = this.ey - this.allyEy;
+        const distMain = Math.max(1, Math.hypot(dxMain, dyMain));
+        const angToMain = Math.atan2(dyMain, dxMain);
+        this.allyAngle = angToMain;
+        if (distMain > this.allyRadius + this.eRadius + 26) {
+          this.allyEx += (Math.cos(angToMain) * dSpeed + this.allyVx) * dt;
+          this.allyEy += (Math.sin(angToMain) * dSpeed + this.allyVy) * dt;
+        }
+        if (this.allyCharmAttackCd <= 0 && distMain <= this.allyRadius + this.eRadius + 64) {
+          this.allyCharmAttackCd = 0.85;
+          this.allyPunchAnim = 1.0;
+          this.sfx.punch();
+          this.slashes.push({
+            x: this.allyEx + Math.cos(angToMain) * 38,
+            y: this.allyEy + Math.sin(angToMain) * 38,
+            angle: angToMain,
+            radius: 92,
+            color: '#4ade80',
+            isSmash: false,
+            life: 0.2,
+            maxLife: 0.2,
+          });
+          this.damageTarget(
+            'main',
+            36,
+            Math.cos(angToMain) * 260,
+            Math.sin(angToMain) * 260,
+            '#4ade80',
+            false,
+            { bypassTimeStop: true, bypassCharm: true }
+          );
+        }
+      } else {
+        this.allyAngle = Math.atan2(this.py - this.allyEy, this.px - this.allyEx);
+      }
+      const damp = Math.pow(0.002, dt);
+      this.allyVx *= damp;
+      this.allyVy *= damp;
+      const apad = this.allyRadius + 24;
+      this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx));
+      this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy));
+      return;
+    }
+
+    if (dt <= 0) return;
+
+    let allySlowMult = this.pExecSlowAllyTimer > 0 ? 0.4 : 1;
+    if (this.pTvmanScreenSlowAllyTimer > 0) {
+      allySlowMult = Math.min(allySlowMult, 0.3);
+    } else if (this.pTvmanFireAllyTimer > 0) {
+      allySlowMult = Math.min(allySlowMult, 0.9);
+    }
+    if (this.pSpeakerSoundBlastEnemySlowAlly > 0) {
+      allySlowMult = Math.min(allySlowMult, 0.25);
+    }
+    if (
+      (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0) ||
+      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0)
+    ) {
+      allySlowMult = 0;
+    }
+    if (this.pInjuredTitanSlowAlly > 0) {
+      allySlowMult = Math.min(allySlowMult, 0.7);
+    }
+
+    const duchessSpeed = ENEMIES.astroduchess.speed * allySlowMult;
+    const playerRadius = this.pRadius * this.pScaleMultiplier;
+    const dx = this.px - this.allyEx;
+    const dy = this.py - this.allyEy;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const angleToPlayer = Math.atan2(dy, dx);
+
+    this.allyDuchessMeleeCd = Math.max(0, this.allyDuchessMeleeCd - dt);
+    this.allyDuchessLaserCd = Math.max(0, this.allyDuchessLaserCd - dt);
+    this.allyDuchessRingCd = Math.max(0, this.allyDuchessRingCd - dt);
+
+    const ringSpinRate =
+      this.allyDuchessRingState === 'windup'
+        ? 6 + Math.max(0, 1 - this.allyDuchessRingTimer / 3.0) * 26
+        : this.allyDuchessRingState === 'charge'
+          ? 34
+          : 2.6;
+    this.allyDuchessRingSpin += dt * ringSpinRate;
+
+    // 3s Rear Claw Lasers (3 dmg / 0.2s, max once per 5s)
+    if (this.allyDuchessLaserTimer > 0) {
+      this.allyDuchessLaserTimer = Math.max(0, this.allyDuchessLaserTimer - dt);
+      const lDiff = Math.atan2(
+        Math.sin(angleToPlayer - this.allyDuchessLaserAngle),
+        Math.cos(angleToPlayer - this.allyDuchessLaserAngle)
+      );
+      this.allyDuchessLaserAngle += Math.sign(lDiff) * Math.min(Math.abs(lDiff), dt * 1.75);
+      this.allyCastAnim = 0.85;
+      this.allyDuchessLaserTick -= dt;
+      if (this.allyDuchessLaserTick <= 0) {
+        this.allyDuchessLaserTick = 0.2;
+        const emitters = getAstroDuchessEmitterWorldPositions(
+          this.allyEx,
+          this.allyEy,
+          this.allyRadius,
+          this.getAllySpriteOpts()
+        );
+        const focusDist = Math.min(920, Math.max(220, dist));
+        const aimX = this.allyEx + Math.cos(this.allyDuchessLaserAngle) * focusDist;
+        const aimY = this.allyEy + Math.sin(this.allyDuchessLaserAngle) * focusDist;
+        let hitClaw: { x: number; y: number } | null = null;
+        for (const cl of emitters.claws) {
+          const cAng = Math.atan2(aimY - cl.y, aimX - cl.x);
+          const lx2 = cl.x + Math.cos(cAng) * 1020;
+          const ly2 = cl.y + Math.sin(cAng) * 1020;
+          if (this.segmentCircleHit(cl.x, cl.y, lx2, ly2, this.px, this.py, playerRadius + 10)) {
+            hitClaw = cl;
+            break;
+          }
+        }
+        if (hitClaw) {
+          if (!this.coopActiveAiTargetId || this.coopActiveAiTargetId === this.coopMyId) {
+            if (this.isPlayerAbsorbingLasers()) {
+              this.healTvmanFromLaser(3);
+            } else {
+              this.damagePlayer(3, 0, 0, hitClaw.x, hitClaw.y, true);
+            }
+          } else {
+            this.damagePlayer(3, 0, 0, hitClaw.x, hitClaw.y, true);
+          }
+        }
+      }
+    }
+
+    // Ring Spin -> Charge -> Laser Pushback (40 dmg)
+    if (this.allyDuchessRingState === 'windup') {
+      this.allyDuchessRingTimer = Math.max(0, this.allyDuchessRingTimer - dt);
+      this.allyAngle = angleToPlayer;
+      const driftSpd = duchessSpeed * 0.25;
+      this.allyEx += (Math.cos(angleToPlayer) * driftSpd + this.allyVx) * dt;
+      this.allyEy += (Math.sin(angleToPlayer) * driftSpd + this.allyVy) * dt;
+      if (Math.random() < 0.45) {
+        this.addParticle({
+          x: this.allyEx + (Math.random() - 0.5) * this.allyRadius * 1.4,
+          y: this.allyEy + (Math.random() - 0.5) * this.allyRadius * 1.4,
+          vx: (Math.random() - 0.5) * 60,
+          vy: (Math.random() - 0.5) * 60,
+          size: 4.5,
+          color: Math.random() > 0.35 ? '#ef4444' : '#fecaca',
+          life: 0.24,
+          maxLife: 0.24,
+        });
+      }
+      if (this.allyDuchessRingTimer <= 0) {
+        this.allyDuchessRingState = 'charge';
+        this.allyDuchessRingTimer = 1.15;
+        this.allyDuchessRingAngle = angleToPlayer;
+        this.allyDuchessTrailTimer = 0;
+        this.sfx.dash();
+      }
+    } else if (this.allyDuchessRingState === 'charge') {
+      this.allyDuchessRingTimer = Math.max(0, this.allyDuchessRingTimer - dt);
+      const angDiff = Math.atan2(
+        Math.sin(angleToPlayer - this.allyDuchessRingAngle),
+        Math.cos(angleToPlayer - this.allyDuchessRingAngle)
+      );
+      this.allyDuchessRingAngle += Math.sign(angDiff) * Math.min(Math.abs(angDiff), dt * 1.45);
+      this.allyAngle = this.allyDuchessRingAngle;
+      const flySpeed = 850 * allySlowMult;
+      this.allyEx += Math.cos(this.allyDuchessRingAngle) * flySpeed * dt;
+      this.allyEy += Math.sin(this.allyDuchessRingAngle) * flySpeed * dt;
+      this.allyDuchessTrailTimer -= dt;
+      if (this.allyDuchessTrailTimer <= 0) {
+        this.allyDuchessTrailTimer = 0.04;
+        this.afterimages.push({
+          kind: 'ally',
+          allyEnemyId: 'astroduchess',
+          x: this.allyEx,
+          y: this.allyEy,
+          angle: this.allyAngle,
+          life: 0.2,
+          maxLife: 0.2,
+        });
+      }
+      if (dist <= this.allyRadius + playerRadius + 78) {
+        this.allyDuchessRingState = 'idle';
+        this.allyDuchessRingCd = 7.5;
+        this.allyDuchessRingTimer = 0;
+        this.allyDuchessRingLaserBurstTimer = 0.34;
+        this.allyDuchessRingAngle = angleToPlayer;
+        this.allyVx = 0;
+        this.allyVy = 0;
+        this.allyCastAnim = 1.0;
+        this.sfx.laser(0.45);
+        this.screenShake = Math.min(18, this.screenShake + 11);
+        this.shockwaves.push({
+          x: this.px,
+          y: this.py,
+          radius: 16,
+          maxRadius: 155,
+          color: '#ef4444',
+          life: 0.3,
+          maxLife: 0.3,
+        });
+        this.spawnBurst(this.px, this.py, '#ef4444', 18);
+        if (!this.coopActiveAiTargetId || this.coopActiveAiTargetId === this.coopMyId) {
+          if (this.isPlayerAbsorbingLasers()) {
+            this.healTvmanFromLaser(40);
+          } else {
+            this.damagePlayer(
+              40,
+              Math.cos(angleToPlayer) * 780,
+              Math.sin(angleToPlayer) * 780,
+              this.allyEx,
+              this.allyEy,
+              true
+            );
+          }
+        } else {
+          this.damagePlayer(
+            40,
+            Math.cos(angleToPlayer) * 780,
+            Math.sin(angleToPlayer) * 780,
+            this.allyEx,
+            this.allyEy,
+            true
+          );
+        }
+      } else if (this.allyDuchessRingTimer <= 0) {
+        this.allyDuchessRingState = 'idle';
+        this.allyDuchessRingCd = 7.5;
+      }
+    } else {
+      this.allyAngle = angleToPlayer;
+      const moveScale = this.allyDuchessLaserTimer > 0 ? 0.52 : 1;
+      if (dist < 330) {
+        this.allyEx += (-Math.cos(angleToPlayer) * duchessSpeed * 1.05 * moveScale + this.allyVx) * dt;
+        this.allyEy += (-Math.sin(angleToPlayer) * duchessSpeed * 1.05 * moveScale + this.allyVy) * dt;
+      } else if (dist <= 470) {
+        const strafeAng = angleToPlayer + Math.PI / 2;
+        const strafeDir = Math.sin(this.time * 1.35) >= 0 ? 1 : -1;
+        this.allyEx += (Math.cos(strafeAng) * strafeDir * duchessSpeed * 0.65 * moveScale + this.allyVx) * dt;
+        this.allyEy += (Math.sin(strafeAng) * strafeDir * duchessSpeed * 0.65 * moveScale + this.allyVy) * dt;
+      } else {
+        this.allyEx += (Math.cos(angleToPlayer) * duchessSpeed * 0.78 * moveScale + this.allyVx) * dt;
+        this.allyEy += (Math.sin(angleToPlayer) * duchessSpeed * 0.78 * moveScale + this.allyVy) * dt;
+      }
+
+      if (this.allyDuchessMeleeCd <= 0 && dist <= this.allyRadius + playerRadius + 40) {
+        this.allyDuchessMeleeCd = 1.2;
+        this.allyPunchAnim = 1.0;
+        this.sfx.punch();
+        this.slashes.push({
+          x: this.allyEx + Math.cos(angleToPlayer) * 38,
+          y: this.allyEy + Math.sin(angleToPlayer) * 38,
+          angle: angleToPlayer,
+          radius: 96,
+          color: '#ef4444',
+          isSmash: false,
+          life: 0.2,
+          maxLife: 0.2,
+        });
+        this.damagePlayer(
+          15,
+          Math.cos(angleToPlayer) * 260,
+          Math.sin(angleToPlayer) * 260,
+          this.allyEx,
+          this.allyEy
+        );
+      }
+
+      if (this.allyDuchessRingCd <= 0 && this.allyDuchessLaserTimer <= 0 && dist <= 920) {
+        this.allyDuchessRingCd = 7.5;
+        this.allyDuchessRingState = 'windup';
+        this.allyDuchessRingTimer = 3.0;
+        this.sfx.hammerSpin();
+        this.spawnFloatingText(
+          this.allyEx,
+          this.allyEy - this.allyRadius - 20,
+          '⭕ РАСКРУТКА КОЛЬЦА!',
+          '#ef4444',
+          true
+        );
+      } else if (this.allyDuchessLaserCd <= 0 && this.allyDuchessLaserTimer <= 0 && dist <= 920) {
+        this.allyDuchessLaserCd = 5.0;
+        this.allyDuchessLaserTimer = 3.0;
+        this.allyDuchessLaserTick = 0;
+        this.allyDuchessLaserAngle = angleToPlayer;
+        this.allyCastAnim = 1.0;
+        this.sfx.laser(3.0);
+        this.spawnFloatingText(
+          this.allyEx,
+          this.allyEy - this.allyRadius - 20,
+          '⚡ ЛАЗЕРЫ КЛЕШЕН!',
+          '#ef4444',
+          true
+        );
+      }
+    }
+
+    const damp = Math.pow(0.002, dt);
+    this.allyVx *= damp;
+    this.allyVy *= damp;
+    const apad = this.allyRadius + 24;
+    this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx));
+    this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy));
+  }
+
   private updateWatchmanOfDoom(dt: number, bossMoveSpeed: number) {
     const enemyOpts = this.getEnemySpriteOpts();
     const emitters = getWatchmanEmitterWorldPositions(this.ex, this.ey, this.eRadius, enemyOpts);
@@ -16698,7 +18074,7 @@ export class ArenaEngine {
       }
       const aliveCount = this.eDoomScreens.filter((s) => s.alive).length;
       if (aliveCount === 0) {
-        this.startDoomOutroCutscene();
+        this.triggerDoomOutroChoice();
         return;
       }
       if (this.eDoomPhaseTimer >= 15.0) {
@@ -16717,6 +18093,290 @@ export class ArenaEngine {
           this.py - this.pRadius - 32,
           '🟥 НЕ УСПЕЛ! КРАСНЫЙ ЭКРАН!',
           '#ef4444',
+          true
+        );
+        this.emitHud();
+      }
+      return;
+    }
+
+    // 4B. CHOICE PAUSE (Victory vs Continue)
+    if (this.eDoomPhase === 'outro_choice') {
+      this.evx = 0;
+      this.evy = 0;
+      this.pvx = 0;
+      this.pvy = 0;
+      return;
+    }
+
+    // 4C. SECRET CUTSCENE: Mafia punches core -> Cyan beam returns -> Astro Duchess intercepts with 4 claw lasers -> Dark smoke -> Black Void Map -> Doom speech -> God Entity strikes Doom to 2000 HP -> 2v1 Fight
+    if (this.eDoomPhase === 'secret_cutscene') {
+      this.eDoomPhaseTimer += dt;
+      const t = this.eDoomPhaseTimer;
+      this.evx = 0;
+      this.evy = 0;
+      this.pvx = 0;
+      this.pvy = 0;
+      this.eDoomSecretMafiaSwing = Math.max(0, this.eDoomSecretMafiaSwing - dt * 3.8);
+      this.eDoomSecretGodSwing = Math.max(0, this.eDoomSecretGodSwing - dt * 3.2);
+      this.eDoomSecretDuchessLaserTimer = Math.max(0, this.eDoomSecretDuchessLaserTimer - dt);
+
+      const cyanFromLeft = this.eDoomCyanOriginX < this.ex;
+      const mafiaSide = cyanFromLeft ? 1 : -1;
+      const duchessSide = cyanFromLeft ? -1 : 1;
+      const interceptX = emitters.core.x + (this.eDoomCyanOriginX - emitters.core.x) * 0.34;
+      const interceptY = emitters.core.y + (this.eDoomCyanOriginY - emitters.core.y) * 0.34;
+
+      if (t < 3.85) {
+        // Beat A1: Semi-Titan Mafia rushes in & hammers Doom's chest core
+        if (t < 2.45) {
+          this.eDoomSecretMafiaAlpha = Math.min(1, t / 0.32);
+          const mafiaTargetX = this.ex + mafiaSide * (this.eRadius + 44);
+          const mafiaTargetY = this.ey + 8;
+          const lerpM = 1 - Math.pow(0.002, dt);
+          this.eDoomSecretMafiaX += (mafiaTargetX - this.eDoomSecretMafiaX) * lerpM;
+          this.eDoomSecretMafiaY += (mafiaTargetY - this.eDoomSecretMafiaY) * lerpM;
+          this.eDoomSecretMafiaAngle = Math.atan2(
+            emitters.core.y - this.eDoomSecretMafiaY,
+            emitters.core.x - this.eDoomSecretMafiaX
+          );
+          if (t >= 0.35 && t < 2.35) {
+            this.eDoomSecretMafiaPunchTick -= dt;
+            if (this.eDoomSecretMafiaPunchTick <= 0) {
+              this.eDoomSecretMafiaPunchTick = 0.38;
+              this.eDoomSecretMafiaSwing = 1.0;
+              this.eHitFlash = 0.12;
+              this.sfx.punch();
+              this.screenShake = Math.max(this.screenShake, 7);
+              this.spawnBurst(emitters.core.x, emitters.core.y, '#a3e635', 10);
+              this.spawnBurst(emitters.core.x, emitters.core.y, '#f97316', 10);
+            }
+          }
+        } else {
+          this.eDoomSecretMafiaAlpha = Math.max(0, 1 - (t - 2.45) / 0.6);
+        }
+
+        // Off-screen cyan beam returns at 0.75s until Astro Duchess shatters it at 2.35s
+        this.eDoomSecretCyanActive = t >= 0.75 && !this.eDoomSecretCyanBroken;
+        if (t >= 0.75 && !this.eDoomSecretBeamLaserPlayed) {
+          this.eDoomSecretBeamLaserPlayed = true;
+          this.sfx.laser(0.8);
+          this.sfx.explosion(0.32);
+          this.screenShake = Math.max(this.screenShake, 12);
+          this.spawnBurst(emitters.core.x, emitters.core.y, '#38bdf8', 24);
+        }
+
+        // Astro Duchess flies in at 1.55s and blasts 4 rear claw lasers straight into the cyan beam
+        if (t >= 1.55) {
+          this.eDoomSecretDuchessAlpha = Math.min(1, (t - 1.55) / 0.35);
+          const duchTargetX = Math.max(120, Math.min(ARENA_W - 120, this.ex + duchessSide * 265));
+          const duchTargetY = Math.max(120, Math.min(ARENA_H - 120, this.ey - 135));
+          const lerpD = 1 - Math.pow(0.002, dt);
+          this.eDoomSecretDuchessX += (duchTargetX - this.eDoomSecretDuchessX) * lerpD;
+          this.eDoomSecretDuchessY += (duchTargetY - this.eDoomSecretDuchessY) * lerpD;
+          this.eDoomSecretDuchessAngle = Math.atan2(
+            interceptY - this.eDoomSecretDuchessY,
+            interceptX - this.eDoomSecretDuchessX
+          );
+          if (t >= 2.18 && !this.eDoomSecretInterceptPlayed) {
+            this.eDoomSecretInterceptPlayed = true;
+            this.eDoomSecretDuchessLaserTimer = 1.25;
+            this.sfx.laser(0.9);
+            this.sfx.explosion(0.45);
+            this.screenShake = 18;
+          }
+          if (t >= 2.4 && !this.eDoomSecretCyanBroken) {
+            this.eDoomSecretCyanBroken = true;
+            this.eDoomSecretCyanActive = false;
+            this.spawnBurst(interceptX, interceptY, '#38bdf8', 28);
+            this.spawnBurst(interceptX, interceptY, '#ef4444', 28);
+            this.shockwaves.push({
+              x: interceptX,
+              y: interceptY,
+              radius: 20,
+              maxRadius: 270,
+              color: '#ef4444',
+              life: 0.48,
+              maxLife: 0.48,
+            });
+          }
+        }
+      } else if (t < 5.75) {
+        // Beat B: Dark smoke blankets the whole map -> transitions cleanly to pitch-black Void Map
+        this.eDoomSecretCyanActive = false;
+        this.eDoomSecretMafiaAlpha = 0;
+        if (!this.eDoomSecretSmokePlayed) {
+          this.eDoomSecretSmokePlayed = true;
+          this.sfx.explosion(0.28);
+        }
+        if (t < 4.75) {
+          this.eDoomSecretSmokeAlpha = Math.min(1, (t - 3.85) / 0.85);
+        } else if (t < 5.08) {
+          this.eDoomSecretSmokeAlpha = 1;
+        } else {
+          this.eDoomSecretSmokeAlpha = Math.max(0, 1 - (t - 5.08) / 0.67);
+        }
+
+        if (t >= 4.82 && !this.eDoomSecretVoidSwapped) {
+          this.eDoomSecretVoidSwapped = true;
+          this.eDoomVoidMap = true;
+          this.ex = Math.max(380, Math.min(ARENA_W - 380, this.ex));
+          this.ey = Math.max(260, Math.min(ARENA_H - 260, this.ey));
+          this.eDoomSecretDuchessX = this.ex + duchessSide * 195;
+          this.eDoomSecretDuchessY = this.ey - 105;
+          this.eDoomSecretDuchessAlpha = 1;
+          this.px = Math.max(200, Math.min(ARENA_W - 200, this.ex - duchessSide * 270));
+          this.py = Math.max(200, Math.min(ARENA_H - 200, this.ey + 95));
+          this.pAngle = Math.atan2(this.ey - this.py, this.ex - this.px);
+          this.eAngle = Math.atan2(this.py - this.ey, this.px - this.ex);
+          this.eDoomSecretDuchessAngle = Math.atan2(
+            this.py - this.eDoomSecretDuchessY,
+            this.px - this.eDoomSecretDuchessX
+          );
+          for (let i = 0; i < 24; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 140;
+            this.addParticle({
+              x: this.ex + (Math.random() - 0.5) * 380,
+              y: this.ey + (Math.random() - 0.5) * 280,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              size: 16 + Math.random() * 20,
+              color: 'rgba(15, 15, 22, 0.85)',
+              life: 0.9,
+              maxLife: 0.9,
+            });
+          }
+        }
+      } else if (t < 7.85) {
+        // Beat C: Black Void stand-off — Watch Man Of Doom says "Now, we own this place!"
+        this.eDoomSecretSmokeAlpha = 0;
+        this.eDoomSecretDuchessAlpha = 1;
+        this.eAngle = Math.atan2(this.py - this.ey, this.px - this.ex);
+        this.eDoomSecretDuchessAngle = Math.atan2(
+          this.py - this.eDoomSecretDuchessY,
+          this.px - this.eDoomSecretDuchessX
+        );
+      } else if (t < 13.0) {
+        // Beat D: Out of dark purple smoke emerges the God Entity -> speaks -> strikes Watchman down to 2000 HP
+        const godSide = -duchessSide;
+        this.eDoomSecretGodX = this.ex + godSide * 145;
+        this.eDoomSecretGodY = this.ey - 12;
+        this.eDoomSecretGodAngle = Math.atan2(this.ey - this.eDoomSecretGodY, this.ex - this.eDoomSecretGodX);
+
+        if (!this.eDoomSecretGodAppearPlayed) {
+          this.eDoomSecretGodAppearPlayed = true;
+          this.sfx.teleport();
+          this.screenShake = 14;
+          this.spawnBurst(this.eDoomSecretGodX, this.eDoomSecretGodY, '#a855f7', 28);
+        }
+
+        if (t < 8.55) {
+          this.eDoomSecretGodAlpha = Math.min(1, (t - 7.85) / 0.7);
+          if (Math.random() < 0.75) {
+            const a = Math.random() * Math.PI * 2;
+            const r = Math.random() * 90;
+            this.addParticle({
+              x: this.eDoomSecretGodX + Math.cos(a) * r,
+              y: this.eDoomSecretGodY + Math.sin(a) * r,
+              vx: Math.cos(a) * 60,
+              vy: -30 - Math.random() * 55,
+              size: 12 + Math.random() * 14,
+              color: Math.random() > 0.3 ? 'rgba(20, 10, 34, 0.9)' : 'rgba(168, 85, 247, 0.55)',
+              life: 0.65,
+              maxLife: 0.65,
+            });
+          }
+        } else if (t < 12.15) {
+          this.eDoomSecretGodAlpha = 1;
+          this.eAngle = Math.atan2(
+            this.eDoomSecretGodY - this.ey,
+            this.eDoomSecretGodX - this.ex
+          );
+        } else {
+          this.eDoomSecretGodAlpha = Math.max(0, 1 - (t - 12.15) / 0.8);
+        }
+
+        if (t >= 11.55 && !this.eDoomSecretStrikeDone) {
+          this.eDoomSecretStrikeDone = true;
+          this.eDoomSecretGodSwing = 1.0;
+          const secretHp = Math.round(2000 * this.coopBossHpMult);
+          this.eHp = secretHp;
+          this.eHitFlash = 0.38;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.68);
+          this.screenShake = 28;
+          this.shockwaves.push({
+            x: this.ex,
+            y: this.ey,
+            radius: 26,
+            maxRadius: 310,
+            color: '#c084fc',
+            life: 0.55,
+            maxLife: 0.55,
+          });
+          this.spawnBurst(this.ex, this.ey, '#c084fc', 36);
+          this.spawnBurst(this.ex, this.ey, '#f8fafc', 16);
+          this.spawnFloatingText(
+            this.ex,
+            this.ey - this.eRadius - 32,
+            `💥 ОСТАЛОСЬ ${secretHp} ХП!`,
+            '#c084fc',
+            true
+          );
+          this.emitHud();
+        }
+      } else {
+        // Beat E: Begin 2v1 battle: Player vs Watch Man Of Doom (2000 HP) + Astro Duchess (1750 HP) on black Void map!
+        this.eDoomPhase = 'combat';
+        this.eDoomPhaseTimer = 0;
+        this.eDoomSecretFight = true;
+        this.eDoomFinaleTriggered = true;
+        this.eDoomVoidMap = true;
+        this.eDoomSecretGodAlpha = 0;
+        this.eDoomSecretDuchessAlpha = 0;
+        this.eDoomSecretMafiaAlpha = 0;
+        this.eDoomSecretSmokeAlpha = 0;
+        this.eDoomSecretCyanActive = false;
+
+        this.eHp = Math.round(2000 * this.coopBossHpMult);
+        this.eDoomSlashCd = 1.0;
+        this.eDoomThrowCd = 3.2;
+        this.eDoomSlamCd = 6.2;
+        this.eDoomBlasterCd = 2.6;
+        this.eDoomCoreCd = 4.6;
+
+        const duchessHp = Math.round(1750 * this.coopBossHpMult);
+        this.allyActive = true;
+        this.allyEnemyId = 'astroduchess';
+        this.allyRadius = ENEMIES.astroduchess.radius;
+        this.allyEx = this.eDoomSecretDuchessX;
+        this.allyEy = this.eDoomSecretDuchessY;
+        this.allyVx = 0;
+        this.allyVy = 0;
+        this.allyAngle = Math.atan2(this.py - this.allyEy, this.px - this.allyEx);
+        this.allyHp = duchessHp;
+        this.allyMaxHp = duchessHp;
+        this.allyHitFlash = 0;
+        this.allyCastAnim = 0;
+        this.allyPunchAnim = 0;
+        this.allyGeneralStunTimer = 0;
+        this.allyCharmedTimer = 0;
+        this.allyDuchessMeleeCd = 0.9;
+        this.allyDuchessLaserCd = 2.6;
+        this.allyDuchessLaserTimer = 0;
+        this.allyDuchessRingCd = 5.2;
+        this.allyDuchessRingState = 'idle';
+        this.allyDuchessRingTimer = 0;
+        this.allyDuchessRingLaserBurstTimer = 0;
+
+        this.sfx.explosion(0.42);
+        this.screenShake = 16;
+        this.spawnFloatingText(
+          (this.ex + this.allyEx) * 0.5,
+          Math.min(this.ey, this.allyEy) - 85,
+          '⚔️ БОЙ: DOOM & ASTRO DUCHESS!',
+          '#c084fc',
           true
         );
         this.emitHud();
@@ -16849,7 +18509,7 @@ export class ArenaEngine {
     const glowRate = targetGlow > this.eDoomSwordGlow ? 5.2 : 2.1;
     this.eDoomSwordGlow += (targetGlow - this.eDoomSwordGlow) * Math.min(1, dt * glowRate);
 
-    if (dt <= 0) return;
+    if (dt <= 0 || this.eHp <= 0) return;
 
     this.eDoomSlashCd = Math.max(0, this.eDoomSlashCd - dt);
     this.eDoomThrowCd = Math.max(0, this.eDoomThrowCd - dt);
@@ -18174,7 +19834,7 @@ export class ArenaEngine {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    ctx.fillStyle = '#020617';
+    ctx.fillStyle = this.eDoomVoidMap ? '#000000' : '#020617';
     ctx.fillRect(0, 0, w, h);
 
     const { scale, offsetX, offsetY, viewW, viewH, camX, camY } = this.getViewportTransform();
@@ -18656,10 +20316,13 @@ export class ArenaEngine {
           alphaOverride: alpha,
         });
       } else if (img.kind === 'ally') {
-        drawEnemySprite(ctx, 'detainer', img.x, img.y, this.allyRadius, {
+        const allyKind = img.allyEnemyId ?? 'detainer';
+        drawEnemySprite(ctx, allyKind, img.x, img.y, this.allyRadius, {
           angle: img.angle,
           time: this.time,
           isDashing: true,
+          duchessPhase2: false,
+          duchessRingSpin: allyKind === 'astroduchess' ? this.allyDuchessRingSpin : 0,
           alphaOverride: alpha,
         });
       } else if (this.isPvpMode) {
@@ -18678,6 +20341,7 @@ export class ArenaEngine {
           astroBroken: img.astroBroken,
           astroRedCombo: img.astroRedCombo,
           infectedGt3Phase: img.infectedGt3Phase,
+          duchessPhase2: img.duchessPhase2,
           alphaOverride: alpha,
         });
       }
@@ -18779,7 +20443,8 @@ export class ArenaEngine {
       !this.isSandboxInfiniteActive() &&
       (this.eHp > 0 ||
         (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') ||
-        (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene'))
+        (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
+        (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene'))
     ) {
       // Watch Man Of Doom dark smoke cloud behind/around him during intro emergence
       if (this.isWatchmanActiveBoss() && this.eDoomPhase === 'intro' && this.eDoomIntroSmoke > 0.02) {
@@ -19111,7 +20776,7 @@ export class ArenaEngine {
 
     if (this.allyActive && (this.allyHp > 0 || this.eAstroPhase === 'cutscene')) {
       const allyOpts = this.getAllySpriteOpts();
-      drawEnemySprite(ctx, 'detainer', this.allyEx, this.allyEy, this.allyRadius, allyOpts);
+      drawEnemySprite(ctx, this.allyEnemyId, this.allyEx, this.allyEy, this.allyRadius, allyOpts);
       if (this.charId === 'speakerman' && this.pSpeakerKnifeTimer > 0 && this.pSpeakerKnifeTargetKey === 'ally' && this.allyHp > 0) {
         drawSpeakerKnifeEmbedded(ctx, this.allyEx, this.allyEy, this.allyRadius, this.time);
       }
@@ -19130,7 +20795,69 @@ export class ArenaEngine {
         }
       }
 
-      if (this.allyLaserWindup > 0) {
+      if (this.allyEnemyId === 'astroduchess' && (this.allyDuchessLaserTimer > 0 || this.allyDuchessRingLaserBurstTimer > 0) && this.allyHp > 0) {
+        const emitters = getAstroDuchessEmitterWorldPositions(this.allyEx, this.allyEy, this.allyRadius, allyOpts);
+        const playerR = this.pRadius * this.pScaleMultiplier + 10;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalCompositeOperation = 'lighter';
+        const drawDuchessAllyBeam = (sx: number, sy: number, ang: number, len: number, width: number) => {
+          const rawLx2 = sx + Math.cos(ang) * len;
+          const rawLy2 = sy + Math.sin(ang) * len;
+          const hitPt = this.segmentCircleHitPoint(sx, sy, rawLx2, rawLy2, this.px, this.py, playerR);
+          const absorbPt = hitPt && this.isPlayerAbsorbingLasers() ? this.getLaserAbsorbPoint() : null;
+          const endPtX = absorbPt ? absorbPt.x : hitPt ? hitPt.x : rawLx2;
+          const endPtY = absorbPt ? absorbPt.y : hitPt ? hitPt.y : rawLy2;
+          ctx.globalAlpha = 0.28;
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = width * 2.3;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(endPtX, endPtY);
+          ctx.stroke();
+          ctx.globalAlpha = 0.92;
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(endPtX, endPtY);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(2, width * 0.36);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(endPtX, endPtY);
+          ctx.stroke();
+          if (absorbPt || hitPt) {
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = absorbPt ? '#4ade80' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(endPtX, endPtY, width * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        };
+        if (this.allyDuchessRingLaserBurstTimer > 0) {
+          const fade = Math.min(1, this.allyDuchessRingLaserBurstTimer / 0.16);
+          const pulse = (14 + Math.sin(this.time * 40) * 3) * fade;
+          for (const cl of emitters.claws) {
+            const ang = Math.atan2(this.py - cl.y, this.px - cl.x);
+            drawDuchessAllyBeam(cl.x, cl.y, ang, Math.hypot(this.px - cl.x, this.py - cl.y) + 60, pulse);
+          }
+        } else if (this.allyDuchessLaserTimer > 0) {
+          const pulse = 8.5 + Math.sin(this.time * 36) * 2.2;
+          const focusDist = Math.min(920, Math.max(220, Math.hypot(this.px - this.allyEx, this.py - this.allyEy)));
+          const aimX = this.allyEx + Math.cos(this.allyDuchessLaserAngle) * focusDist;
+          const aimY = this.allyEy + Math.sin(this.allyDuchessLaserAngle) * focusDist;
+          for (const cl of emitters.claws) {
+            const cAng = Math.atan2(aimY - cl.y, aimX - cl.x);
+            drawDuchessAllyBeam(cl.x, cl.y, cAng, 1020, pulse);
+          }
+        }
+        ctx.restore();
+      }
+
+      if (this.allyEnemyId === 'detainer' && this.allyLaserWindup > 0) {
         const ratio = 1 - this.allyLaserWindup / 0.55;
         const claws = getDetainerClawWorldPositions(this.allyEx, this.allyEy, this.allyRadius, allyOpts);
         const endX = this.allyEx + Math.cos(this.allyLaserAngle) * 1050;
@@ -19150,7 +20877,7 @@ export class ArenaEngine {
         ctx.restore();
       }
 
-      if (this.allyLaserTimer > 0) {
+      if (this.allyEnemyId === 'detainer' && this.allyLaserTimer > 0) {
         const claws = getDetainerClawWorldPositions(this.allyEx, this.allyEy, this.allyRadius, allyOpts);
         const lx0 = this.allyEx + Math.cos(this.allyLaserAngle) * 24;
         const ly0 = this.allyEy + Math.sin(this.allyLaserAngle) * 24;
@@ -19215,12 +20942,141 @@ export class ArenaEngine {
       }
     }
 
-    // Individual world HP bars during Phase 2 duo fight
-    if (this.enemyId === 'astroufo' && this.eAstroPhase === 'phase2') {
+    // Secret Cutscene World Actors (Semi-Titan Mafia, Astro Duchess, returning Cyan Beam, 4 Red Claw Lasers, God Entity)
+    if (this.isWatchmanActiveBoss() && this.eDoomPhase === 'secret_cutscene') {
+      const corePt = getWatchmanEmitterWorldPositions(this.ex, this.ey, this.eRadius, enemyOpts).core;
+      const interceptX = corePt.x + (this.eDoomCyanOriginX - corePt.x) * 0.34;
+      const interceptY = corePt.y + (this.eDoomCyanOriginY - corePt.y) * 0.34;
+
+      if (this.eDoomSecretMafiaAlpha > 0.02) {
+        drawHeroSprite(ctx, 'mafia', this.eDoomSecretMafiaX, this.eDoomSecretMafiaY, CHARACTERS.mafia.radius, {
+          angle: this.eDoomSecretMafiaAngle,
+          time: this.time,
+          attackSwing: this.eDoomSecretMafiaSwing,
+          attackKind: 'mafia_punch',
+          walkPhase: this.time * 14,
+          isMoving: this.eDoomPhaseTimer < 0.6,
+          alphaOverride: this.eDoomSecretMafiaAlpha,
+        });
+      }
+
+      if (this.eDoomSecretCyanActive && !this.eDoomSecretCyanBroken) {
+        const pulse = 26 + Math.sin(this.time * 36) * 5;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.3;
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = pulse * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(this.eDoomCyanOriginX, this.eDoomCyanOriginY);
+        ctx.lineTo(corePt.x, corePt.y);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = pulse;
+        ctx.beginPath();
+        ctx.moveTo(this.eDoomCyanOriginX, this.eDoomCyanOriginY);
+        ctx.lineTo(corePt.x, corePt.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#f0f9ff';
+        ctx.lineWidth = pulse * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(this.eDoomCyanOriginX, this.eDoomCyanOriginY);
+        ctx.lineTo(corePt.x, corePt.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (this.eDoomSecretDuchessAlpha > 0.02) {
+        const sDuchOpts: SpriteRenderOptions = {
+          angle: this.eDoomSecretDuchessAngle,
+          time: this.time,
+          walkPhase: this.time * 13,
+          isMoving: this.eDoomPhaseTimer < 2.2,
+          isDashing: this.eDoomPhaseTimer < 2.1,
+          duchessPhase2: false,
+          duchessRingSpin: this.time * 3.8,
+          duchessLasersActive: this.eDoomSecretDuchessLaserTimer > 0,
+          castAnim: this.eDoomSecretDuchessLaserTimer > 0 ? 0.9 : 0,
+          alphaOverride: this.eDoomSecretDuchessAlpha,
+        };
+        drawEnemySprite(
+          ctx,
+          'astroduchess',
+          this.eDoomSecretDuchessX,
+          this.eDoomSecretDuchessY,
+          ENEMIES.astroduchess.radius,
+          sDuchOpts
+        );
+        if (this.eDoomSecretDuchessLaserTimer > 0) {
+          const dEmit = getAstroDuchessEmitterWorldPositions(
+            this.eDoomSecretDuchessX,
+            this.eDoomSecretDuchessY,
+            ENEMIES.astroduchess.radius,
+            sDuchOpts
+          );
+          const lPulse = 14 + Math.sin(this.time * 42) * 3;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.globalCompositeOperation = 'lighter';
+          for (const cl of dEmit.claws) {
+            ctx.globalAlpha = 0.3;
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = lPulse * 2.2;
+            ctx.beginPath();
+            ctx.moveTo(cl.x, cl.y);
+            ctx.lineTo(interceptX, interceptY);
+            ctx.stroke();
+            ctx.globalAlpha = 0.94;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = lPulse;
+            ctx.beginPath();
+            ctx.moveTo(cl.x, cl.y);
+            ctx.lineTo(interceptX, interceptY);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = lPulse * 0.36;
+            ctx.beginPath();
+            ctx.moveTo(cl.x, cl.y);
+            ctx.lineTo(interceptX, interceptY);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(interceptX, interceptY, lPulse * 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(interceptX, interceptY, lPulse * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      if (this.eDoomSecretGodAlpha > 0.02) {
+        drawDoomGodSprite(ctx, this.eDoomSecretGodX, this.eDoomSecretGodY, 92, {
+          angle: this.eDoomSecretGodAngle,
+          time: this.time,
+          swing: this.eDoomSecretGodSwing,
+          alpha: this.eDoomSecretGodAlpha,
+        });
+      }
+    }
+
+    // Individual world HP bars during Phase 2 duo fight or Watchman Secret 2v1 fight
+    if (
+      (this.enemyId === 'astroufo' && this.eAstroPhase === 'phase2') ||
+      (this.enemyId === 'watchman' && this.eDoomSecretFight && this.eDoomPhase === 'combat')
+    ) {
       const drawBossBar = (bx: number, by: number, br: number, label: string, hp: number, maxHp: number, color: string) => {
         const bw = 96;
         const bh = 8;
-        const pct = Math.max(0, Math.min(1, hp / maxHp));
+        const pct = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
         ctx.save();
         ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
         ctx.fillRect(bx - bw / 2 - 2, by - br - 30, bw + 4, bh + 4);
@@ -19232,11 +21088,28 @@ export class ArenaEngine {
         ctx.fillText(`${label} ${Math.ceil(hp)}`, bx, by - br - 34);
         ctx.restore();
       };
+      const isDoomSecret = this.enemyId === 'watchman';
       if (this.eHp > 0) {
-        drawBossBar(this.ex, this.ey, this.eRadius, 'Сломанный UFO', this.eHp, this.eMaxHp, '#ef4444');
+        drawBossBar(
+          this.ex,
+          this.ey,
+          this.eRadius,
+          isDoomSecret ? 'Watch Man Of Doom' : 'Сломанный UFO',
+          this.eHp,
+          this.eMaxHp,
+          isDoomSecret ? '#f97316' : '#ef4444'
+        );
       }
       if (this.allyActive && this.allyHp > 0) {
-        drawBossBar(this.allyEx, this.allyEy, this.allyRadius, 'Astro Deteiner', this.allyHp, this.allyMaxHp, '#fb923c');
+        drawBossBar(
+          this.allyEx,
+          this.allyEy,
+          this.allyRadius,
+          this.allyEnemyId === 'astroduchess' ? 'Astro Duchess' : 'Astro Deteiner',
+          this.allyHp,
+          this.allyMaxHp,
+          this.allyEnemyId === 'astroduchess' ? '#ef4444' : '#fb923c'
+        );
       }
     }
 
@@ -19441,6 +21314,92 @@ export class ArenaEngine {
         ctx.beginPath();
         ctx.arc(endPtX, endPtY, pulse * 0.52, 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (
+      this.enemyId === 'astroduchess' &&
+      (this.eDuchessLaserTimer > 0 ||
+        this.eDuchessRingLaserBurstTimer > 0 ||
+        (this.eDuchessPhase === 'cutscene' && this.eDuchessCutsceneLaserTimer > 0))
+    ) {
+      const emitters = getAstroDuchessEmitterWorldPositions(this.ex, this.ey, this.eRadius, enemyOpts);
+      const playerR = this.pRadius * this.pScaleMultiplier + 10;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalCompositeOperation = 'lighter';
+
+      const drawDuchessBeam = (sx: number, sy: number, ang: number, len: number, width: number, canAbsorb: boolean) => {
+        const rawLx2 = sx + Math.cos(ang) * len;
+        const rawLy2 = sy + Math.sin(ang) * len;
+        const hitPt = this.segmentCircleHitPoint(sx, sy, rawLx2, rawLy2, this.px, this.py, playerR);
+        const absorbPt = canAbsorb && hitPt && this.isPlayerAbsorbingLasers() ? this.getLaserAbsorbPoint() : null;
+        const endPtX = absorbPt ? absorbPt.x : hitPt ? hitPt.x : rawLx2;
+        const endPtY = absorbPt ? absorbPt.y : hitPt ? hitPt.y : rawLy2;
+
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = width * 2.3;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(endPtX, endPtY);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(endPtX, endPtY);
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, width * 0.36);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(endPtX, endPtY);
+        ctx.stroke();
+
+        if (absorbPt || hitPt) {
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = absorbPt ? '#4ade80' : '#ef4444';
+          ctx.beginPath();
+          ctx.arc(endPtX, endPtY, width * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+
+      if (this.eDuchessPhase === 'cutscene' && this.eDuchessCutsceneLaserTimer > 0) {
+        const pulse = 13 + Math.sin(this.time * 42) * 3;
+        const toPlDist = Math.max(260, Math.hypot(this.px - this.ex, this.py - this.ey));
+        for (const eye of emitters.eyes) {
+          const ang = Math.atan2(this.py - eye.y, this.px - eye.x);
+          drawDuchessBeam(eye.x, eye.y, ang, toPlDist + 80, pulse * 0.85, false);
+        }
+        for (const cl of emitters.claws) {
+          const ang = Math.atan2(this.py - cl.y, this.px - cl.x);
+          drawDuchessBeam(cl.x, cl.y, ang, toPlDist + 90, pulse * 1.05, false);
+        }
+      } else if (this.eDuchessRingLaserBurstTimer > 0) {
+        const fade = Math.min(1, this.eDuchessRingLaserBurstTimer / 0.16);
+        const pulse = (14 + Math.sin(this.time * 40) * 3) * fade;
+        const tx = this.px;
+        const ty = this.py;
+        for (const cl of emitters.claws) {
+          const ang = Math.atan2(ty - cl.y, tx - cl.x);
+          drawDuchessBeam(cl.x, cl.y, ang, Math.hypot(tx - cl.x, ty - cl.y) + 60, pulse, true);
+        }
+      } else if (this.eDuchessLaserTimer > 0 && this.eHp > 0) {
+        const pulse = 8.5 + Math.sin(this.time * 36) * 2.2;
+        const focusDist = Math.min(920, Math.max(220, Math.hypot(this.px - this.ex, this.py - this.ey)));
+        const aimX = this.ex + Math.cos(this.eDuchessLaserAngle) * focusDist;
+        const aimY = this.ey + Math.sin(this.eDuchessLaserAngle) * focusDist;
+        for (const cl of emitters.claws) {
+          const cAng = Math.atan2(aimY - cl.y, aimX - cl.x);
+          drawDuchessBeam(cl.x, cl.y, cAng, 1020, pulse, true);
+        }
       }
       ctx.restore();
     }
@@ -20475,7 +22434,31 @@ export class ArenaEngine {
         ctx.fillStyle = remTime <= 4 ? '#ef4444' : '#38bdf8';
         ctx.fillRect(bx + padX, barY, barW * pct, 9);
         ctx.restore();
-      } else if (this.eDoomPhase === 'intro' || this.eDoomPhase === 'finale_speech' || this.eDoomPhase === 'outro_flyin') {
+      } else if (
+        this.eDoomPhase === 'intro' ||
+        this.eDoomPhase === 'finale_speech' ||
+        this.eDoomPhase === 'outro_flyin' ||
+        this.eDoomPhase === 'secret_cutscene'
+      ) {
+        if (this.eDoomPhase === 'secret_cutscene' && this.eDoomSecretSmokeAlpha > 0.01) {
+          ctx.save();
+          ctx.fillStyle = `rgba(3, 4, 8, ${this.eDoomSecretSmokeAlpha * 0.96})`;
+          ctx.fillRect(0, 0, w, h);
+          const drift = this.time * 42;
+          for (let i = 0; i < 12; i++) {
+            const cx = ((i * 211 + drift * (i % 2 === 0 ? 1 : -1)) % (w + 260)) - 130;
+            const cy = ((i * 137) % (h + 180)) - 90;
+            const rr = 120 + (i % 4) * 55;
+            const sg = ctx.createRadialGradient(cx, cy, rr * 0.15, cx, cy, rr);
+            sg.addColorStop(0, `rgba(12, 12, 18, ${this.eDoomSecretSmokeAlpha * 0.88})`);
+            sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
         const barH = Math.round(h * 0.14);
         ctx.save();
         ctx.fillStyle = '#020617';
@@ -20493,6 +22476,24 @@ export class ArenaEngine {
           ctx.textBaseline = 'middle';
           ctx.fillStyle = this.eDoomPhase === 'intro' ? '#fb923c' : '#ef4444';
           ctx.fillText(subtitle, w / 2, h - barH / 2);
+        } else if (this.eDoomPhase === 'secret_cutscene') {
+          const st = this.eDoomPhaseTimer;
+          if (st >= 5.65 && st < 7.85) {
+            const fontSize = Math.max(15, Math.min(30, Math.round(w * 0.024)));
+            ctx.font = `900 ${fontSize}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fb923c';
+            ctx.fillText('Now, we own this place!', w / 2, h - barH / 2);
+          } else if (st >= 8.0 && st < 12.35) {
+            const fontSize = Math.max(12, Math.min(23, Math.round(w * 0.0175)));
+            ctx.font = `900 ${fontSize}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#d8b4fe';
+            ctx.fillText("WHO'S MAD DOG IS OFF THE LEASH?", w / 2, h - barH * 0.64);
+            ctx.fillText('THIS IS MY RESIDENCE. MY UNIVERSE. I AM GOD HERE!', w / 2, h - barH * 0.34);
+          }
         }
         ctx.restore();
         return;
@@ -20604,6 +22605,26 @@ export class ArenaEngine {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = t >= 2.25 ? '#fb923c' : '#eab308';
       ctx.fillText(caption, w / 2, h - barH / 2);
+      ctx.restore();
+      return;
+    }
+
+    // Cinematic letterbox bars & Watchman-style subtitles during Astro Duchess Phase 2 transition
+    if (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') {
+      const barH = Math.round(h * 0.14);
+      ctx.save();
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, barH);
+      ctx.fillRect(0, h - barH, w, barH);
+
+      const t = this.eDuchessCutsceneTimer;
+      const subtitle = t < 1.3 ? 'STOP' : t < 2.6 ? 'TORMENTING' : 'ME!';
+      const fontSize = Math.max(18, Math.min(34, Math.round(w * 0.026)));
+      ctx.font = `900 ${fontSize}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ef4444';
+      ctx.fillText(subtitle, w / 2, h - barH / 2);
       ctx.restore();
       return;
     }
@@ -20851,6 +22872,11 @@ export class ArenaEngine {
   }
 
   private drawArenaFloor(ctx: CanvasRenderingContext2D) {
+    if (this.eDoomVoidMap) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+      return;
+    }
     if (this.floorCanvas) {
       ctx.drawImage(this.floorCanvas, 0, 0);
     }
@@ -20879,6 +22905,12 @@ export class ArenaEngine {
       (!this.isSandboxMode || isSandboxBoss) &&
       this.enemyId === 'astroufo' &&
       this.eAstroPhase === 'phase2';
+    const isDoomSecretFight =
+      !this.isPvpMode &&
+      !this.isInfiniteMode &&
+      (!this.isSandboxMode || isSandboxBoss) &&
+      this.enemyId === 'watchman' &&
+      this.eDoomSecretFight;
     const isInfectedPhase2 =
       !this.isPvpMode &&
       !this.isInfiniteMode &&
@@ -20915,14 +22947,22 @@ export class ArenaEngine {
                 ? `Dummy: ${dummyHero.name}`
                 : isPhase2
                   ? 'Deteiner + Сломанный UFO'
-                  : isInfectedPhase2
-                    ? 'G-T 3.0'
-                    : boss.name;
+                  : isDoomSecretFight
+                    ? 'Watch Man Of Doom + Astro Duchess'
+                    : isInfectedPhase2
+                      ? 'G-T 3.0'
+                      : !this.isPvpMode &&
+                          !this.isInfiniteMode &&
+                          (!this.isSandboxMode || isSandboxBoss) &&
+                          this.enemyId === 'astroduchess' &&
+                          this.eDuchessPhase === 'phase2'
+                        ? 'Astro Duchess (Фаза 2)'
+                        : boss.name;
     const bossHp = this.isInfiniteMode || isSandboxInf
       ? infTotalHp
       : this.isSandboxMode && this.sandboxEnemyKind === 'none'
         ? 0
-        : isPhase2
+        : isPhase2 || isDoomSecretFight
           ? Math.ceil(this.eHp + this.allyHp)
           : Math.ceil(this.eHp);
     const bossMaxHp = this.isInfiniteMode || isSandboxInf
@@ -20931,7 +22971,9 @@ export class ArenaEngine {
         ? 1
         : isPhase2
           ? Math.round(150 * this.coopBossHpMult) + this.allyMaxHp
-          : Math.max(1, this.eMaxHp);
+          : isDoomSecretFight
+            ? Math.max(1, this.eMaxHp + this.allyMaxHp)
+            : Math.max(1, this.eMaxHp);
     const bossColor = this.isInfiniteMode || isSandboxInf
       ? '#f59e0b'
       : this.isPvpMode
@@ -20942,9 +22984,11 @@ export class ArenaEngine {
             ? '#cbd5e1'
             : this.isSandboxMode && this.sandboxEnemyKind === 'hero_dummy'
               ? dummyHero.accentHex
-              : isInfectedPhase2
-                ? '#fb923c'
-                : boss.accentHex;
+              : isDoomSecretFight
+                ? '#c084fc'
+                : isInfectedPhase2
+                  ? '#fb923c'
+                  : boss.accentHex;
 
     this.onHudUpdate({
       playerName: hero.name,
@@ -20957,6 +23001,25 @@ export class ArenaEngine {
       bossHp,
       bossMaxHp,
       bossColor,
+      bossShield:
+        !this.isPvpMode &&
+        !this.isInfiniteMode &&
+        (!this.isSandboxMode || isSandboxBoss) &&
+        (this.enemyId === 'astrojuggernaut' || this.enemyId === 'astroduchess') &&
+        this.eShieldHp > 0
+          ? Math.ceil(this.eShieldHp)
+          : undefined,
+      bossMaxShield:
+        !this.isPvpMode &&
+        !this.isInfiniteMode &&
+        (!this.isSandboxMode || isSandboxBoss) &&
+        this.eShieldHp > 0
+          ? this.enemyId === 'astrojuggernaut'
+            ? Math.round(100 * Math.max(1, this.coopBossHpMult))
+            : this.enemyId === 'astroduchess'
+              ? Math.round(200 * Math.max(1, this.coopBossHpMult))
+              : undefined
+          : undefined,
       isInfinite: this.isInfiniteMode || undefined,
       infiniteWave: this.isInfiniteMode ? this.infiniteWave : undefined,
       infiniteEnemyCount: this.isInfiniteMode ? infAliveCount : undefined,
@@ -21035,9 +23098,12 @@ export class ArenaEngine {
         (this.sandboxEnemyKind === 'infinite_enemy'
           ? this.infiniteEnemies.some((e) => e.hp > 0)
           : this.eHp > 0 || (this.allyActive && this.allyHp > 0)),
+      doomChoicePending:
+        this.isWatchmanActiveBoss() && this.eDoomPhase === 'outro_choice' ? true : undefined,
       cutsceneActive:
         (!this.isPvpMode && (!this.isSandboxMode || isSandboxBoss) && this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') ||
         (!this.isPvpMode && (!this.isSandboxMode || isSandboxBoss) && this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
+        (!this.isPvpMode && (!this.isSandboxMode || isSandboxBoss) && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
         this.isDoomFullCutscene() ||
         this.pBruteCutsceneActive ||
         (this.charId === 'gt5' && this.pGt5MissMeTimer > 0) ||

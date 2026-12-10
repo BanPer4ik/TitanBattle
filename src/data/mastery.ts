@@ -202,6 +202,7 @@ export interface MasteryKillSource {
 export const MASTERY_KILL_SOURCES: readonly MasteryKillSource[] = [
   { id: 'watchman', name: 'Watch Man Of Doom', xp: 1300, category: 'boss', description: 'Финальный босс арены' },
   { id: 'astrojuggernaut', name: 'Astro Juggernaut', xp: 750, category: 'boss', description: 'Тяжелый бронированный астро-титан' },
+  { id: 'astroduchess', name: 'Astro Duchess', xp: 600, category: 'boss', description: 'Двухфазный астро-босс с вращающимся кольцом' },
   { id: 'detainer', name: 'Astro Detainer', xp: 350, category: 'boss', description: 'Быстрый астро-титан с когтями' },
   { id: 'infected_speakerman', name: 'Infected Upgrade Titan Speaker Man', xp: 325, category: 'boss', description: 'Заражённый титан спикермен' },
   { id: 'scientist', name: 'Skibidi Scientist', xp: 315, category: 'boss', description: 'Учёный скибиди с телепортами' },
@@ -225,6 +226,7 @@ export const BOSS_KILL_MASTERY_XP: Record<EnemyId, number> = {
   astroufo: 220,
   infected_speakerman: 235,
   astrojuggernaut: 750,
+  astroduchess: 600,
   watchman: 1300,
 };
 
@@ -242,6 +244,7 @@ export const INFINITE_KILL_MASTERY_XP: Record<string, number> = {
   gman4: 300,
   infected_speakerman: 325,
   astrojuggernaut: 750,
+  astroduchess: 600,
   detainer: 350,
   astroufo: 220,
   watchman: 1300,
