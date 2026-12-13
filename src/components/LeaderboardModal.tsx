@@ -90,7 +90,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     activeTab === 'coins' ? data?.topCoins || [] : data?.topWins || [];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
       <div className="relative max-w-lg w-full max-h-[92vh] flex flex-col bg-slate-900 border-2 border-amber-400 clip-chamfer shadow-[8px_8px_0px_#020617] overflow-hidden text-slate-100">
         {/* Subtle arcade scanlines overlay */}
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-40 z-0" />

@@ -47,7 +47,10 @@ export type SpriteKey =
   | 'watchman_tvman'
   | 'watchman_tvman_claws'
   | 'astroduchess_ring'
-  | 'doom_god';
+  | 'doom_god'
+  | 'astro_speakerman_spear'
+  | 'astro_speakerman_coil'
+  | 'astro_speakerman_speakers';
 
 const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   videotaper: './assets/aistudio/IMG_20261201_213351_489_6f940939.jpg',
@@ -56,15 +59,15 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   titan_battle: './assets/aistudio/____________322_20261203102207_aa9d92e4.png',
   titan_hammer: './assets/aistudio/____________322_20261203094315_83f74e9c.png',
   pcman: './assets/aistudio/____________298_20261202164816_3c069115.png',
-  executioner: './assets/aistudio/5226559700260824303_e6e96c16.jpg',
+  executioner: './assets/aistudio/____________318_20261202201518_338f54e5.png',
   mafia: './assets/aistudio/____________333_20261206164710_8ddee131.png',
   upgrade_scientist: './assets/aistudio/image_0180bbb6.png',
   gt5: './assets/aistudio/____________330_20261206224349_ef046c8c.png',
   gt5_combat: './assets/aistudio/____________330_20261206224514_4947605e.png',
   drillman: './assets/aistudio/____________295_20261208130805_e66665c1.png',
-  exec_coil: './assets/aistudio/5224577654458099744_e5c1bb63.jpg',
-  exec_scythe_cross: './assets/aistudio/5224577654458099742_90cd27e2.jpg',
-  exec_scythe_blade: './assets/aistudio/5226559700260824304_8e5a3402.jpg',
+  exec_coil: './assets/aistudio/____________318_20261202195923_cfc975f6.png',
+  exec_scythe_cross: './assets/aistudio/____________318_20261202200520_8547d16c.png',
+  exec_scythe_blade: './assets/aistudio/____________318_20261202200202_5d4eafbf.png',
   tvman: './assets/aistudio/5228927339637449076_227ef43c.jpg',
   speakerman: './assets/aistudio/____________317_20261204015507_dbcec288.png',
   speakerman_knife: './assets/aistudio/____________317_20261204020450_a3d6f331.png',
@@ -89,22 +92,23 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   inf_triple_skibidi: './assets/aistudio/____________336_20261207105627_9ace3cb1.png',
   inf_gt3: './assets/aistudio/____________337_20261207111221_e6ce4194.png',
   inf_infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
+  infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
   watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png?v=2',
   watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png?v=2',
   astroduchess: './assets/aistudio/____________340_20261210091032_9b34f556.png',
   astroduchess_ring: './assets/aistudio/____________340_20261210001132_cfc975f6.png',
   doom_god: './assets/aistudio/____________341_20261210115924_f5cf3517.png',
+  astro_speakerman: './assets/aistudio/____________317_20261212010148_78e32f77.png',
+  astro_speakerman_spear: './assets/aistudio/____________350_20261212134348_bcccb051.png',
+  astro_speakerman_coil: './assets/aistudio/____________317_20261212005157_a4ade352.png',
+  astro_speakerman_speakers: './assets/aistudio/____________317_20261212010122_c84dc400.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([
   'astroufo',
   'astroufo_broken',
   'astrojuggernaut',
-  'executioner',
   'upgrade_scientist',
-  'exec_coil',
-  'exec_scythe_cross',
-  'exec_scythe_blade',
   'tvman',
   'injured_tvman',
   'clockman',
@@ -144,12 +148,11 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
 
   const data = ctx.getImageData(0, 0, w, h).data;
 
-  const waistY = Math.round(h * 0.65);
-
-  // Measure the lower-leg band (87%..96% height) where arms and side weapons/claws do not reach.
-  // In all blocky sprites, the combined width of both legs aligns with the torso width and centers on the chest & head.
-  const legYStart = Math.floor(h * 0.87);
-  const legYEnd = Math.floor(h * 0.96);
+  // Measure the lower-leg/ankle band (90%..98% height) using low alpha threshold so 1px leg borders
+  // stay inside [torsoLeftX, torsoRightX], and a tight merge gap so hanging arms (e.g. Juggernaut) never merge into legs.
+  const legYStart = Math.floor(h * 0.9);
+  const legYEnd = Math.min(h - 1, Math.floor(h * 0.98));
+  const mergeGap = Math.max(1, Math.round(w * 0.02));
   const legLefts: number[] = [];
   const legRights: number[] = [];
 
@@ -157,7 +160,7 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
     const spans: [number, number][] = [];
     let spanStart = -1;
     for (let x = 0; x < w; x++) {
-      if (data[(y * w + x) * 4 + 3] > 60) {
+      if (data[(y * w + x) * 4 + 3] > 16) {
         if (spanStart === -1) spanStart = x;
       } else if (spanStart !== -1) {
         spans.push([spanStart, x - 1]);
@@ -166,12 +169,10 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
     }
     if (spanStart !== -1) spans.push([spanStart, w - 1]);
 
-    // Merge spans separated by small gaps (<= 7px, e.g. gap between left & right legs),
-    // while ignoring far-separated side weapons (e.g. TV Man's sword separated by ~18px).
     const merged: [number, number][] = [];
     for (const sp of spans) {
       const prev = merged[merged.length - 1];
-      if (prev && sp[0] - prev[1] <= 7) {
+      if (prev && sp[0] - prev[1] <= mergeGap) {
         prev[1] = sp[1];
       } else {
         merged.push([sp[0], sp[1]]);
@@ -184,7 +185,7 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
       for (const sp of merged) {
         const spanW = sp[1] - sp[0];
         const centerDist = Math.abs((sp[0] + sp[1]) * 0.5 - midTarget);
-        const score = spanW - centerDist * 1.4;
+        const score = Math.min(spanW, w * 0.5) - centerDist * 2.5;
         if (score > bestScore) {
           bestScore = score;
           best = sp;
@@ -227,7 +228,6 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
       }
       if (samples > 0) {
         const avgLum = lumSum / samples;
-        // Prefer columns close to legMid with dark seam pixels
         const distPenalty = Math.abs(x - legMid) * 4;
         const score = avgLum + distPenalty;
         if (score < darkestScore) {
@@ -237,6 +237,42 @@ function detectBounds(canvas: HTMLCanvasElement, neckAlphaThreshold = 20): Sprit
       }
     }
     centerX = bestSeamX;
+  }
+
+  // Detect the horizontal waist seam within [0.595h .. 0.66h] across the central body column
+  let waistY = Math.round(h * 0.625);
+  let bestWaistScore = -Infinity;
+  const waistSpan = Math.max(8, torsoRightX - torsoLeftX);
+  const waistOff = Math.max(2, Math.round(h * 0.024));
+  const wColL = Math.max(0, Math.round(torsoLeftX + waistSpan * 0.12));
+  const wColR = Math.min(w - 1, Math.round(torsoRightX - waistSpan * 0.12));
+  const wYStart = Math.max(waistOff, Math.floor(h * 0.595));
+  const wYEnd = Math.min(h - 1 - waistOff, Math.floor(h * 0.66));
+
+  for (let y = wYStart; y <= wYEnd; y++) {
+    let seamSum = 0;
+    let cnt = 0;
+    for (let x = wColL; x <= wColR; x++) {
+      const p = (y * w + x) * 4;
+      const pU = ((y - waistOff) * w + x) * 4;
+      const pD = ((y + waistOff) * w + x) * 4;
+      if (data[p + 3] > 60 && data[pU + 3] > 60 && data[pD + 3] > 60) {
+        const lum = (data[p] + data[p + 1] + data[p + 2]) / 3;
+        const lumU = (data[pU] + data[pU + 1] + data[pU + 2]) / 3;
+        const lumD = (data[pD] + data[pD + 1] + data[pD + 2]) / 3;
+        const dip = Math.max(0, Math.min(lumU, lumD) - lum);
+        const legEmerges = Math.max(0, lumD - lumU) * (lumD >= 110 ? 0.8 : 0);
+        seamSum += dip * 2.5 + legEmerges;
+        cnt++;
+      }
+    }
+    if (cnt > 0) {
+      const s = seamSum / cnt - Math.abs(y - h * 0.625) * 0.4;
+      if (s > bestWaistScore) {
+        bestWaistScore = s;
+        waistY = y;
+      }
+    }
   }
 
   // Find neckY strictly within [torsoLeftX, torsoRightX] so raised shoulder weapons/cannons
@@ -689,7 +725,7 @@ function processImageToSprite(
     trimY: minY,
     bounds: detectBounds(
       trimmed,
-      bgMode === 'black_glow' || id === 'injured_speakerman' ? 140 : 20
+      bgMode === 'black_glow' || id === 'injured_speakerman' || id === 'astro_speakerman' ? 140 : 20
     ),
   };
 }
@@ -700,6 +736,7 @@ const SPRITE_FALLBACKS: Partial<Record<SpriteKey, SpriteKey[]>> = {
   injured_tvman: ['tvman'],
   gman4_old: ['gman4'],
   astroufo_broken: ['astroufo'],
+  infected_speakerman: ['inf_infected_speakerman'],
 };
 
 const MAX_CONCURRENT_LOADS = 6;

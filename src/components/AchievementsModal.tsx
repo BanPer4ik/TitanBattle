@@ -36,6 +36,16 @@ import {
   loadYdSciByTvman,
   isYourDoomQuestUnlocked,
   YOUR_DOOM_SKIP_COST,
+  loadIghDoomCh2,
+  loadIghDuchess,
+  loadIghJuggernaut,
+  isIGodHereQuestUnlocked,
+  I_GOD_HERE_SKIP_COST,
+  loadAtSpeakermanDamage,
+  loadAtJuggByTvman,
+  loadAtWatchmanAny,
+  isAstroTechQuestUnlocked,
+  ASTRO_TECH_SKIP_COST,
 } from '../utils/userProfile';
 import { CharMasteryMap, getMasteryLevelInfo } from '../data/mastery';
 
@@ -49,6 +59,8 @@ interface AchievementsModalProps {
   onSkipNewAllianceQuest?: () => void;
   onSkipGBossQuest?: () => void;
   onSkipYourDoomQuest?: () => void;
+  onSkipIGodHereQuest?: () => void;
+  onSkipAstroTechQuest?: () => void;
   onClose: () => void;
 }
 
@@ -62,6 +74,8 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   onSkipNewAllianceQuest,
   onSkipGBossQuest,
   onSkipYourDoomQuest,
+  onSkipIGodHereQuest,
+  onSkipAstroTechQuest,
   onClose,
 }) => {
   if (!isOpen) return null;
@@ -118,8 +132,24 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   const yourDoomUnlocked = isYourDoomQuestUnlocked(userId, effectiveUnlocked, effectiveMastery);
   const canSkipYourDoom = coins >= YOUR_DOOM_SKIP_COST;
 
+  const ighDoom = Math.min(10, loadIghDoomCh2(userId));
+  const ighDuchess = Math.min(50, loadIghDuchess(userId));
+  const ighJugg = Math.min(30, loadIghJuggernaut(userId));
+  const ighHasTv = Boolean(effectiveUnlocked.tvman);
+  const ighHasInjTv = Boolean(effectiveUnlocked.injured_tvman);
+  const ighHasWod = Boolean(effectiveUnlocked.watchman_tvman);
+  const iGodHereUnlocked = isIGodHereQuestUnlocked(userId, effectiveUnlocked, effectiveMastery);
+  const canSkipIGodHere = coins >= I_GOD_HERE_SKIP_COST;
+
+  const atHasInjSpk = Boolean(effectiveUnlocked.injured_speakerman);
+  const atSpeakermanDmg = Math.min(7500, loadAtSpeakermanDamage(userId));
+  const atJuggByTv = Math.min(5, loadAtJuggByTvman(userId));
+  const atWatchmanAny = Math.min(3, loadAtWatchmanAny(userId));
+  const astroTechUnlocked = isAstroTechQuestUnlocked(userId, effectiveUnlocked);
+  const canSkipAstroTech = coins >= ASTRO_TECH_SKIP_COST;
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
       <div className="relative max-w-md w-full max-h-[88vh] overflow-y-auto bg-slate-900 border-2 border-purple-400 clip-chamfer p-5 text-center shadow-[6px_6px_0px_#020617]">
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-50" />
         <div className="relative z-10">
@@ -656,6 +686,270 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
             <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-purple-300 font-medium">
               Награда: открывает покупку Watch Man Of TV Man за 25000 🪙
+            </div>
+          </div>
+
+          {/* I GOD HERE Quest */}
+          <div className="bg-slate-950 border-2 border-fuchsia-600/80 p-3.5 mb-4 text-left clip-chamfer-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-display text-sm font-bold text-fuchsia-300">
+                I GOD HERE
+              </span>
+              <span
+                className={`text-xs font-display px-2 py-0.5 clip-chamfer-sm font-black ${
+                  iGodHereUnlocked
+                    ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400 text-amber-300'
+                }`}
+              >
+                {iGodHereUnlocked ? '✅ ПОЛУЧЕНО' : '🔒 НЕ ПОЛУЧЕНО'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                { label: '1. Победить 2-ю фазу Watch Man Of Doom', val: ighDoom, target: 10 },
+                { label: '2. Убить Astro Duchess', val: ighDuchess, target: 50 },
+                { label: '3. Убить Astro Juggernaut', val: ighJugg, target: 30 },
+                { label: '4. Иметь Upgrade Titan TV Man', val: ighHasTv ? 1 : 0, target: 1 },
+                { label: '5. Иметь Injured Upgrade Titan TV Man', val: ighHasInjTv ? 1 : 0, target: 1 },
+                { label: '6. Иметь Watch Man Of TV Man', val: ighHasWod ? 1 : 0, target: 1 },
+              ].map((row, idx) => (
+                <div
+                  key={row.label}
+                  className={`${idx > 0 ? 'pt-2 border-t border-slate-800 ' : ''}flex items-center justify-between gap-2`}
+                >
+                  <span className="text-xs text-slate-300">{row.label}</span>
+                  <span
+                    className={`shrink-0 text-[11px] font-mono-num font-bold px-2 py-0.5 border ${
+                      row.val >= row.target
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {row.val >= row.target ? `${row.target} / ${row.target} ✅` : `${row.val} / ${row.target}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {!iGodHereUnlocked && onSkipIGodHereQuest && (
+              <div className="mt-3 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onSkipIGodHereQuest}
+                  disabled={!canSkipIGodHere}
+                  className={`arcade-btn w-full py-1.5 font-display text-xs font-black uppercase clip-chamfer-sm flex items-center justify-center gap-1.5 ${
+                    canSkipIGodHere
+                      ? 'bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 cursor-pointer'
+                      : 'bg-slate-800 border border-slate-600 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span>⏩ СКИПНУТЬ КВЕСТ</span>
+                  <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} 🪙)</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-fuchsia-300 font-medium">
+              Награда: открывает покупку Jeffrey за 50000 🪙
+            </div>
+          </div>
+
+          {/* Astro Technology Quest */}
+          <div className="bg-slate-950 border-2 border-red-600/80 p-3.5 mb-4 text-left clip-chamfer-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-display text-sm font-bold text-red-300">
+                Astro Technology
+              </span>
+              <span
+                className={`text-xs font-display px-2 py-0.5 clip-chamfer-sm font-black ${
+                  astroTechUnlocked
+                    ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400 text-amber-300'
+                }`}
+              >
+                {astroTechUnlocked ? '✅ ПОЛУЧЕНО' : '🔒 НЕ ПОЛУЧЕНО'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                { label: '1. Иметь Injured Overloaded Speaker Man titan', val: atHasInjSpk ? 1 : 0, target: 1 },
+                { label: '2. Нанести 7500 урона за Upgrade Titan Speaker Man', val: atSpeakermanDmg, target: 7500 },
+                { label: '3. Убить Astro Juggernaut за Upgrade Titan TV Man', val: atJuggByTv, target: 5 },
+                { label: '4. Убить Watch Man Of Doom', val: atWatchmanAny, target: 3 },
+              ].map((row, idx) => (
+                <div
+                  key={row.label}
+                  className={`${idx > 0 ? 'pt-2 border-t border-slate-800 ' : ''}flex items-center justify-between gap-2`}
+                >
+                  <span className="text-xs text-slate-300">{row.label}</span>
+                  <span
+                    className={`shrink-0 text-[11px] font-mono-num font-bold px-2 py-0.5 border ${
+                      row.val >= row.target
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {row.val >= row.target ? `${row.target} / ${row.target} ✅` : `${row.val} / ${row.target}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {!astroTechUnlocked && onSkipAstroTechQuest && (
+              <div className="mt-3 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onSkipAstroTechQuest}
+                  disabled={!canSkipAstroTech}
+                  className={`arcade-btn w-full py-1.5 font-display text-xs font-black uppercase clip-chamfer-sm flex items-center justify-center gap-1.5 ${
+                    canSkipAstroTech
+                      ? 'bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 cursor-pointer'
+                      : 'bg-slate-800 border border-slate-600 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span>⏩ СКИПНУТЬ КВЕСТ</span>
+                  <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} 🪙)</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-red-300 font-medium">
+              Награда: открывает покупку Astro Titan Speaker Man за 25000 🪙
+            </div>
+          </div>
+
+          {/* I GOD HERE Quest */}
+          <div className="bg-slate-950 border-2 border-fuchsia-600/80 p-3.5 mb-4 text-left clip-chamfer-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-display text-sm font-bold text-fuchsia-300">
+                I GOD HERE
+              </span>
+              <span
+                className={`text-xs font-display px-2 py-0.5 clip-chamfer-sm font-black ${
+                  iGodHereUnlocked
+                    ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400 text-amber-300'
+                }`}
+              >
+                {iGodHereUnlocked ? '✅ ПОЛУЧЕНО' : '🔒 НЕ ПОЛУЧЕНО'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                { label: '1. Победить 2-ю фазу Watch Man Of Doom', val: ighDoom, target: 10 },
+                { label: '2. Убить Astro Duchess', val: ighDuchess, target: 50 },
+                { label: '3. Убить Astro Juggernaut', val: ighJugg, target: 30 },
+                { label: '4. Иметь Upgrade Titan TV Man', val: ighHasTv ? 1 : 0, target: 1 },
+                { label: '5. Иметь Injured Upgrade Titan TV Man', val: ighHasInjTv ? 1 : 0, target: 1 },
+                { label: '6. Иметь Watch Man Of TV Man', val: ighHasWod ? 1 : 0, target: 1 },
+              ].map((row, idx) => (
+                <div
+                  key={row.label}
+                  className={`${idx > 0 ? 'pt-2 border-t border-slate-800 ' : ''}flex items-center justify-between gap-2`}
+                >
+                  <span className="text-xs text-slate-300">{row.label}</span>
+                  <span
+                    className={`shrink-0 text-[11px] font-mono-num font-bold px-2 py-0.5 border ${
+                      row.val >= row.target
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {row.val >= row.target ? `${row.target} / ${row.target} ✅` : `${row.val} / ${row.target}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {!iGodHereUnlocked && onSkipIGodHereQuest && (
+              <div className="mt-3 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onSkipIGodHereQuest}
+                  disabled={!canSkipIGodHere}
+                  className={`arcade-btn w-full py-1.5 font-display text-xs font-black uppercase clip-chamfer-sm flex items-center justify-center gap-1.5 ${
+                    canSkipIGodHere
+                      ? 'bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 cursor-pointer'
+                      : 'bg-slate-800 border border-slate-600 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span>⏩ СКИПНУТЬ КВЕСТ</span>
+                  <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} 🪙)</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-fuchsia-300 font-medium">
+              Награда: открывает покупку Jeffrey за 50000 🪙
+            </div>
+          </div>
+
+          {/* Astro Technology Quest */}
+          <div className="bg-slate-950 border-2 border-red-600/80 p-3.5 mb-4 text-left clip-chamfer-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-display text-sm font-bold text-red-300">
+                Astro Technology
+              </span>
+              <span
+                className={`text-xs font-display px-2 py-0.5 clip-chamfer-sm font-black ${
+                  astroTechUnlocked
+                    ? 'bg-emerald-500/20 border border-emerald-400 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400 text-amber-300'
+                }`}
+              >
+                {astroTechUnlocked ? '✅ ПОЛУЧЕНО' : '🔒 НЕ ПОЛУЧЕНО'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {[
+                { label: '1. Иметь Injured Overloaded Speaker Man titan', val: atHasInjSpk ? 1 : 0, target: 1 },
+                { label: '2. Нанести 7500 урона за Upgrade Titan Speaker Man', val: atSpeakermanDmg, target: 7500 },
+                { label: '3. Убить Astro Juggernaut за Upgrade Titan TV Man', val: atJuggByTv, target: 5 },
+                { label: '4. Убить Watch Man Of Doom', val: atWatchmanAny, target: 3 },
+              ].map((row, idx) => (
+                <div
+                  key={row.label}
+                  className={`${idx > 0 ? 'pt-2 border-t border-slate-800 ' : ''}flex items-center justify-between gap-2`}
+                >
+                  <span className="text-xs text-slate-300">{row.label}</span>
+                  <span
+                    className={`shrink-0 text-[11px] font-mono-num font-bold px-2 py-0.5 border ${
+                      row.val >= row.target
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+                        : 'bg-slate-800 border-slate-600 text-slate-400'
+                    }`}
+                  >
+                    {row.val >= row.target ? `${row.target} / ${row.target} ✅` : `${row.val} / ${row.target}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {!astroTechUnlocked && onSkipAstroTechQuest && (
+              <div className="mt-3 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onSkipAstroTechQuest}
+                  disabled={!canSkipAstroTech}
+                  className={`arcade-btn w-full py-1.5 font-display text-xs font-black uppercase clip-chamfer-sm flex items-center justify-center gap-1.5 ${
+                    canSkipAstroTech
+                      ? 'bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 cursor-pointer'
+                      : 'bg-slate-800 border border-slate-600 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <span>⏩ СКИПНУТЬ КВЕСТ</span>
+                  <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} 🪙)</span>
+                </button>
+              </div>
+            )}
+
+            <div className="mt-3 pt-2 border-t border-slate-800 text-[11px] text-red-300 font-medium">
+              Награда: открывает покупку Astro Titan Speaker Man за 25000 🪙
             </div>
           </div>
 

@@ -210,7 +210,7 @@ export const PvpModal: React.FC<PvpModalProps> = ({
   const guestHero = room?.guest ? CHARACTERS[room.guest.character] : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 bg-tactical-grid backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 bg-tactical-grid flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="relative max-w-xl w-full bg-slate-900 border-2 border-rose-500 clip-chamfer p-4 sm:p-5 shadow-[8px_8px_0px_#020617] text-left">
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-50" />
 

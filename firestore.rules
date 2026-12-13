@@ -49,7 +49,7 @@ service cloud.firestore {
     function isValidCharacterList(listVal, minLen) {
       return listVal is list &&
         listVal.size() >= minLen &&
-        listVal.size() <= 20 &&
+        listVal.size() <= 25 &&
         listVal.hasOnly([
           'videotaper',
           'brute',
@@ -66,7 +66,9 @@ service cloud.firestore {
           'upgrade_scientist',
           'gt5',
           'drillman',
-          'watchman_tvman'
+          'watchman_tvman',
+          'jeffrey',
+          'astro_speakerman'
         ]);
     }
 
@@ -115,6 +117,14 @@ service cloud.firestore {
           'ydDamageAny',
           'ydSciByTvman',
           'yourDoomQuestUnlocked',
+          'ighDoomCh2',
+          'ighDuchess',
+          'ighJuggernaut',
+          'iGodHereQuestUnlocked',
+          'atSpeakermanDamage',
+          'atJuggByTvman',
+          'atWatchmanAny',
+          'astroTechQuestUnlocked',
           'playtimeSeconds',
           'charMastery',
           'claimedGrantIds',
@@ -159,6 +169,14 @@ service cloud.firestore {
           'ydDamageAny',
           'ydSciByTvman',
           'yourDoomQuestUnlocked',
+          'ighDoomCh2',
+          'ighDuchess',
+          'ighJuggernaut',
+          'iGodHereQuestUnlocked',
+          'atSpeakermanDamage',
+          'atJuggByTvman',
+          'atWatchmanAny',
+          'astroTechQuestUnlocked',
           'playtimeSeconds',
           'charMastery',
           'claimedGrantIds',
@@ -205,9 +223,17 @@ service cloud.firestore {
         isNonNegInt(data.ydDamageAny, 1000000000) &&
         isNonNegInt(data.ydSciByTvman, 1000000) &&
         data.yourDoomQuestUnlocked is bool &&
+        isNonNegInt(data.ighDoomCh2, 1000000) &&
+        isNonNegInt(data.ighDuchess, 1000000) &&
+        isNonNegInt(data.ighJuggernaut, 1000000) &&
+        data.iGodHereQuestUnlocked is bool &&
+        isNonNegInt(data.atSpeakermanDamage, 1000000000) &&
+        isNonNegInt(data.atJuggByTvman, 1000000) &&
+        isNonNegInt(data.atWatchmanAny, 1000000) &&
+        data.astroTechQuestUnlocked is bool &&
         isNonNegInt(data.playtimeSeconds, 1000000000) &&
         data.charMastery is map &&
-        data.charMastery.size() <= 20 &&
+        data.charMastery.size() <= 25 &&
         isValidBoundedStringList(data.claimedGrantIds, 100, 48) &&
         data.schemaVersion is int &&
         data.schemaVersion == 1 &&
@@ -363,6 +389,12 @@ service cloud.firestore {
             (!('ydDetainerAny' in existing()) || incoming().ydDetainerAny >= existing().ydDetainerAny) &&
             (!('ydDamageAny' in existing()) || incoming().ydDamageAny >= existing().ydDamageAny) &&
             (!('ydSciByTvman' in existing()) || incoming().ydSciByTvman >= existing().ydSciByTvman) &&
+            (!('ighDoomCh2' in existing()) || incoming().ighDoomCh2 >= existing().ighDoomCh2) &&
+            (!('ighDuchess' in existing()) || incoming().ighDuchess >= existing().ighDuchess) &&
+            (!('ighJuggernaut' in existing()) || incoming().ighJuggernaut >= existing().ighJuggernaut) &&
+            (!('atSpeakermanDamage' in existing()) || incoming().atSpeakermanDamage >= existing().atSpeakermanDamage) &&
+            (!('atJuggByTvman' in existing()) || incoming().atJuggByTvman >= existing().atJuggByTvman) &&
+            (!('atWatchmanAny' in existing()) || incoming().atWatchmanAny >= existing().atWatchmanAny) &&
             incoming().playtimeSeconds >= existing().playtimeSeconds &&
             (!existing().juggernautKilledByTvman || incoming().juggernautKilledByTvman) &&
             (!existing().tvmanAchievementUnlocked || incoming().tvmanAchievementUnlocked) &&
@@ -373,6 +405,8 @@ service cloud.firestore {
             (!('newAllianceQuestUnlocked' in existing()) || !existing().newAllianceQuestUnlocked || incoming().newAllianceQuestUnlocked) &&
             (!('gBossQuestUnlocked' in existing()) || !existing().gBossQuestUnlocked || incoming().gBossQuestUnlocked) &&
             (!('yourDoomQuestUnlocked' in existing()) || !existing().yourDoomQuestUnlocked || incoming().yourDoomQuestUnlocked) &&
+            (!('iGodHereQuestUnlocked' in existing()) || !existing().iGodHereQuestUnlocked || incoming().iGodHereQuestUnlocked) &&
+            (!('astroTechQuestUnlocked' in existing()) || !existing().astroTechQuestUnlocked || incoming().astroTechQuestUnlocked) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'linkedGameIds',
               'coins',
@@ -409,6 +443,14 @@ service cloud.firestore {
               'ydDamageAny',
               'ydSciByTvman',
               'yourDoomQuestUnlocked',
+              'ighDoomCh2',
+              'ighDuchess',
+              'ighJuggernaut',
+              'iGodHereQuestUnlocked',
+              'atSpeakermanDamage',
+              'atJuggByTvman',
+              'atWatchmanAny',
+              'astroTechQuestUnlocked',
               'playtimeSeconds',
               'charMastery',
               'claimedGrantIds',
@@ -454,6 +496,14 @@ service cloud.firestore {
               'ydDamageAny',
               'ydSciByTvman',
               'yourDoomQuestUnlocked',
+              'ighDoomCh2',
+              'ighDuchess',
+              'ighJuggernaut',
+              'iGodHereQuestUnlocked',
+              'atSpeakermanDamage',
+              'atJuggByTvman',
+              'atWatchmanAny',
+              'astroTechQuestUnlocked',
               'playtimeSeconds',
               'charMastery',
               'claimedGrantIds',

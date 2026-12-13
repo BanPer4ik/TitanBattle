@@ -102,6 +102,20 @@ import {
   isYourDoomQuestUnlocked,
   unlockYourDoomQuest,
   YOUR_DOOM_SKIP_COST,
+  I_GOD_HERE_SKIP_COST,
+  addIghDoomCh2,
+  addIghDuchess,
+  addIghJuggernaut,
+  isIGodHereQuestUnlocked,
+  unlockIGodHereQuest,
+  isJeffreyEligibleForPurchase,
+  ASTRO_TECH_SKIP_COST,
+  addAtSpeakermanDamage,
+  addAtJuggByTvman,
+  addAtWatchmanAny,
+  isAstroTechQuestUnlocked,
+  unlockAstroTechQuest,
+  isAstroSpeakermanEligibleForPurchase,
   incrementLocalWins,
   SaveAllCloudsResult,
   UserProfile,
@@ -166,7 +180,14 @@ export default function App() {
   const [selectedEnemy, setSelectedEnemy] = useState<EnemyId>('gman4');
   const [forceLandscape, setForceLandscape] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [articulatedKnees, setArticulatedKnees] = useState(false);
+  const [articulatedKnees, setArticulatedKnees] = useState(() => {
+    try {
+      const stored = localStorage.getItem('titan_arena_articulated_knees');
+      return stored !== null ? stored === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
   const [oldGt4Model, setOldGt4Model] = useState(() => {
     try {
       return localStorage.getItem('titan_arena_old_gt4') === 'true';
@@ -342,6 +363,14 @@ export default function App() {
         ydDamageAny: snapshot.ydDamageAny || 0,
         ydSciByTvman: snapshot.ydSciByTvman || 0,
         yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked),
+        ighDoomCh2: snapshot.ighDoomCh2 || 0,
+        ighDuchess: snapshot.ighDuchess || 0,
+        ighJuggernaut: snapshot.ighJuggernaut || 0,
+        iGodHereQuestUnlocked: Boolean(snapshot.iGodHereQuestUnlocked),
+        atSpeakermanDamage: snapshot.atSpeakermanDamage || 0,
+        atJuggByTvman: snapshot.atJuggByTvman || 0,
+        atWatchmanAny: snapshot.atWatchmanAny || 0,
+        astroTechQuestUnlocked: Boolean(snapshot.astroTechQuestUnlocked),
         playtimeSeconds: snapshot.playtimeSeconds || 0,
         charMastery: buildCompactCharMastery(snapshot.charMastery),
         claimedGrantIds: snapshot.claimedGrantIds || [],
@@ -510,6 +539,18 @@ export default function App() {
     ) {
       return;
     }
+    if (
+      charId === 'jeffrey' &&
+      !isJeffreyEligibleForPurchase(userProfile.id, unlockedChars, charMastery)
+    ) {
+      return;
+    }
+    if (
+      charId === 'astro_speakerman' &&
+      !isAstroSpeakermanEligibleForPurchase(userProfile.id, unlockedChars)
+    ) {
+      return;
+    }
     const price = charDef.coinPrice ?? 0;
     if (coins >= price) {
       if (charId === 'clockman') {
@@ -541,6 +582,20 @@ export default function App() {
       if (justCompletedYourDoom) {
         unlockYourDoomQuest(userProfile.id);
       }
+      const wasIGodHereDone = isIGodHereQuestUnlocked(userProfile.id, unlockedChars, charMastery);
+      const justCompletedIGodHere =
+        !wasIGodHereDone &&
+        isIGodHereQuestUnlocked(userProfile.id, prospectiveUnlocked, charMastery);
+      if (justCompletedIGodHere) {
+        unlockIGodHereQuest(userProfile.id);
+      }
+      const wasAstroTechDone = isAstroTechQuestUnlocked(userProfile.id, unlockedChars);
+      const justCompletedAstroTech =
+        !wasAstroTechDone &&
+        isAstroTechQuestUnlocked(userProfile.id, prospectiveUnlocked);
+      if (justCompletedAstroTech) {
+        unlockAstroTechQuest(userProfile.id);
+      }
       setCoins((prev) => {
         const next = Math.max(0, prev - price);
         setUnlockedChars((prevUnlocked) => {
@@ -556,11 +611,24 @@ export default function App() {
           if (newAllianceDone && mafiaAchieved) {
             nextUnlocked.upgrade_scientist = true;
           }
+          const latestMastery = loadCharMastery(userProfile.id);
           const yourDoomAchieved =
             wasYourDoomDone ||
-            isYourDoomQuestUnlocked(userProfile.id, nextUnlocked, loadCharMastery(userProfile.id));
+            isYourDoomQuestUnlocked(userProfile.id, nextUnlocked, latestMastery);
           if (yourDoomAchieved) {
             unlockYourDoomQuest(userProfile.id);
+          }
+          const iGodHereAchieved =
+            wasIGodHereDone ||
+            isIGodHereQuestUnlocked(userProfile.id, nextUnlocked, latestMastery);
+          if (iGodHereAchieved) {
+            unlockIGodHereQuest(userProfile.id);
+          }
+          const astroTechAchieved =
+            wasAstroTechDone ||
+            isAstroTechQuestUnlocked(userProfile.id, nextUnlocked);
+          if (astroTechAchieved) {
+            unlockAstroTechQuest(userProfile.id);
           }
           const snapshot = buildLocalProfileSnapshot(userProfile.id);
           saveProfileEverywhere(userProfile.id, {
@@ -569,6 +637,8 @@ export default function App() {
             unlockedChars: nextUnlocked,
             mafiaAchievementUnlocked: Boolean(snapshot.mafiaAchievementUnlocked) || mafiaAchieved,
             yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked) || yourDoomAchieved,
+            iGodHereQuestUnlocked: Boolean(snapshot.iGodHereQuestUnlocked) || iGodHereAchieved,
+            astroTechQuestUnlocked: Boolean(snapshot.astroTechQuestUnlocked) || astroTechAchieved,
             updatedAt: Date.now(),
           });
           scheduleFirestoreAutoSave();
@@ -576,7 +646,13 @@ export default function App() {
         });
         return next;
       });
-      if (justCompletedYourDoom) {
+      if (justCompletedAstroTech) {
+        setGrantBanner('🏆 Квест «Astro Technology» выполнен! Astro Titan Speaker Man доступен за 25000 🪙');
+        setTimeout(() => setGrantBanner(null), 6500);
+      } else if (justCompletedIGodHere) {
+        setGrantBanner('🏆 Квест «I GOD HERE» выполнен! Jeffrey теперь можно купить за 50000 🪙');
+        setTimeout(() => setGrantBanner(null), 6500);
+      } else if (justCompletedYourDoom) {
         setGrantBanner('🏆 Квест «Your Doom» выполнен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
         setTimeout(() => setGrantBanner(null), 6500);
       } else if (willUnlockUpgradeScientist) {
@@ -692,6 +768,50 @@ export default function App() {
     setGrantBanner('✅ Квест «Your Doom» пропущен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
     setTimeout(() => setGrantBanner(null), 6000);
   }, [coins, userProfile.id, unlockedChars, charMastery, scheduleFirestoreAutoSave]);
+
+  const handleSkipIGodHereQuest = useCallback(() => {
+    const skipCost = I_GOD_HERE_SKIP_COST;
+    if (isIGodHereQuestUnlocked(userProfile.id, unlockedChars, charMastery)) return;
+    if (coins < skipCost) return;
+    unlockIGodHereQuest(userProfile.id);
+    setCoins((prev) => {
+      const next = Math.max(0, prev - skipCost);
+      const snapshot = buildLocalProfileSnapshot(userProfile.id);
+      saveProfileEverywhere(userProfile.id, {
+        ...snapshot,
+        coins: next,
+        unlockedChars,
+        iGodHereQuestUnlocked: true,
+        updatedAt: Date.now(),
+      });
+      scheduleFirestoreAutoSave();
+      return next;
+    });
+    setGrantBanner('✅ Квест «I GOD HERE» пропущен! Jeffrey теперь можно купить за 50000 🪙');
+    setTimeout(() => setGrantBanner(null), 6000);
+  }, [coins, userProfile.id, unlockedChars, charMastery, scheduleFirestoreAutoSave]);
+
+  const handleSkipAstroTechQuest = useCallback(() => {
+    const skipCost = ASTRO_TECH_SKIP_COST;
+    if (isAstroTechQuestUnlocked(userProfile.id, unlockedChars)) return;
+    if (coins < skipCost) return;
+    unlockAstroTechQuest(userProfile.id);
+    setCoins((prev) => {
+      const next = Math.max(0, prev - skipCost);
+      const snapshot = buildLocalProfileSnapshot(userProfile.id);
+      saveProfileEverywhere(userProfile.id, {
+        ...snapshot,
+        coins: next,
+        unlockedChars,
+        astroTechQuestUnlocked: true,
+        updatedAt: Date.now(),
+      });
+      scheduleFirestoreAutoSave();
+      return next;
+    });
+    setGrantBanner('✅ Квест «Astro Technology» пропущен! Astro Titan Speaker Man теперь можно купить за 25000 🪙');
+    setTimeout(() => setGrantBanner(null), 6000);
+  }, [coins, userProfile.id, unlockedChars, scheduleFirestoreAutoSave]);
 
   const handleAddBonusCoins = useCallback((amount: number) => {
     setCoins((prev) => {
@@ -1160,6 +1280,96 @@ export default function App() {
             setHasUnsavedChanges(true);
             scheduleFirestoreAutoSave();
           }
+
+          // "I GOD HERE" quest progress
+          const wasIGodHereUnlocked = isIGodHereQuestUnlocked(
+            userProfile.id,
+            loadUnlockedChars(userProfile.id),
+            loadCharMastery(userProfile.id)
+          );
+          let ighChanged = false;
+          if (result.outcome === 'VICTORY') {
+            if (result.doomSecretVictory) {
+              addIghDoomCh2(userProfile.id, 1);
+              ighChanged = true;
+            }
+            if (result.enemyId === 'astroduchess') {
+              addIghDuchess(userProfile.id, 1);
+              ighChanged = true;
+            }
+            if (result.enemyId === 'astrojuggernaut') {
+              addIghJuggernaut(userProfile.id, 1);
+              ighChanged = true;
+            }
+          }
+          if (ighChanged) {
+            const currentUnlocked = loadUnlockedChars(userProfile.id);
+            const currentMastery = loadCharMastery(userProfile.id);
+            const nowIGodHereUnlocked = isIGodHereQuestUnlocked(
+              userProfile.id,
+              currentUnlocked,
+              currentMastery
+            );
+            if (nowIGodHereUnlocked) {
+              unlockIGodHereQuest(userProfile.id);
+              if (!wasIGodHereUnlocked) {
+                setGrantBanner('🏆 Квест «I GOD HERE» выполнен! Jeffrey теперь можно купить за 50000 🪙');
+                setTimeout(() => setGrantBanner(null), 6500);
+              }
+            }
+            const updatedIghSnap = buildLocalProfileSnapshot(userProfile.id);
+            saveProfileEverywhere(userProfile.id, {
+              ...updatedIghSnap,
+              iGodHereQuestUnlocked: Boolean(updatedIghSnap.iGodHereQuestUnlocked) || nowIGodHereUnlocked,
+              updatedAt: Date.now(),
+            });
+            setHasUnsavedChanges(true);
+            scheduleFirestoreAutoSave();
+          }
+
+          // "Astro Technology" quest progress
+          const wasAstroTechUnlocked = isAstroTechQuestUnlocked(
+            userProfile.id,
+            loadUnlockedChars(userProfile.id)
+          );
+          let atChanged = false;
+          if (result.charId === 'speakerman' && result.damageDealt > 0) {
+            addAtSpeakermanDamage(userProfile.id, result.damageDealt);
+            atChanged = true;
+          }
+          if (result.outcome === 'VICTORY') {
+            if (result.charId === 'tvman' && result.enemyId === 'astrojuggernaut') {
+              addAtJuggByTvman(userProfile.id, 1);
+              atChanged = true;
+            }
+            if (result.enemyId === 'watchman') {
+              addAtWatchmanAny(userProfile.id, 1);
+              atChanged = true;
+            }
+          }
+          if (atChanged) {
+            const currentUnlocked = loadUnlockedChars(userProfile.id);
+            const nowAstroTechUnlocked = isAstroTechQuestUnlocked(
+              userProfile.id,
+              currentUnlocked
+            );
+            if (nowAstroTechUnlocked) {
+              unlockAstroTechQuest(userProfile.id);
+              if (!wasAstroTechUnlocked) {
+                setGrantBanner('🏆 Квест «Astro Technology» выполнен! Astro Titan Speaker Man теперь можно купить за 25000 🪙');
+                setTimeout(() => setGrantBanner(null), 6500);
+              }
+            }
+            const updatedAtSnap = buildLocalProfileSnapshot(userProfile.id);
+            saveProfileEverywhere(userProfile.id, {
+              ...updatedAtSnap,
+              astroTechQuestUnlocked: Boolean(updatedAtSnap.astroTechQuestUnlocked) || nowAstroTechUnlocked,
+              updatedAt: Date.now(),
+            });
+            setHasUnsavedChanges(true);
+            scheduleFirestoreAutoSave();
+          }
+
         }
         if (result.outcome === 'VICTORY') {
           incrementLocalWins(userProfile.id);
@@ -1783,6 +1993,16 @@ export default function App() {
       ydSciByTvman: Math.max(currentSnapshot.ydSciByTvman || 0, parsed.ydSciByTvman || 0),
       yourDoomQuestUnlocked:
         Boolean(currentSnapshot.yourDoomQuestUnlocked) || Boolean(parsed.yourDoomQuestUnlocked),
+      ighDoomCh2: Math.max(currentSnapshot.ighDoomCh2 || 0, parsed.ighDoomCh2 || 0),
+      ighDuchess: Math.max(currentSnapshot.ighDuchess || 0, parsed.ighDuchess || 0),
+      ighJuggernaut: Math.max(currentSnapshot.ighJuggernaut || 0, parsed.ighJuggernaut || 0),
+      iGodHereQuestUnlocked:
+        Boolean(currentSnapshot.iGodHereQuestUnlocked) || Boolean(parsed.iGodHereQuestUnlocked),
+      atSpeakermanDamage: Math.max(currentSnapshot.atSpeakermanDamage || 0, parsed.atSpeakermanDamage || 0),
+      atJuggByTvman: Math.max(currentSnapshot.atJuggByTvman || 0, parsed.atJuggByTvman || 0),
+      atWatchmanAny: Math.max(currentSnapshot.atWatchmanAny || 0, parsed.atWatchmanAny || 0),
+      astroTechQuestUnlocked:
+        Boolean(currentSnapshot.astroTechQuestUnlocked) || Boolean(parsed.astroTechQuestUnlocked),
       charMastery: (() => {
         const mergedM: Record<string, number> = { ...(currentSnapshot.charMastery || {}) };
         for (const [k, v] of Object.entries(parsed.charMastery || {})) {
@@ -1824,6 +2044,24 @@ export default function App() {
     ) {
       mergedProfile.yourDoomQuestUnlocked = true;
     }
+    if (
+      mergedProfile.ighDoomCh2 >= 10 &&
+      mergedProfile.ighDuchess >= 50 &&
+      mergedProfile.ighJuggernaut >= 30 &&
+      Boolean(mergedProfile.unlockedChars.tvman) &&
+      Boolean(mergedProfile.unlockedChars.injured_tvman) &&
+      Boolean(mergedProfile.unlockedChars.watchman_tvman)
+    ) {
+      mergedProfile.iGodHereQuestUnlocked = true;
+    }
+    if (
+      Boolean(mergedProfile.unlockedChars.injured_speakerman) &&
+      mergedProfile.atSpeakermanDamage >= 7500 &&
+      mergedProfile.atJuggByTvman >= 5 &&
+      mergedProfile.atWatchmanAny >= 3
+    ) {
+      mergedProfile.astroTechQuestUnlocked = true;
+    }
     if (mergedProfile.mafiaAchievementUnlocked) {
       mergedProfile.unlockedChars.mafia = true;
       unlockMafiaAchievement(userProfile.id);
@@ -1839,6 +2077,12 @@ export default function App() {
     }
     if (mergedProfile.yourDoomQuestUnlocked) {
       unlockYourDoomQuest(userProfile.id);
+    }
+    if (mergedProfile.iGodHereQuestUnlocked) {
+      unlockIGodHereQuest(userProfile.id);
+    }
+    if (mergedProfile.astroTechQuestUnlocked) {
+      unlockAstroTechQuest(userProfile.id);
     }
 
     await saveProfileEverywhere(userProfile.id, mergedProfile, true);
@@ -2143,7 +2387,13 @@ export default function App() {
   }, []);
 
   const handleToggleArticulatedKnees = useCallback(() => {
-    setArticulatedKnees((prev) => !prev);
+    setArticulatedKnees((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('titan_arena_articulated_knees', String(next));
+      } catch {}
+      return next;
+    });
   }, []);
 
   const handleToggleOldGt4Model = useCallback(() => {
@@ -2275,7 +2525,7 @@ export default function App() {
         )}
 
         {phase === 'PLAYING' && hud.doomChoicePending && (
-          <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="absolute inset-0 z-40 bg-slate-950/85 flex items-center justify-center p-4">
             <div className="relative w-full max-w-md bg-slate-900/95 border-2 border-orange-500 clip-chamfer p-5 sm:p-6 text-center shadow-[0_0_40px_rgba(249,115,22,0.35)]">
               <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-40" />
               <div className="relative z-10">
@@ -2310,6 +2560,39 @@ export default function App() {
                     ⏳ ХОСТ ДЕЛАЕТ ВЫБОР...
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {phase === 'PLAYING' && (hud.jeffreyGlitchScreenTimer ?? 0) > 0 && (
+          <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+            <div className="absolute inset-0 bg-purple-950/35 animate-pulse mix-blend-screen" />
+            <div className="absolute inset-0 bg-scanlines opacity-75" />
+            <div className="absolute inset-x-0 top-[22%] h-6 bg-fuchsia-400/20 blur-[1px] animate-ping" />
+            <div className="absolute inset-x-0 bottom-[28%] h-5 bg-purple-400/25 blur-[1px] animate-pulse" />
+          </div>
+        )}
+
+        {phase === 'PLAYING' && (hud.astroSpeakerRedScreenTimer ?? 0) > 0 && (
+          <div className="pointer-events-none absolute inset-0 z-30 bg-red-600/30 animate-pulse shadow-[inset_0_0_95px_rgba(220,38,38,0.8)]" />
+        )}
+
+        {phase === 'PLAYING' && (hud.jeffreySubtitlesTimer ?? 0) > 0 && hud.jeffreySubtitles && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-28 sm:bottom-32 z-30 flex justify-center px-4">
+            <div className="max-w-2xl bg-slate-950/90 border-2 border-purple-500/80 clip-chamfer px-4 py-2 text-center shadow-[0_0_24px_rgba(168,85,247,0.45)]">
+              <div className="font-display text-xs sm:text-sm font-black tracking-wider text-purple-200 uppercase">
+                {hud.jeffreySubtitles}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {phase === 'PLAYING' && (hud.astroSpeakerExecSubtitlesTimer ?? 0) > 0 && hud.astroSpeakerExecSubtitles && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-28 sm:bottom-32 z-30 flex justify-center px-4">
+            <div className="max-w-2xl bg-slate-950/90 border-2 border-rose-500/80 clip-chamfer px-4 py-2 text-center shadow-[0_0_24px_rgba(225,29,72,0.45)]">
+              <div className="font-display text-xs sm:text-sm font-black tracking-wider text-rose-200 uppercase">
+                {hud.astroSpeakerExecSubtitles}
               </div>
             </div>
           </div>
@@ -2366,6 +2649,8 @@ export default function App() {
         onSkipNewAllianceQuest={handleSkipNewAllianceQuest}
         onSkipGBossQuest={handleSkipGBossQuest}
         onSkipYourDoomQuest={handleSkipYourDoomQuest}
+        onSkipIGodHereQuest={handleSkipIGodHereQuest}
+        onSkipAstroTechQuest={handleSkipAstroTechQuest}
         onOpenSecretCode={() => setSecretCodeModalOpen(true)}
         onOpenAchievements={() => setAchievementsOpen(true)}
         onOpenLeaderboards={() => setLeaderboardOpen(true)}
@@ -2426,6 +2711,8 @@ export default function App() {
         onSkipNewAllianceQuest={handleSkipNewAllianceQuest}
         onSkipGBossQuest={handleSkipGBossQuest}
         onSkipYourDoomQuest={handleSkipYourDoomQuest}
+        onSkipIGodHereQuest={handleSkipIGodHereQuest}
+        onSkipAstroTechQuest={handleSkipAstroTechQuest}
         onClose={() => setAchievementsOpen(false)}
       />
 

@@ -194,7 +194,7 @@ export const CoopModal: React.FC<CoopModalProps> = ({
   const activeMyCharId: CharacterId = myPlayer?.character ?? safeSelectedChar;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 bg-tactical-grid backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 bg-tactical-grid flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
       <div className="relative max-w-2xl w-full max-h-[94vh] overflow-y-auto bg-slate-900 border-2 border-cyan-400 clip-chamfer p-3.5 sm:p-5 shadow-[8px_8px_0px_#020617] text-left">
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-40" />
 

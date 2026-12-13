@@ -62,7 +62,7 @@ export const FpsCounter: React.FC<FpsCounterProps> = ({
 
   return (
     <div
-      className={`fixed ${posClass} z-30 pointer-events-none select-none flex items-center gap-1.5 px-2 py-0.5 bg-slate-950/85 border border-slate-700/80 clip-chamfer-sm backdrop-blur-xs shadow-[2px_2px_0px_#020617]`}
+      className={`fixed ${posClass} z-30 pointer-events-none select-none flex items-center gap-1.5 px-2 py-0.5 bg-slate-950/95 border border-slate-700/80 clip-chamfer-sm shadow-[2px_2px_0px_#020617]`}
       title={
         maxFps > 0
           ? `Текущая частота кадров (лимит: ${maxFps} FPS)`

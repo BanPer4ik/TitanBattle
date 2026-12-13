@@ -324,7 +324,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 bg-tactical-grid backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 bg-tactical-grid flex items-center justify-center p-4">
       <div className="relative max-w-md w-full max-h-[90vh] overflow-y-auto bg-slate-900 border-2 border-teal-400 clip-chamfer p-5 shadow-[8px_8px_0px_#020617] text-left">
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-50" />
 

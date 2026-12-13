@@ -50,6 +50,8 @@ const ALLOWED_CHAR_IDS = new Set([
   'gt5',
   'drillman',
   'watchman_tvman',
+  'jeffrey',
+  'astro_speakerman',
 ]);
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -187,6 +189,14 @@ export interface FirestoreProfileData {
   ydDamageAny: number;
   ydSciByTvman: number;
   yourDoomQuestUnlocked: boolean;
+  ighDoomCh2: number;
+  ighDuchess: number;
+  ighJuggernaut: number;
+  iGodHereQuestUnlocked: boolean;
+  atSpeakermanDamage: number;
+  atJuggByTvman: number;
+  atWatchmanAny: number;
+  astroTechQuestUnlocked: boolean;
   playtimeSeconds: number;
   charMastery: Record<string, number>;
   claimedGrantIds: string[];
@@ -222,6 +232,12 @@ const remoteFloorCache = new Map<
     ydDetainerAny: number;
     ydDamageAny: number;
     ydSciByTvman: number;
+    ighDoomCh2: number;
+    ighDuchess: number;
+    ighJuggernaut: number;
+    atSpeakermanDamage: number;
+    atJuggByTvman: number;
+    atWatchmanAny: number;
     playtimeSeconds: number;
     charMastery: Record<string, number>;
     juggernautKilledByTvman: boolean;
@@ -233,6 +249,8 @@ const remoteFloorCache = new Map<
     newAllianceQuestUnlocked: boolean;
     gBossQuestUnlocked: boolean;
     yourDoomQuestUnlocked: boolean;
+    iGodHereQuestUnlocked: boolean;
+    astroTechQuestUnlocked: boolean;
   }
 >();
 
@@ -248,7 +266,7 @@ function sanitizeUnlockedList(unlocked: Record<string, boolean>): string[] {
       set.add(k);
     }
   }
-  return Array.from(set).sort().slice(0, 20);
+  return Array.from(set).sort().slice(0, 25);
 }
 
 function sanitizeBoundedIds(list: string[], maxItems: number, maxLen: number): string[] {
@@ -308,6 +326,12 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
         ydDetainerAny: 0,
         ydDamageAny: 0,
         ydSciByTvman: 0,
+        ighDoomCh2: 0,
+        ighDuchess: 0,
+        ighJuggernaut: 0,
+        atSpeakermanDamage: 0,
+        atJuggByTvman: 0,
+        atWatchmanAny: 0,
         playtimeSeconds: 0,
         charMastery: {},
         juggernautKilledByTvman: false,
@@ -319,6 +343,8 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
         newAllianceQuestUnlocked: false,
         gBossQuestUnlocked: false,
         yourDoomQuestUnlocked: false,
+        iGodHereQuestUnlocked: false,
+        astroTechQuestUnlocked: false,
       });
       return { status: 'empty', profile: null };
     }
@@ -389,6 +415,14 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       ydDamageAny: clampInt(raw.ydDamageAny),
       ydSciByTvman: clampInt(raw.ydSciByTvman, 1_000_000),
       yourDoomQuestUnlocked: Boolean(raw.yourDoomQuestUnlocked),
+      ighDoomCh2: clampInt(raw.ighDoomCh2, 1_000_000),
+      ighDuchess: clampInt(raw.ighDuchess, 1_000_000),
+      ighJuggernaut: clampInt(raw.ighJuggernaut, 1_000_000),
+      iGodHereQuestUnlocked: Boolean(raw.iGodHereQuestUnlocked),
+      atSpeakermanDamage: clampInt(raw.atSpeakermanDamage),
+      atJuggByTvman: clampInt(raw.atJuggByTvman, 1_000_000),
+      atWatchmanAny: clampInt(raw.atWatchmanAny, 1_000_000),
+      astroTechQuestUnlocked: Boolean(raw.astroTechQuestUnlocked),
       playtimeSeconds: clampInt(raw.playtimeSeconds),
       charMastery: sanitizeCharMastery(raw.charMastery),
       claimedGrantIds,
@@ -421,6 +455,12 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       ydDetainerAny: parsed.ydDetainerAny,
       ydDamageAny: parsed.ydDamageAny,
       ydSciByTvman: parsed.ydSciByTvman,
+      ighDoomCh2: parsed.ighDoomCh2,
+      ighDuchess: parsed.ighDuchess,
+      ighJuggernaut: parsed.ighJuggernaut,
+      atSpeakermanDamage: parsed.atSpeakermanDamage,
+      atJuggByTvman: parsed.atJuggByTvman,
+      atWatchmanAny: parsed.atWatchmanAny,
       playtimeSeconds: parsed.playtimeSeconds,
       charMastery: { ...parsed.charMastery },
       juggernautKilledByTvman: parsed.juggernautKilledByTvman,
@@ -432,6 +472,8 @@ export async function loadFirestoreProfile(uid: string): Promise<FirestoreLoadRe
       newAllianceQuestUnlocked: parsed.newAllianceQuestUnlocked,
       gBossQuestUnlocked: parsed.gBossQuestUnlocked,
       yourDoomQuestUnlocked: parsed.yourDoomQuestUnlocked,
+      iGodHereQuestUnlocked: parsed.iGodHereQuestUnlocked,
+      astroTechQuestUnlocked: parsed.astroTechQuestUnlocked,
     });
 
     return { status: 'ok', profile: parsed };
@@ -562,6 +604,14 @@ export async function saveFirestoreProfile(
   const ydDamageAny = Math.max(floor?.ydDamageAny || 0, clampInt(profile.ydDamageAny));
   const ydSciByTvman = Math.max(floor?.ydSciByTvman || 0, clampInt(profile.ydSciByTvman, 1_000_000));
   const yourDoomQuestUnlocked = Boolean(floor?.yourDoomQuestUnlocked || profile.yourDoomQuestUnlocked);
+  const ighDoomCh2 = Math.max(floor?.ighDoomCh2 || 0, clampInt(profile.ighDoomCh2, 1_000_000));
+  const ighDuchess = Math.max(floor?.ighDuchess || 0, clampInt(profile.ighDuchess, 1_000_000));
+  const ighJuggernaut = Math.max(floor?.ighJuggernaut || 0, clampInt(profile.ighJuggernaut, 1_000_000));
+  const iGodHereQuestUnlocked = Boolean(floor?.iGodHereQuestUnlocked || profile.iGodHereQuestUnlocked);
+  const atSpeakermanDamage = Math.max(floor?.atSpeakermanDamage || 0, clampInt(profile.atSpeakermanDamage));
+  const atJuggByTvman = Math.max(floor?.atJuggByTvman || 0, clampInt(profile.atJuggByTvman, 1_000_000));
+  const atWatchmanAny = Math.max(floor?.atWatchmanAny || 0, clampInt(profile.atWatchmanAny, 1_000_000));
+  const astroTechQuestUnlocked = Boolean(floor?.astroTechQuestUnlocked || profile.astroTechQuestUnlocked);
   const incomingMastery = sanitizeCharMastery(profile.charMastery);
   const floorMastery = sanitizeCharMastery(floor?.charMastery);
   const charMasteryMap: Record<string, number> = {};
@@ -608,6 +658,14 @@ export async function saveFirestoreProfile(
     ydDamageAny,
     ydSciByTvman,
     yourDoomQuestUnlocked,
+    ighDoomCh2,
+    ighDuchess,
+    ighJuggernaut,
+    iGodHereQuestUnlocked,
+    atSpeakermanDamage,
+    atJuggByTvman,
+    atWatchmanAny,
+    astroTechQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds,
@@ -651,6 +709,12 @@ export async function saveFirestoreProfile(
       ydDetainerAny,
       ydDamageAny,
       ydSciByTvman,
+      ighDoomCh2,
+      ighDuchess,
+      ighJuggernaut,
+      atSpeakermanDamage,
+      atJuggByTvman,
+      atWatchmanAny,
       playtimeSeconds,
       charMastery: { ...charMastery },
       juggernautKilledByTvman,
@@ -662,6 +726,8 @@ export async function saveFirestoreProfile(
       newAllianceQuestUnlocked,
       gBossQuestUnlocked,
       yourDoomQuestUnlocked,
+      iGodHereQuestUnlocked,
+      astroTechQuestUnlocked,
     });
     return { ok: true };
   } catch (error) {
@@ -716,7 +782,7 @@ export async function syncRestoredSnapshotsToFirestore(): Promise<{
     for (const rec of RESTORED_PLAYER_RECORDS) {
       const ref = doc(db, 'restoredSnapshots', rec.recordKey);
       const existing = await getDoc(ref);
-      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 20);
+      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 25);
       if (existing.exists()) {
         batch.update(ref, {
           targetGameId: rec.targetGameId.slice(0, 64),

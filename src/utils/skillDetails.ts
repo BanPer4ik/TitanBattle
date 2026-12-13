@@ -160,6 +160,23 @@ export const SKILL_DETAILS: Record<string, SkillMeta> = {
   wm_tv_red_screen: { englishName: 'Red Screens', damage: '75 DPS All (7.0s)' },
   wm_tv_claws: { englishName: 'Homing Claws', damage: '450 DMG' },
   wm_tv_absorb: { englishName: 'Core Absorption', damage: 'Heal from Lasers' },
+
+  // Jeffrey
+  jeffrey_stomp: { englishName: 'Void Stomp', damage: '700 AoE DMG' },
+  jeffrey_claw_lasers: { englishName: 'Claw Lasers', damage: '400 DPS + Explosions' },
+  jeffrey_interference: { englishName: 'Black Dimension', damage: '2000 DMG Slam + 1.5× Void' },
+
+  // Astro Titan Speaker Man
+  astro_spear: { englishName: 'Astro Spear', damage: '95 DMG' },
+  astro_blaster: { englishName: 'Red Orb Blaster', damage: '750 DMG + 2s Blind' },
+  astro_air_shot: { englishName: 'Aerial Coil Shot', damage: '750 DMG + Root' },
+  astro_speakers: { englishName: 'Overload Speakers', damage: '1.5× Sound Blast' },
+  astro_detach_speakers: { englishName: 'Detach Speakers', damage: '2 × 80 DPS (100 HP)' },
+  astro_core: { englishName: 'Astro Core Beam', damage: '100 DPS (6s)' },
+  astro_spear_throw: { englishName: 'Spear Throw', damage: '300 DMG (100% Hit)' },
+  astro_drop_kick: { englishName: 'Drop Kick', damage: '150 DMG + 2s Stun' },
+  astro_executioner: { englishName: 'Summon Executioner', damage: 'Ally 250 HP + 10 HP/s' },
+  astro_reflect: { englishName: 'Energy Reflect', damage: 'Reflect Attacks' },
 };
 
 export function getSkillEnglishName(skillId: string, fallbackName: string): string {

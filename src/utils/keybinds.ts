@@ -1,4 +1,4 @@
-export type SkillSlot = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type SkillSlot = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export const DEFAULT_KEYBINDS: Record<number, string[]> = {
   0: ['Digit1', 'Mouse0'],
@@ -10,6 +10,7 @@ export const DEFAULT_KEYBINDS: Record<number, string[]> = {
   6: ['Digit7', 'KeyX'],
   7: ['Digit8', 'KeyZ'],
   8: ['Digit9', 'KeyG'],
+  9: ['Digit0', 'KeyV'],
 };
 
 const STORAGE_KEY = 'titan_battle_keybinds_v1';
@@ -27,7 +28,7 @@ export function loadKeybinds(): Record<number, string[]> {
       const parsed = JSON.parse(raw);
       if (typeof parsed === 'object' && parsed !== null) {
         const validated: Record<number, string[]> = {};
-        for (let i = 0; i <= 8; i++) {
+        for (let i = 0; i <= 9; i++) {
           if (Array.isArray(parsed[i]) && parsed[i].length > 0) {
             validated[i] = parsed[i].filter((c: unknown) => typeof c === 'string');
           } else {
@@ -69,7 +70,7 @@ export function resetKeybinds(): Record<number, string[]> {
 export function setSlotPrimaryBinding(slot: number, code: string): Record<number, string[]> {
   const current = loadKeybinds();
   const next: Record<number, string[]> = {};
-  for (let i = 0; i <= 8; i++) {
+  for (let i = 0; i <= 9; i++) {
     // Remove new binding from any other slots to prevent collisions
     const filtered = (current[i] || []).filter((c) => c !== code);
     next[i] = filtered;
@@ -112,7 +113,7 @@ export function getKeyHintForSlot(slot: number, binds?: Record<number, string[]>
 
 export function getSlotForKeyCode(code: string, binds?: Record<number, string[]>): number | null {
   const activeBinds = binds || loadKeybinds();
-  for (let s = 0; s <= 8; s++) {
+  for (let s = 0; s <= 9; s++) {
     const codes = activeBinds[s];
     if (codes && codes.includes(code)) {
       return s;

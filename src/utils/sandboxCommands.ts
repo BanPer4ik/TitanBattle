@@ -218,6 +218,22 @@ const CHARACTER_ALIASES: Record<string, CharacterId> = {
   'вотчмен твмен': 'watchman_tvman',
   'вотчмен оф тв мен': 'watchman_tvman',
   'страж тв': 'watchman_tvman',
+
+  jeffrey: 'jeffrey',
+  jeff: 'jeffrey',
+  'джеффри': 'jeffrey',
+  'джефф': 'jeffrey',
+
+  astro_speakerman: 'astro_speakerman',
+  'astro speakerman': 'astro_speakerman',
+  'astro speaker man': 'astro_speakerman',
+  'astro titan speakerman': 'astro_speakerman',
+  'astro titan speaker man': 'astro_speakerman',
+  atsm: 'astro_speakerman',
+  'астро спикермен': 'astro_speakerman',
+  'астро спикер мен': 'astro_speakerman',
+  'астро титан спикермен': 'astro_speakerman',
+  'астро титан спикер мен': 'astro_speakerman',
 };
 
 const ENEMY_ALIASES: Record<string, EnemyId> = {
@@ -319,6 +335,10 @@ export const INFINITE_SANDBOX_ENEMIES: InfiniteSandboxEnemyEntry[] = [
   { cmdId: 'inf_gt4', enemyType: 'gman4', label: 'G-T 4.0 (Inf, 1475 HP)' },
   { cmdId: 'inf_scientist', enemyType: 'scientist', label: 'Skibidi Scientis (Inf, 1750 HP)' },
   { cmdId: 'inf_juggernaut', enemyType: 'astrojuggernaut', label: 'Astro Juggernaut (Inf, 2700 HP)' },
+  { cmdId: 'inf_duchess', enemyType: 'astroduchess', label: 'Astro Duchess (Inf, 1750 HP)' },
+  { cmdId: 'inf_detainer', enemyType: 'detainer', label: 'Astro Detainer (Inf, 1050 HP)' },
+  { cmdId: 'inf_astroufo', enemyType: 'astroufo', label: 'Astro UFO (Inf, 800 HP)' },
+  { cmdId: 'inf_watchman', enemyType: 'watchman', label: 'Watch Man Of Doom (Inf, 8000 HP)' },
 ];
 
 export const INFINITE_ENEMY_LABELS: Record<InfiniteEnemyRenderType, string> = {
@@ -333,9 +353,28 @@ export const INFINITE_ENEMY_LABELS: Record<InfiniteEnemyRenderType, string> = {
   gman4: 'G-T 4.0 (Infinite)',
   scientist: 'Skibidi Scientis (Infinite)',
   astrojuggernaut: 'Astro Juggernaut (Infinite)',
+  astroduchess: 'Astro Duchess (Infinite)',
+  astroufo: 'Astro UFO (Infinite)',
+  detainer: 'Astro Detainer (Infinite)',
+  watchman: 'Watch Man Of Doom (Infinite)',
 };
 
 const INFINITE_ENEMY_ALIASES: Record<string, InfiniteEnemyRenderType> = {
+  astroduchess: 'astroduchess',
+  duchess: 'astroduchess',
+  'герцогиня': 'astroduchess',
+  'астро герцогиня': 'astroduchess',
+  astroufo: 'astroufo',
+  ufo: 'astroufo',
+  'нло': 'astroufo',
+  'астро нло': 'astroufo',
+  detainer: 'detainer',
+  'дитейнер': 'detainer',
+  'детэйнер': 'detainer',
+  watchman: 'watchman',
+  'ватчман': 'watchman',
+  'вотчман': 'watchman',
+  'watch man': 'watchman',
   'skibidi human': 'skibidi_human',
   skibidihuman: 'skibidi_human',
   human: 'skibidi_human',

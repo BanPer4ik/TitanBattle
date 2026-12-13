@@ -60,7 +60,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-hidden"
+      className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-2 sm:p-4 overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mastery-modal-title"
@@ -84,7 +84,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                 СИСТЕМА МАСТЕРИ
               </h2>
               <p className="text-[11px] sm:text-xs text-amber-200/90 font-mono truncate">
-                Каждые 150 XP ты переходишь на следующий уровень мастери · Награды дают за 25, 50, 100 уровни
+                Каждые 150 XP ты переходишь на следующий уровень мастери · Награды дают за 25–1000 уровни
               </p>
             </div>
           </div>
@@ -283,12 +283,12 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
 
                 {/* MILESTONE REWARDS - FULL UNCUT CARDS */}
                 <div>
-                  <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center justify-between mb-2.5 gap-2 flex-wrap">
                     <h4 className="font-display text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5">
-                      <span>🎁 НАГРАДЫ ЗА УРОВНИ МАСТЕРИ (ДАЮТ ЗА 25, 50, 100 УРОВНИ)</span>
+                      <span>🎁 НАГРАДЫ ЗА УРОВНИ МАСТЕРИ ({rewards ? rewards.map((r) => r.threshold).join(', ') : '25, 50, 100'} УР.)</span>
                     </h4>
                     <span className="text-[11px] font-mono text-amber-300/80">
-                      Награды дают за 25, 50 и 100 уровни
+                      Награды дают за {rewards ? rewards.map((r) => r.threshold).join(', ') : '25, 50 и 100'} уровни
                     </span>
                   </div>
 
@@ -311,7 +311,19 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                               {/* MILESTONE HEADER */}
                               <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800/80">
                                 <span className="font-display font-black text-xs text-amber-400 flex items-center gap-1">
-                                  <span>{rew.threshold === 25 ? '⭐' : rew.threshold === 50 ? '⭐⭐' : '⭐⭐⭐'}</span>
+                                  <span>
+                                    {rew.threshold === 25
+                                      ? '⭐'
+                                      : rew.threshold === 50
+                                        ? '⭐⭐'
+                                        : rew.threshold === 100
+                                          ? '⭐⭐⭐'
+                                          : rew.threshold === 200
+                                            ? '🌟'
+                                            : rew.threshold === 500
+                                              ? '💫'
+                                              : '👑'}
+                                  </span>
                                   <span>УР. {rew.threshold}</span>
                                 </span>
                                 <span
@@ -379,7 +391,7 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                     Каждые <strong className="text-amber-300">150 XP</strong> ты переходишь на следующий уровень мастери.
                   </li>
                   <li>
-                    Награды дают за <strong className="text-amber-300">25, 50, 100 уровни</strong>.
+                    Награды дают за <strong className="text-amber-300">25, 50, 100 уровни</strong> (для особых титанов — до <strong className="text-amber-300">1000 уровня</strong>).
                   </li>
                   <li>
                     Опыт начисляется <strong className="text-amber-300">тому персонажу, за которого вы играете</strong>.

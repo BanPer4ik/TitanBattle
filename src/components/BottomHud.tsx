@@ -13,7 +13,7 @@ interface BottomHudProps {
   onTriggerSkill: (slot: number) => void;
 }
 
-export const BottomHud: React.FC<BottomHudProps> = ({
+const BottomHudComponent: React.FC<BottomHudProps> = ({
   charId,
   hud,
   forceLandscape,
@@ -28,6 +28,7 @@ export const BottomHud: React.FC<BottomHudProps> = ({
 
   const hero = CHARACTERS[charId];
   const skills = hud.activeSkills ?? hero.skills;
+  const isTenSkills = skills.length >= 10;
   const isEightSkills = skills.length >= 8;
   const isSevenSkills = skills.length >= 7;
   const isSixSkills = skills.length >= 6;
@@ -76,13 +77,15 @@ export const BottomHud: React.FC<BottomHudProps> = ({
     onJoystickMove(0, 0);
   };
 
-  const iconSizeClass = isEightSkills
-    ? 'w-4 h-4 sm:w-5 sm:h-5'
-    : isSevenSkills
+  const iconSizeClass = isTenSkills
+    ? 'w-4 h-4 sm:w-[18px] sm:h-[18px]'
+    : isEightSkills
       ? 'w-4 h-4 sm:w-5 sm:h-5'
-      : isSixSkills
-        ? 'w-5 h-5 sm:w-6 sm:h-6'
-        : 'w-6 h-6 sm:w-7 sm:h-7';
+      : isSevenSkills
+        ? 'w-4 h-4 sm:w-5 sm:h-5'
+        : isSixSkills
+          ? 'w-5 h-5 sm:w-6 sm:h-6'
+          : 'w-6 h-6 sm:w-7 sm:h-7';
 
   return (
     <div className="bottom-hud-root pointer-events-none fixed bottom-0 left-0 right-0 z-10 p-1.5 sm:p-2.5 flex justify-between items-end">
@@ -382,6 +385,116 @@ export const BottomHud: React.FC<BottomHudProps> = ({
               )}
             </div>
           )}
+        {charId === 'jeffrey' &&
+          ((hud.jeffreyVoidRemaining ?? 0) > 0 || Boolean(hud.jeffreyClawLasersActive)) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {(hud.jeffreyVoidRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-purple-950/95 border border-fuchsia-400/90 text-[10px] font-display font-bold text-fuchsia-200 tracking-wide uppercase">
+                  Чёрное измерение: {(hud.jeffreyVoidRemaining ?? 0).toFixed(1)}с (×1.5 урон · Бессмертие)
+                </div>
+              )}
+              {hud.jeffreyClawLasersActive && (
+                <div className="px-2 py-0.5 bg-fuchsia-600/30 border border-fuchsia-400/85 text-[10px] font-display font-bold text-fuchsia-100 tracking-wide uppercase">
+                  Лазеры клешней (400/с)
+                </div>
+              )}
+            </div>
+          )}
+        {charId === 'astro_speakerman' &&
+          (hud.astroSpeakerAirShotActive ||
+            hud.astroSpeakerSpeakersDetached ||
+            hud.astroSpeakerCoreBeamActive ||
+            (hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 ||
+            hud.astroSpeakerReflectActive ||
+            (hud.astroSpeakerExecCount ?? 0) > 0) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {hud.astroSpeakerAirShotActive && (
+                <div className="px-2 py-0.5 bg-red-600/35 border border-red-400/90 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  Выстрел в воздухе (враг обездвижен)
+                </div>
+              )}
+              {hud.astroSpeakerSpeakersDetached && (
+                <div className="px-2 py-0.5 bg-rose-950/90 border border-rose-400/85 text-[10px] font-display font-bold text-rose-200 tracking-wide uppercase">
+                  Колонки: Л {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpLeft ?? 0))}/100 · П {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpRight ?? 0))}/100 (F/5 вернуть)
+                </div>
+              )}
+              {hud.astroSpeakerCoreBeamActive && (
+                <div className="px-2 py-0.5 bg-red-500/30 border border-red-400/85 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  Ядро ВКЛ (100/с · C/6 выкл)
+                </div>
+              )}
+              {(hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-zinc-900/95 border border-red-500/80 text-[10px] font-display font-bold text-red-300 tracking-wide uppercase">
+                  Без копья: {(hud.astroSpeakerSpearMissingRemaining ?? 0).toFixed(1)}с
+                </div>
+              )}
+              {hud.astroSpeakerReflectActive && (
+                <div className="px-2 py-0.5 bg-rose-500/25 border border-rose-300/85 text-[10px] font-display font-bold text-rose-100 tracking-wide uppercase">
+                  Отражение ВКЛ (захват: {hud.astroSpeakerReflectCount ?? 0} · 0/V вернуть)
+                </div>
+              )}
+              {(hud.astroSpeakerExecCount ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-emerald-950/90 border border-emerald-400/80 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
+                  Палач: {hud.astroSpeakerExecCount} (+10 ХП/с)
+                </div>
+              )}
+            </div>
+          )}
+        {charId === 'jeffrey' &&
+          ((hud.jeffreyVoidRemaining ?? 0) > 0 || Boolean(hud.jeffreyClawLasersActive)) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {(hud.jeffreyVoidRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-purple-950/95 border border-fuchsia-400/90 text-[10px] font-display font-bold text-fuchsia-200 tracking-wide uppercase">
+                  Чёрное измерение: {(hud.jeffreyVoidRemaining ?? 0).toFixed(1)}с (×1.5 урон · Бессмертие)
+                </div>
+              )}
+              {hud.jeffreyClawLasersActive && (
+                <div className="px-2 py-0.5 bg-fuchsia-600/30 border border-fuchsia-400/85 text-[10px] font-display font-bold text-fuchsia-100 tracking-wide uppercase">
+                  Лазеры клешней (400/с)
+                </div>
+              )}
+            </div>
+          )}
+        {charId === 'astro_speakerman' &&
+          (hud.astroSpeakerAirShotActive ||
+            hud.astroSpeakerSpeakersDetached ||
+            hud.astroSpeakerCoreBeamActive ||
+            (hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 ||
+            hud.astroSpeakerReflectActive ||
+            (hud.astroSpeakerExecCount ?? 0) > 0) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {hud.astroSpeakerAirShotActive && (
+                <div className="px-2 py-0.5 bg-red-600/35 border border-red-400/90 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  Выстрел в воздухе (враг обездвижен)
+                </div>
+              )}
+              {hud.astroSpeakerSpeakersDetached && (
+                <div className="px-2 py-0.5 bg-rose-950/90 border border-rose-400/85 text-[10px] font-display font-bold text-rose-200 tracking-wide uppercase">
+                  Колонки: Л {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpLeft ?? 0))}/100 · П {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpRight ?? 0))}/100 (F/5 вернуть)
+                </div>
+              )}
+              {hud.astroSpeakerCoreBeamActive && (
+                <div className="px-2 py-0.5 bg-red-500/30 border border-red-400/85 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  Ядро ВКЛ (100/с · C/6 выкл)
+                </div>
+              )}
+              {(hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-zinc-900/95 border border-red-500/80 text-[10px] font-display font-bold text-red-300 tracking-wide uppercase">
+                  Без копья: {(hud.astroSpeakerSpearMissingRemaining ?? 0).toFixed(1)}с
+                </div>
+              )}
+              {hud.astroSpeakerReflectActive && (
+                <div className="px-2 py-0.5 bg-rose-500/25 border border-rose-300/85 text-[10px] font-display font-bold text-rose-100 tracking-wide uppercase">
+                  Отражение ВКЛ (захват: {hud.astroSpeakerReflectCount ?? 0} · 0/V вернуть)
+                </div>
+              )}
+              {(hud.astroSpeakerExecCount ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-emerald-950/90 border border-emerald-400/80 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
+                  Палач: {hud.astroSpeakerExecCount} (+10 ХП/с)
+                </div>
+              )}
+            </div>
+          )}
         <div className="flex flex-wrap justify-end gap-1 sm:gap-1.5">
           {skills.map((skill, idx) => {
             const cd = hud.cooldowns[idx] ?? 0;
@@ -446,6 +559,34 @@ export const BottomHud: React.FC<BottomHudProps> = ({
               charId === 'watchman_tvman' && idx === 6 && (hud.wmTvRedScreenRemaining ?? 0) > 0;
             const isWmTvClawsActive =
               charId === 'watchman_tvman' && idx === 7 && Boolean(hud.wmTvClawsOut);
+            const isJeffreyClawActive =
+              charId === 'jeffrey' && idx === 1 && Boolean(hud.jeffreyClawLasersActive);
+            const isJeffreyVoidActive =
+              charId === 'jeffrey' && idx === 2 && (hud.jeffreyVoidRemaining ?? 0) > 0;
+            const isAstroSpearMissing =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_spear' &&
+              (hud.astroSpeakerSpearMissingRemaining ?? 0) > 0;
+            const isAstroSpeakersBlocked =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_speakers' &&
+              Boolean(hud.astroSpeakerSpeakersDetached);
+            const isAstroSpeakersDetachedToggle =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_detach_speakers' &&
+              Boolean(hud.astroSpeakerSpeakersDetached);
+            const isAstroCoreToggleOn =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_core' &&
+              Boolean(hud.astroSpeakerCoreBeamActive);
+            const isAstroReflectToggleOn =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_reflect' &&
+              Boolean(hud.astroSpeakerReflectActive);
+            const isAstroAirShotActive =
+              charId === 'astro_speakerman' &&
+              skill.id === 'astro_air_shot' &&
+              Boolean(hud.astroSpeakerAirShotActive);
             const isGt5Disabled =
               charId === 'gt5' &&
               ((Boolean(hud.gt5ArmsDetached) &&
@@ -467,7 +608,10 @@ export const BottomHud: React.FC<BottomHudProps> = ({
               isGt5LaserToggleOn ||
               isGt5InvisToggleOn ||
               isGt5ArmsDetachedActive ||
-              isDrillBurrowActive;
+              isDrillBurrowActive ||
+              isAstroSpeakersDetachedToggle ||
+              isAstroCoreToggleOn ||
+              isAstroReflectToggleOn;
             const isJetpackRestricted =
               (charId === 'speakerman' &&
                 Boolean(hud.speakermanJetpackActive) &&
@@ -480,7 +624,9 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                 ((hud.injuredSpeakermanSoundBlastRemaining ?? 0) > 0 ||
                   (hud.injuredSpeakermanSpinRemaining ?? 0) > 0) &&
                 !isInjuredSpeakerCoreToggleOn) ||
-              isDrillBurrowRestricted;
+              isDrillBurrowRestricted ||
+              isAstroSpearMissing ||
+              isAstroSpeakersBlocked;
             const onCooldown = isBruteAssistUsed || isInfinite || (cd > 0.05 && !isToggleActive);
             const isDisabled = onCooldown || isJetpackRestricted || isGt5Disabled;
             const pct = isBruteAssistUsed || isInfinite
@@ -512,15 +658,22 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                     isUscSoundActive ||
                     isYouAreMineActive ||
                     isExecEnergyBlockToggleOn ||
-                    isWmTvRedScreenActive
+                    isWmTvRedScreenActive ||
+                    isAstroCoreToggleOn ||
+                    isAstroAirShotActive
                       ? '#f87171'
-                    : isInjuredTitanLaserToggleOn || isUscReflectToggleOn
+                    : isInjuredTitanLaserToggleOn || isUscReflectToggleOn || isAstroReflectToggleOn
                       ? '#38bdf8'
                       : isInjuredHasOrb
                         ? charId === 'injured_titan'
                           ? '#22d3ee'
                           : '#e879f9'
-                        : isInjuredAbsorbToggleOn || isWmTvSlamActive || isWmTvCoreBeamActive || isWmTvClawsActive
+                        : isInjuredAbsorbToggleOn ||
+                            isWmTvSlamActive ||
+                            isWmTvCoreBeamActive ||
+                            isWmTvClawsActive ||
+                            isJeffreyClawActive ||
+                            isJeffreyVoidActive
                           ? charId === 'injured_titan'
                             ? '#38bdf8'
                             : '#c084fc'
@@ -532,20 +685,24 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                                 ? '#facc15'
                                 : isClockTimeStopActive || isGt5InvisToggleOn
                                   ? '#cbd5e1'
-                                  : isGt5ArmsDetachedActive || isSpeakerJetpackToggleOn
+                                  : isGt5ArmsDetachedActive ||
+                                      isSpeakerJetpackToggleOn ||
+                                      isAstroSpeakersDetachedToggle
                                     ? '#fb923c'
                                     : isDisabled
                                       ? '#334155'
                                       : accentColor,
                 }}
                 className={`skill-btn clip-chamfer-sm relative overflow-hidden transition-transform active:scale-95 ${
-                  isEightSkills
-                    ? 'w-[42px] h-[46px] sm:w-[52px] sm:h-[56px]'
-                    : isSevenSkills
-                      ? 'w-[45px] h-[48px] sm:w-[58px] sm:h-[60px]'
-                      : isSixSkills
-                        ? 'w-[50px] h-[50px] sm:w-[62px] sm:h-[62px]'
-                        : 'w-[58px] h-[58px] sm:w-[66px] sm:h-[66px]'
+                  isTenSkills
+                    ? 'w-[38px] h-[44px] sm:w-[48px] sm:h-[54px]'
+                    : isEightSkills
+                      ? 'w-[42px] h-[46px] sm:w-[52px] sm:h-[56px]'
+                      : isSevenSkills
+                        ? 'w-[45px] h-[48px] sm:w-[58px] sm:h-[60px]'
+                        : isSixSkills
+                          ? 'w-[50px] h-[50px] sm:w-[62px] sm:h-[62px]'
+                          : 'w-[58px] h-[58px] sm:w-[66px] sm:h-[66px]'
                 } border-2 flex flex-col items-center justify-center cursor-pointer select-none shadow-[2px_2px_0px_#020617] ${
                   isSpeakerCoreToggleOn ||
                   isInjuredSpeakerCoreToggleOn ||
@@ -553,15 +710,22 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                   isUscSoundActive ||
                   isYouAreMineActive ||
                   isExecEnergyBlockToggleOn ||
-                  isWmTvRedScreenActive
+                  isWmTvRedScreenActive ||
+                  isAstroCoreToggleOn ||
+                  isAstroAirShotActive
                     ? 'ring-2 ring-red-400/60 animate-pulse'
-                    : isInjuredTitanLaserToggleOn || isUscReflectToggleOn
+                    : isInjuredTitanLaserToggleOn || isUscReflectToggleOn || isAstroReflectToggleOn
                       ? 'ring-2 ring-sky-400/70 animate-pulse'
                       : isInjuredHasOrb
                         ? charId === 'injured_titan'
                           ? 'ring-2 ring-cyan-300/70 animate-pulse'
                           : 'ring-2 ring-fuchsia-400/60 animate-pulse'
-                        : isInjuredAbsorbToggleOn || isWmTvSlamActive || isWmTvCoreBeamActive || isWmTvClawsActive
+                        : isInjuredAbsorbToggleOn ||
+                            isWmTvSlamActive ||
+                            isWmTvCoreBeamActive ||
+                            isWmTvClawsActive ||
+                            isJeffreyClawActive ||
+                            isJeffreyVoidActive
                           ? charId === 'injured_titan'
                             ? 'ring-2 ring-sky-400/60 animate-pulse'
                             : 'ring-2 ring-purple-400/60 animate-pulse'
@@ -573,7 +737,9 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                                 ? 'ring-2 ring-yellow-400/75 animate-pulse'
                                 : isClockTimeStopActive || isGt5InvisToggleOn
                                   ? 'ring-2 ring-slate-300/60 animate-pulse'
-                                  : isGt5ArmsDetachedActive || isSpeakerJetpackToggleOn
+                                  : isGt5ArmsDetachedActive ||
+                                      isSpeakerJetpackToggleOn ||
+                                      isAstroSpeakersDetachedToggle
                                     ? 'ring-2 ring-orange-400/70 animate-pulse'
                                     : isDisabled
                                       ? 'opacity-65 cursor-not-allowed'
@@ -616,7 +782,10 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                       isWmTvSlamActive ||
                       isWmTvCoreBeamActive ||
                       isWmTvRedScreenActive ||
-                      isWmTvClawsActive
+                      isWmTvClawsActive ||
+                      isJeffreyClawActive ||
+                      isJeffreyVoidActive ||
+                      isAstroAirShotActive
                     }
                   />
                 </div>
@@ -636,11 +805,12 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                       ? 'Сломана'
                       : isInjuredHasOrb
                         ? 'БРОСИТЬ'
-                        : isUscReflectToggleOn
+                        : isUscReflectToggleOn ||
+                            (isAstroReflectToggleOn && (hud.astroSpeakerReflectCount ?? 0) > 0)
                           ? 'ВЕРНУТЬ'
                           : isMafiaSprayToggleOn || isMafiaLasersToggleOn
                             ? 'ВКЛ'
-                            : isGt5ArmsDetachedActive
+                            : isGt5ArmsDetachedActive || isAstroSpeakersDetachedToggle
                               ? 'ВЕРНУТЬ'
                               : isDrillBurrowActive
                                 ? `${(hud.drillBurrowRemaining ?? 0).toFixed(1)}с`
@@ -648,19 +818,27 @@ export const BottomHud: React.FC<BottomHudProps> = ({
                                   ? 'ВЫКЛ'
                                   : isMafiaSpinActive
                                     ? `${(hud.mafiaSpinRemaining ?? 0).toFixed(1)}с`
-                                    : isTvmanAbsorbActive || isInjuredSpeakerChannelActive || isUscSoundActive
+                                    : isTvmanAbsorbActive ||
+                                        isInjuredSpeakerChannelActive ||
+                                        isUscSoundActive ||
+                                        isJeffreyClawActive ||
+                                        isAstroAirShotActive
                                       ? 'АКТИВ'
                                       : onCooldown
                                         ? `${cd.toFixed(1)}с`
                                         : isDrillBurrowRestricted
                                           ? 'Под землёй'
-                                          : isGt5Disabled
-                                            ? skill.id === 'gt5_miss_me'
-                                              ? 'Нужны руки'
-                                              : 'Без рук'
-                                            : isJetpackRestricted
-                                              ? 'Блок'
-                                              : skill.shortLabel}
+                                          : isAstroSpearMissing
+                                            ? 'Нет копья'
+                                            : isAstroSpeakersBlocked
+                                              ? 'Отсоед.'
+                                              : isGt5Disabled
+                                                ? skill.id === 'gt5_miss_me'
+                                                  ? 'Нужны руки'
+                                                  : 'Без рук'
+                                                : isJetpackRestricted
+                                                  ? 'Блок'
+                                                  : skill.shortLabel}
                 </span>
               </button>
             );
@@ -670,3 +848,5 @@ export const BottomHud: React.FC<BottomHudProps> = ({
     </div>
   );
 };
+
+export const BottomHud = React.memo(BottomHudComponent);

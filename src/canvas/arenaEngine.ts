@@ -34,6 +34,9 @@ import {
 } from '../data/mastery';
 import {
   AttackAnimKind,
+  drawAstroDetachedSpeakerSprite,
+  drawAstroExecutionerAllySprite,
+  drawAstroSpearProjectile,
   drawClockShuriken,
   drawDoomFloatingScreen,
   drawDoomGodSprite,
@@ -55,13 +58,16 @@ import {
   getDetainerClawWorldPositions,
   getDetainerEyeWorldPositions,
   getExecutionerCrossWorldPos,
+  getExecutionerScytheWorldPos,
   getGman4EmitterWorldPositions,
+  getGt5DetachedArmMuzzleDist,
   getGt5HeadBlasterOrigins,
   getGt5LaserOrigins,
   getHeroCoreWorldPos,
   getHeroHandWorldPositions,
   getHeroHeadClawWorldPos,
   getHeroLaserWorldOrigins,
+  getInfiniteEnemyEmitterOrigins,
   getJuggernautEmitterWorldPositions,
   getScientistEmitterWorldPositions,
   getUpgradeScientistLaserOrigins,
@@ -116,7 +122,7 @@ interface Projectile {
   coreColor: string;
   life: number;
   splashRadius?: number;
-  kind: 'orb' | 'acid' | 'bolt' | 'hammer' | 'scythe' | 'knife' | 'wm_claws';
+  kind: 'orb' | 'acid' | 'bolt' | 'hammer' | 'scythe' | 'knife' | 'wm_claws' | 'spear';
   spinAngle?: number;
   targetKey?: TargetKey;
   homing?: boolean;
@@ -128,6 +134,8 @@ interface Projectile {
   spawnAcidPool?: boolean;
   applyAcidDot?: boolean;
   uscFrozen?: boolean;
+  astroFrozen?: boolean;
+  astroRedScreenOnHit?: boolean;
   uscOrigSpeed?: number;
   uscHoldAngle?: number;
   uscHoldDist?: number;
@@ -262,6 +270,45 @@ interface Gt5ArmDrone {
   aimY: number;
 }
 
+interface AstroSpeakerDrone {
+  id: number;
+  side: 'left' | 'right';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  angle: number;
+  hitFlash: number;
+  tickTimer: number;
+  sfxTimer: number;
+  firing: boolean;
+  aimX: number;
+  aimY: number;
+}
+
+interface AstroExecutionerAlly {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  angle: number;
+  walkPhase: number;
+  hitFlash: number;
+  phase: 'entering' | 'planted' | 'leaving';
+  phaseTimer: number;
+  crossX: number;
+  crossY: number;
+  healTick: number;
+  healToastTick: number;
+}
+
 interface ActiveBeam {
   fromPlayer: boolean;
   emitterIndex: number;
@@ -290,6 +337,8 @@ interface ActiveBeam {
   tag?: string;
   hitSummonId?: number;
   hitArmDroneId?: number;
+  hitAstroDroneId?: number;
+  hitAstroExecId?: number;
   hitBuildingId?: string;
   infSourceId?: string;
 }
@@ -421,6 +470,7 @@ export interface InfiniteEnemyState {
   ramWindup: number;
   ramAngle: number;
   ramHitDone: boolean;
+  stunTimer?: number;
 }
 
 export interface InfiniteBuildingState {
@@ -454,6 +504,7 @@ export class ArenaEngine {
   private time = 0;
   private elapsedSeconds = 0;
   private hudSyncTimer = 0;
+  private lastHudEmitTime = 0;
 
   private charId: CharacterId = 'videotaper';
   private enemyId: EnemyId = 'gman4';
@@ -795,6 +846,48 @@ export class ArenaEngine {
   private pWmTvRedScreenTick = 0;
   private pWmTvClawsOut = false;
 
+  // Jeffrey state
+  private pJeffreyDmgTakenAccum = 0;
+  private pJeffreyGlitchTimer = 0;
+  private pJeffreyStompTimer = 0;
+  private pJeffreyStompHit = false;
+  private pJeffreyClawLasersTimer = 0;
+  private pJeffreyClawLasersSfx = 0;
+  private pJeffreyClawExplosionSfx = 0;
+  private pJeffreyInterfTimer = 0;
+  private pJeffreyInterfFlickerDone = false;
+  private pJeffreyInterfStrikeDone = false;
+  private pJeffreyVoidTimer = 0;
+  private pJeffreySubtitles = '';
+  private pJeffreySubtitlesTimer = 0;
+
+  // Astro Titan Speaker Man state
+  private pAstroBlasterAnim = 0;
+  private pAstroAirShotTimer = 0;
+  private pAstroAirShotFired = false;
+  private pAstroSoundBlastTimer = 0;
+  private pAstroSoundBlastTriggered = false;
+  private pAstroSoundBlastTick = 0;
+  private pAstroSoundBlastAngle = 0;
+  private pAstroSpeakersDetached = false;
+  private astroSpeakerDrones: AstroSpeakerDrone[] = [];
+  private nextAstroSpeakerDroneId = 1;
+  private pAstroCoreBeamTimer = 0;
+  private pAstroCoreBeamSfx = 0;
+  private pAstroSpearMissingTimer = 0;
+  private pAstroDropKickTimer = 0;
+  private pAstroDropKickAngle = 0;
+  private pAstroDropKickHitDone = false;
+  private astroExecAllies: AstroExecutionerAlly[] = [];
+  private nextAstroExecId = 1;
+  private pAstroExecSubtitles = '';
+  private pAstroExecSubtitlesTimer = 0;
+  private pAstroReflectActive = false;
+  private pAstroReflectTimer = 0;
+  private pAstroRedScreenTimer = 0;
+  private activeBossAstroDroneTarget: AstroSpeakerDrone | null = null;
+  private activeBossAstroExecTarget: AstroExecutionerAlly | null = null;
+
   // Sandbox mode state
   public isSandboxMode = false;
   private sandboxEnemyKind: 'none' | 'boss' | 'dummy' | 'hero_dummy' | 'infinite_enemy' = 'none';
@@ -911,6 +1004,12 @@ export class ArenaEngine {
   private eRadius = 52;
   private eHitFlash = 0;
   private eCastAnim = 0;
+  private eWalkPhase = 0;
+  private eActuallyMoving = false;
+  private allyWalkPhase = 0;
+  private allyActuallyMoving = false;
+  private eScientistAcidAnim = 0;
+  private eScientistSpeakerAnim = 0;
   private eTeleportAlpha = 1;
   private eLaserCd = 2.0;
   private eVolleyCd = 1.4;
@@ -1172,7 +1271,7 @@ export class ArenaEngine {
   private joystickVec = { x: 0, y: 0 };
   private mouseArena = { x: ARENA_W / 2 + 220, y: ARENA_H / 2, active: false };
   private forceLandscape = false;
-  private articulatedKnees = false;
+  private articulatedKnees = true;
   private oldGt4Model = false;
   private autoAim = false;
 
@@ -1603,6 +1702,44 @@ export class ArenaEngine {
     this.pWmTvRedScreenTimer = 0;
     this.pWmTvRedScreenTick = 0;
     this.pWmTvClawsOut = false;
+    this.pJeffreyDmgTakenAccum = 0;
+    this.pJeffreyGlitchTimer = 0;
+    this.pJeffreyStompTimer = 0;
+    this.pJeffreyStompHit = false;
+    this.pJeffreyClawLasersTimer = 0;
+    this.pJeffreyClawLasersSfx = 0;
+    this.pJeffreyClawExplosionSfx = 0;
+    this.pJeffreyInterfTimer = 0;
+    this.pJeffreyInterfFlickerDone = false;
+    this.pJeffreyInterfStrikeDone = false;
+    this.pJeffreyVoidTimer = 0;
+    this.pJeffreySubtitles = '';
+    this.pJeffreySubtitlesTimer = 0;
+    this.pAstroBlasterAnim = 0;
+    this.pAstroAirShotTimer = 0;
+    this.pAstroAirShotFired = false;
+    this.pAstroSoundBlastTimer = 0;
+    this.pAstroSoundBlastTriggered = false;
+    this.pAstroSoundBlastTick = 0;
+    this.pAstroSoundBlastAngle = 0;
+    this.pAstroSpeakersDetached = false;
+    this.astroSpeakerDrones = [];
+    this.nextAstroSpeakerDroneId = 1;
+    this.pAstroCoreBeamTimer = 0;
+    this.pAstroCoreBeamSfx = 0;
+    this.pAstroSpearMissingTimer = 0;
+    this.pAstroDropKickTimer = 0;
+    this.pAstroDropKickAngle = 0;
+    this.pAstroDropKickHitDone = false;
+    this.astroExecAllies = [];
+    this.nextAstroExecId = 1;
+    this.pAstroExecSubtitles = '';
+    this.pAstroExecSubtitlesTimer = 0;
+    this.pAstroReflectActive = false;
+    this.pAstroReflectTimer = 0;
+    this.pAstroRedScreenTimer = 0;
+    this.activeBossAstroDroneTarget = null;
+    this.activeBossAstroExecTarget = null;
     this.pScreenImmunityTextCd = 0;
     this.eGeneralStunTimer = 0;
     this.allyGeneralStunTimer = 0;
@@ -1624,6 +1761,12 @@ export class ArenaEngine {
     this.eRadius = boss.radius;
     this.eHitFlash = 0;
     this.eCastAnim = 0;
+    this.eWalkPhase = 0;
+    this.eActuallyMoving = false;
+    this.allyWalkPhase = 0;
+    this.allyActuallyMoving = false;
+    this.eScientistAcidAnim = 0;
+    this.eScientistSpeakerAnim = 0;
     this.eTeleportAlpha = 1;
     this.eLaserCd = 1.6;
     this.eVolleyCd = 1.1;
@@ -2354,6 +2497,8 @@ export class ArenaEngine {
         return { name: 'Skibidi Scientis', hp: 1750, radius: 58, speed: 180, accentHex: '#a3e635', coinReward: 180 };
       case 'astrojuggernaut':
         return { name: 'Astro Juggernaut', hp: 2700, radius: 54, speed: 220, accentHex: '#ef4444', coinReward: 250 };
+      default:
+        return { name: 'Astro Enemy', hp: 2000, radius: 55, speed: 200, accentHex: '#ef4444', coinReward: 200 };
     }
   }
 
@@ -2570,23 +2715,27 @@ export class ArenaEngine {
   }
 
   private pickInfiniteTargetForEnemy(ex: number, ey: number): {
-    kind: 'local' | 'peer' | 'summon' | 'arm';
+    kind: 'local' | 'peer' | 'summon' | 'arm' | 'astro_drone' | 'astro_exec';
     id?: string;
     x: number;
     y: number;
     radius: number;
     summon?: MafiaSummon;
     arm?: Gt5ArmDrone;
+    astroDrone?: AstroSpeakerDrone;
+    astroExec?: AstroExecutionerAlly;
   } | null {
     let bestDist = Infinity;
     let best: {
-      kind: 'local' | 'peer' | 'summon' | 'arm';
+      kind: 'local' | 'peer' | 'summon' | 'arm' | 'astro_drone' | 'astro_exec';
       id?: string;
       x: number;
       y: number;
       radius: number;
       summon?: MafiaSummon;
       arm?: Gt5ArmDrone;
+      astroDrone?: AstroSpeakerDrone;
+      astroExec?: AstroExecutionerAlly;
     } | null = null;
 
     if (this.pGt5ArmsDetached && this.pGt5MissMeTimer <= 0) {
@@ -2597,6 +2746,24 @@ export class ArenaEngine {
           bestDist = d;
           best = { kind: 'arm', x: arm.x, y: arm.y, radius: arm.radius, arm };
         }
+      }
+    }
+    if (this.pAstroSpeakersDetached) {
+      for (const ad of this.astroSpeakerDrones) {
+        if (ad.hp <= 0) continue;
+        const d = Math.hypot(ad.x - ex, ad.y - ey);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { kind: 'astro_drone', x: ad.x, y: ad.y, radius: ad.radius, astroDrone: ad };
+        }
+      }
+    }
+    for (const exAlly of this.astroExecAllies) {
+      if (exAlly.hp <= 0 || exAlly.phase === 'leaving') continue;
+      const d = Math.hypot(exAlly.x - ex, exAlly.y - ey);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { kind: 'astro_exec', x: exAlly.x, y: exAlly.y, radius: exAlly.radius, astroExec: exAlly };
       }
     }
     for (const sm of this.mafiaSummons) {
@@ -2655,6 +2822,10 @@ export class ArenaEngine {
     if (!target || amount <= 0) return;
     if (target.kind === 'arm' && target.arm) {
       this.damageGt5ArmDrone(target.arm, amount, kbx, kby);
+    } else if (target.kind === 'astro_drone' && target.astroDrone) {
+      this.damageAstroSpeakerDrone(target.astroDrone, amount, kbx, kby);
+    } else if (target.kind === 'astro_exec' && target.astroExec) {
+      this.damageAstroExecAlly(target.astroExec, amount, kbx, kby);
     } else if (target.kind === 'summon' && target.summon) {
       this.damageMafiaSummon(target.summon, amount, kbx, kby, srcX, srcY);
     } else if (target.kind === 'local') {
@@ -2692,6 +2863,7 @@ export class ArenaEngine {
       this.pTvmanCoreLaserTimer > 0 ||
       this.pTvmanScreenFreezeMainTimer > 0 ||
       (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0);
 
     let slowFactor = 1;
@@ -2701,6 +2873,7 @@ export class ArenaEngine {
     if (this.pInjuredTitanSlowMain > 0) slowFactor = Math.min(slowFactor, 0.7);
     if (
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0) ||
       (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0)
     ) {
       slowFactor = 0;
@@ -2719,6 +2892,7 @@ export class ArenaEngine {
       en.hitFlash = Math.max(0, en.hitFlash - dt);
       en.attackSwing = Math.max(0, en.attackSwing - dt * 3.8);
       en.castAnim = Math.max(0, en.castAnim - dt * 3.2);
+      en.stunTimer = Math.max(0, (en.stunTimer ?? 0) - dt);
       en.meleeCd = Math.max(0, en.meleeCd - effDt);
       en.specialCd = Math.max(0, en.specialCd - effDt);
       en.secondaryCd = Math.max(0, en.secondaryCd - effDt);
@@ -2730,7 +2904,7 @@ export class ArenaEngine {
       en.x += en.vx * dt;
       en.y += en.vy * dt;
 
-      if (effDt <= 0) {
+      if (effDt <= 0 || (en.stunTimer ?? 0) > 0) {
         en.isMoving = false;
         const resolved = this.resolveBuildingCollisions(en.x, en.y, en.radius);
         const pad = en.radius + 24;
@@ -2848,17 +3022,22 @@ export class ArenaEngine {
               fromPlayer: false,
               emitterIndex: bi,
               getOrigin: () => {
-                const live = this.infiniteEnemies.find((e) => e.id === en.id);
-                const sx = live ? live.x : en.x;
-                const sy = live ? live.y : en.y;
-                const sAng = live ? live.angle : en.angle;
-                const perp = sAng + Math.PI / 2;
-                const fwd = en.type === 'infected_speakerman' ? en.radius * 0.2 : en.radius * 0.45;
-                const lat = beamCount === 1 ? 0 : beamCount === 2 ? (bi === 0 ? -12 : 12) : (bi - 2.5) * 9;
-                return {
-                  x: sx + Math.cos(sAng) * fwd + Math.cos(perp) * lat,
-                  y: sy + Math.sin(sAng) * fwd + Math.sin(perp) * lat,
-                };
+                const live = this.infiniteEnemies.find((e) => e.id === en.id) ?? en;
+                const liveOpts = this.getInfiniteEnemySpriteOpts(live, { laserActive: true });
+                const em = getInfiniteEnemyEmitterOrigins(live.type, live.x, live.y, live.radius, liveOpts);
+                if (live.type === 'infected_speakerman' && (live.phase ?? 1) < 2) {
+                  return em.core;
+                }
+                if (live.type === 'scientist') {
+                  return em.cannon;
+                }
+                if (live.type === 'astrojuggernaut') {
+                  return em.eyes[0] ?? em.core;
+                }
+                if (live.type === 'g_t_1') {
+                  return em.eyes[bi] ?? em.eyes[0] ?? em.core;
+                }
+                return em.pods[bi] ?? em.core;
               },
               angle: angToTarget + spreadOff * 0.25,
               length: 980,
@@ -2970,15 +3149,19 @@ export class ArenaEngine {
         en.specialCd = 4.0;
         en.castAnim = 1.0;
         this.sfx.orb();
-        const perp = angToTarget + Math.PI / 2;
-        for (const side of [-1, 1] as const) {
-          const mx = en.x + Math.cos(perp) * side * (en.radius * 0.78) + Math.cos(angToTarget) * 18;
-          const my = en.y + Math.sin(perp) * side * (en.radius * 0.78) + Math.sin(angToTarget) * 18;
-          const rAng = Math.atan2(tgt.y - my, tgt.x - mx);
+        const rocketHands = getInfiniteEnemyEmitterOrigins(
+          'large_rocket',
+          en.x,
+          en.y,
+          en.radius,
+          this.getInfiniteEnemySpriteOpts(en)
+        ).hands;
+        for (const muzzle of rocketHands) {
+          const rAng = Math.atan2(tgt.y - muzzle.y, tgt.x - muzzle.x);
           this.projectiles.push({
             fromPlayer: false,
-            x: mx,
-            y: my,
+            x: muzzle.x,
+            y: muzzle.y,
             vx: Math.cos(rAng) * 580,
             vy: Math.sin(rAng) * 580,
             radius: 11,
@@ -3047,16 +3230,20 @@ export class ArenaEngine {
           en.secondaryCd = 3.5;
           en.castAnim = 1.0;
           this.sfx.orb();
-          const perp = angToTarget + Math.PI / 2;
-          for (const side of [-1, 1] as const) {
-            const bx = en.x + Math.cos(perp) * side * (en.radius * 0.92);
-            const by = en.y + Math.sin(perp) * side * (en.radius * 0.92);
+          const infHands = getInfiniteEnemyEmitterOrigins(
+            'infected_speakerman',
+            en.x,
+            en.y,
+            en.radius,
+            this.getInfiniteEnemySpriteOpts(en)
+          ).hands;
+          for (const muzzle of infHands) {
             for (const spread of [-0.08, 0.08] as const) {
-              const sAng = Math.atan2(tgt.y - by, tgt.x - bx) + spread;
+              const sAng = Math.atan2(tgt.y - muzzle.y, tgt.x - muzzle.x) + spread;
               this.projectiles.push({
                 fromPlayer: false,
-                x: bx + Math.cos(sAng) * 14,
-                y: by + Math.sin(sAng) * 14,
+                x: muzzle.x + Math.cos(sAng) * 10,
+                y: muzzle.y + Math.sin(sAng) * 10,
                 vx: Math.cos(sAng) * 690,
                 vy: Math.sin(sAng) * 690,
                 radius: 13,
@@ -3095,12 +3282,19 @@ export class ArenaEngine {
         en.specialCd = 3.0;
         en.castAnim = 1.0;
         this.sfx.acid();
+        const mouth = getInfiniteEnemyEmitterOrigins(
+          'skull',
+          en.x,
+          en.y,
+          en.radius,
+          this.getInfiniteEnemySpriteOpts(en)
+        ).mouth;
         for (const spread of [-0.18, 0, 0.18]) {
           const sAng = angToTarget + spread;
           this.projectiles.push({
             fromPlayer: false,
-            x: en.x + Math.cos(sAng) * 20,
-            y: en.y + Math.sin(sAng) * 20,
+            x: mouth.x + Math.cos(sAng) * 8,
+            y: mouth.y + Math.sin(sAng) * 8,
             vx: Math.cos(sAng) * 540,
             vy: Math.sin(sAng) * 540,
             radius: 12,
@@ -3113,16 +3307,24 @@ export class ArenaEngine {
           });
         }
       } else if ((en.type === 'gman4' || en.type === 'scientist' || en.type === 'astrojuggernaut') && en.specialCd <= 0 && dist <= 820) {
+        const em = getInfiniteEnemyEmitterOrigins(
+          en.type,
+          en.x,
+          en.y,
+          en.radius,
+          this.getInfiniteEnemySpriteOpts(en)
+        );
         if (en.type === 'astrojuggernaut') {
           en.specialCd = 4.2;
           en.castAnim = 1.0;
           this.sfx.orb();
+          const cAng = Math.atan2(tgt.y - em.cannon.y, tgt.x - em.cannon.x);
           this.projectiles.push({
             fromPlayer: false,
-            x: en.x + Math.cos(angToTarget) * 28,
-            y: en.y + Math.sin(angToTarget) * 28,
-            vx: Math.cos(angToTarget) * 650,
-            vy: Math.sin(angToTarget) * 650,
+            x: em.cannon.x + Math.cos(cAng) * 12,
+            y: em.cannon.y + Math.sin(cAng) * 12,
+            vx: Math.cos(cAng) * 650,
+            vy: Math.sin(cAng) * 650,
             radius: 22,
             damage: 38,
             knockback: 260,
@@ -3141,12 +3343,14 @@ export class ArenaEngine {
           en.castAnim = 1.0;
           this.sfx.orb();
           const orbCol = en.type === 'scientist' ? '#a3e635' : '#facc15';
+          const origin = en.type === 'scientist' ? em.mouth : em.cannon;
+          const baseAng = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
           for (const spread of [-0.14, 0, 0.14]) {
-            const sAng = angToTarget + spread;
+            const sAng = baseAng + spread;
             this.projectiles.push({
               fromPlayer: false,
-              x: en.x + Math.cos(sAng) * 24,
-              y: en.y + Math.sin(sAng) * 24,
+              x: origin.x + Math.cos(sAng) * 10,
+              y: origin.y + Math.sin(sAng) * 10,
               vx: Math.cos(sAng) * 620,
               vy: Math.sin(sAng) * 620,
               radius: 14,
@@ -3218,6 +3422,13 @@ export class ArenaEngine {
 
   private applyDoomRedScreenDamage(amount: number) {
     if (!this.running || amount <= 0) return;
+    if (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0) {
+      if (this.pScreenImmunityTextCd <= 0) {
+        this.pScreenImmunityTextCd = 1.2;
+        this.spawnFloatingText(this.px, this.py - this.pRadius * this.pScaleMultiplier - 18, '🌑 БЕССМЕРТИЕ (VOID)', '#c084fc', true);
+      }
+      return;
+    }
     if (this.charId === 'gt5') {
       if (this.pScreenImmunityTextCd <= 0) {
         this.pScreenImmunityTextCd = 1.2;
@@ -3236,6 +3447,7 @@ export class ArenaEngine {
       this.pShield -= absorbed;
       remaining -= absorbed;
     }
+    const hpBefore = this.pHp;
     if (remaining > 0) {
       this.pHp = Math.max(0, this.pHp - remaining);
     }
@@ -3268,6 +3480,8 @@ export class ArenaEngine {
       } else {
         this.finishBattle('DEFEAT');
       }
+    } else {
+      this.handleJeffreyDamageTaken(hpBefore - this.pHp);
     }
   }
 
@@ -3288,6 +3502,13 @@ export class ArenaEngine {
       return;
     }
     if (this.isCoopMode && this.coopDowned) return;
+    if (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0) {
+      if (this.pScreenImmunityTextCd <= 0) {
+        this.pScreenImmunityTextCd = 0.8;
+        this.spawnFloatingText(this.px, this.py - this.pRadius * this.pScaleMultiplier - 18, '🌑 БЕССМЕРТИЕ (VOID)', '#c084fc', true);
+      }
+      return;
+    }
     const scaledAmount = this.isCoopMode ? amount * this.coopBossDamageMult : amount;
     let remaining =
       this.charId === 'titan' && this.pTitanBattleMode ? scaledAmount * 0.65 : scaledAmount;
@@ -3302,6 +3523,7 @@ export class ArenaEngine {
         '#38bdf8'
       );
     }
+    const hpBefore = this.pHp;
     if (remaining > 0) {
       this.pHp = Math.max(0, this.pHp - remaining);
       this.spawnFloatingText(
@@ -3334,6 +3556,8 @@ export class ArenaEngine {
       } else {
         this.finishBattle('DEFEAT');
       }
+    } else {
+      this.handleJeffreyDamageTaken(hpBefore - this.pHp);
     }
   }
 
@@ -3424,6 +3648,18 @@ export class ArenaEngine {
     this.eDuchessRingTimer = 0;
     this.eDuchessRingLaserBurstTimer = 0;
     this.eDuchessDashTimer = 0;
+    this.pJeffreyGlitchTimer = 0;
+    this.pJeffreySubtitles = '';
+    this.pJeffreySubtitlesTimer = 0;
+    this.pAstroRedScreenTimer = 0;
+    this.pAstroExecSubtitles = '';
+    this.pAstroExecSubtitlesTimer = 0;
+    this.pJeffreyGlitchTimer = 0;
+    this.pJeffreySubtitles = '';
+    this.pJeffreySubtitlesTimer = 0;
+    this.pAstroRedScreenTimer = 0;
+    this.pAstroExecSubtitles = '';
+    this.pAstroExecSubtitlesTimer = 0;
     this.resetDoomState(false);
     this.sfx.stopTvScreen(0.12);
   }
@@ -3596,13 +3832,50 @@ export class ArenaEngine {
     this.pWmTvRedScreenTimer = 0;
     this.pWmTvRedScreenTick = 0;
     this.pWmTvClawsOut = false;
+    this.pJeffreyDmgTakenAccum = 0;
+    this.pJeffreyGlitchTimer = 0;
+    this.pJeffreyStompTimer = 0;
+    this.pJeffreyStompHit = false;
+    this.pJeffreyClawLasersTimer = 0;
+    this.pJeffreyClawLasersSfx = 0;
+    this.pJeffreyClawExplosionSfx = 0;
+    this.pJeffreyInterfTimer = 0;
+    this.pJeffreyInterfFlickerDone = false;
+    this.pJeffreyInterfStrikeDone = false;
+    this.pJeffreyVoidTimer = 0;
+    this.pJeffreySubtitles = '';
+    this.pJeffreySubtitlesTimer = 0;
+    this.pAstroBlasterAnim = 0;
+    this.pAstroAirShotTimer = 0;
+    this.pAstroAirShotFired = false;
+    this.pAstroSoundBlastTimer = 0;
+    this.pAstroSoundBlastTriggered = false;
+    this.pAstroSoundBlastTick = 0;
+    this.pAstroSoundBlastAngle = 0;
+    this.pAstroSpeakersDetached = false;
+    this.astroSpeakerDrones = [];
+    this.pAstroCoreBeamTimer = 0;
+    this.pAstroCoreBeamSfx = 0;
+    this.pAstroSpearMissingTimer = 0;
+    this.pAstroDropKickTimer = 0;
+    this.pAstroDropKickAngle = 0;
+    this.pAstroDropKickHitDone = false;
+    this.astroExecAllies = [];
+    this.pAstroExecSubtitles = '';
+    this.pAstroExecSubtitlesTimer = 0;
+    this.pAstroReflectActive = false;
+    this.pAstroReflectTimer = 0;
+    this.pAstroRedScreenTimer = 0;
+    this.activeBossAstroDroneTarget = null;
+    this.activeBossAstroExecTarget = null;
     for (const p of this.projectiles) {
-      if (p.uscFrozen) {
+      if (p.uscFrozen || p.astroFrozen) {
         const ang = Math.atan2(p.vy, p.vx) || 0;
         const spd = p.uscOrigSpeed ?? 520;
         p.vx = Math.cos(ang) * spd;
         p.vy = Math.sin(ang) * spd;
         p.uscFrozen = false;
+        p.astroFrozen = false;
       }
     }
     this.beams = this.beams.filter((b) => !b.fromPlayer);
@@ -5718,10 +5991,14 @@ export class ArenaEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.emitHud(true);
   }
 
   public resize(width: number, height: number) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+    const dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25);
     this.canvas.width = Math.max(1, Math.floor(width * dpr));
     this.canvas.height = Math.max(1, Math.floor(height * dpr));
     if (!this.running) {
@@ -6043,6 +6320,36 @@ export class ArenaEngine {
       return;
     }
 
+    if (this.charId === 'astro_speakerman') {
+      if (slot === 4 && this.pAstroSpeakersDetached) {
+        this.recallAstroSpeakers(true);
+        return;
+      }
+      if (slot === 5 && this.pAstroCoreBeamTimer > 0) {
+        this.stopAstroCoreBeam(true);
+        return;
+      }
+      if (slot === 9 && this.pAstroReflectActive) {
+        this.releaseAstroReflect(true);
+        return;
+      }
+    }
+
+    if (this.charId === 'astro_speakerman') {
+      if (slot === 4 && this.pAstroSpeakersDetached) {
+        this.recallAstroSpeakers(true);
+        return;
+      }
+      if (slot === 5 && this.pAstroCoreBeamTimer > 0) {
+        this.stopAstroCoreBeam(true);
+        return;
+      }
+      if (slot === 9 && this.pAstroReflectActive) {
+        this.releaseAstroReflect(true);
+        return;
+      }
+    }
+
     if (slot < 0 || slot >= activeSkills.length) return;
     if (!Number.isFinite(activeCooldowns[slot]) || activeCooldowns[slot] > 0) return;
 
@@ -6098,8 +6405,31 @@ export class ArenaEngine {
       }
     }
 
+    if (this.charId === 'jeffrey') {
+      if (this.pJeffreyInterfTimer > 0 || (slot === 0 && this.pJeffreyStompTimer > 0)) {
+        return;
+      }
+    }
+
+    if (this.charId === 'astro_speakerman') {
+      if (slot === 0 && this.pAstroSpearMissingTimer > 0) {
+        this.spawnFloatingText(this.px, this.py - 64, '🔱 НЕТ КОПЬЯ В РУКАХ!', '#f87171', true);
+        return;
+      }
+      if (slot === 3 && this.pAstroSpeakersDetached) {
+        this.spawnFloatingText(this.px, this.py - 64, '📡 КОЛОНКИ ОТСОЕДИНЕНЫ!', '#f87171', true);
+        return;
+      }
+      if (slot === 3 && this.pAstroSoundBlastTimer > 0) return;
+      if (slot === 8 && this.astroExecAllies.filter((e) => e.hp > 0 && e.phase !== 'leaving').length >= 2) {
+        this.spawnFloatingText(this.px, this.py - 64, '⚔️ МАКСИМУМ 2 ПАЛАЧА!', '#fca5a5', true);
+        return;
+      }
+      if (this.pAstroDropKickTimer > 0 || this.pAstroAirShotTimer > 0) return;
+    }
+
     const skill = activeSkills[slot];
-    // For Upgrade Titan Speaker Man Core Laser & Injured Titan TV Man Absorption & G-T 5.0 toggles: cooldown starts on deactivate/throw
+    // For Upgrade Titan Speaker Man Core Laser & Injured Titan TV Man Absorption & G-T 5.0 / Astro Titan Speaker Man toggles: cooldown starts on deactivate/throw
     if (this.charId === 'brute' && slot === 4) {
       activeCooldowns[4] = Infinity;
     } else if (
@@ -6110,7 +6440,8 @@ export class ArenaEngine {
       !(this.charId === 'mafia' && (slot === 1 || slot === 4)) &&
       !(this.charId === 'upgrade_scientist' && (slot === 1 || slot === 2)) &&
       !(this.charId === 'gt5' && !this.pGt5BattleMode && (slot === 3 || slot === 5)) &&
-      !(this.charId === 'gt5' && this.pGt5BattleMode && (slot === 2 || slot === 3))
+      !(this.charId === 'gt5' && this.pGt5BattleMode && (slot === 2 || slot === 3)) &&
+      !(this.charId === 'astro_speakerman' && (slot === 4 || slot === 5 || slot === 9))
     ) {
       let effectiveCd = skill.cooldown;
       if (
@@ -6301,7 +6632,7 @@ export class ArenaEngine {
       } else if (slot === 1) {
         // Core Laser - 35/0.5 sec урона в течении 5 секунд [во время атаки им ты замедлен, кд 10сек]
         this.sfx.laser(1.1);
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'core_laser';
         this.pCastAnim = 1;
         this.pCoreLaserSlowTimer = 5.0;
         this.spawnSustainedBeam({
@@ -6411,14 +6742,12 @@ export class ArenaEngine {
         this.pExecScytheFlightState = 'flying';
         this.pExecScytheSpinTimer = 0;
         this.cooldowns[0] = Math.min(this.cooldowns[0], 0.15);
-        const hands = getHeroHandWorldPositions(
-          this.charId,
+        const origin = getExecutionerScytheWorldPos(
           this.px,
           this.py,
           this.pRadius,
           this.getPlayerSpriteOpts()
         );
-        const origin = hands[0] ?? core;
         const scytheAngle = this.autoAim ? Math.atan2(nearest.y - origin.y, nearest.x - origin.x) : aimAngle;
         this.pushPlayerProjectile({
           fromPlayer: true,
@@ -6620,7 +6949,7 @@ export class ArenaEngine {
           // Лазер Ядра - 100/0.5с × 2.5с, стоп оба [кд 5с] -> далее Орб
           this.pTvmanCoreNext = 'orb';
           this.pTvmanCoreLaserTimer = 2.5;
-          this.pAttackKind = 'lasers';
+          this.pAttackKind = 'tv_core_laser';
           this.pCastAnim = 1;
           this.sfx.laser(2.5);
           this.spawnSustainedBeam({
@@ -6762,7 +7091,7 @@ export class ArenaEngine {
       } else if (slot === 1) {
         // Выстрел с пушки (красный орб из левой пушки) - 300 урона [кд 13с]
         this.sfx.orb();
-        this.pAttackKind = 'orbs';
+        this.pAttackKind = 'injured_cannon_shot';
         this.pCastAnim = 1;
         const hands = getHeroHandWorldPositions(
           this.charId,
@@ -6800,7 +7129,7 @@ export class ArenaEngine {
       } else if (slot === 3) {
         // Лазер Ядра [кд 15с]
         this.pTvmanCoreLaserTimer = 2.5;
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'injured_core_laser';
         this.pCastAnim = 1;
         this.sfx.laser(2.5);
         this.spawnSustainedBeam({
@@ -6840,7 +7169,7 @@ export class ArenaEngine {
         // Лазер клешни + плечные лазеры (вкл/выкл, 7/0.1с суммарно = 3 + 2 + 2, -30% врагу, -50% себе) [кд 2с]
         this.pInjuredTitanDualLaserActive = true;
         this.pInjuredTitanDualLaserSfxTimer = 0.9;
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'injured_titan_dual_laser';
         this.pCastAnim = 1;
         this.sfx.laser(1.0);
         // Main claw laser (3 / 0.1s)
@@ -7108,7 +7437,7 @@ export class ArenaEngine {
         // Лазер Ядра - 40 дпс бесконечно, -50% скорости, выкл в любой момент [кд 5с]
         this.pSpeakerCoreLaserActive = true;
         this.pSpeakerCoreLaserSfxTimer = 0.9;
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'utsm_core_laser';
         this.pCastAnim = 1;
         this.sfx.laser(1.0);
         this.spawnSustainedBeam({
@@ -7269,7 +7598,7 @@ export class ArenaEngine {
         this.pInjuredSpeakerCoreActive = true;
         this.pInjuredSpeakerCoreTimer = 5.0;
         this.pInjuredSpeakerCoreSfxTimer = 0.85;
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'injured_speakerman_core_laser';
         this.pCastAnim = 1;
         this.sfx.laser(1.1);
         this.spawnSustainedBeam({
@@ -8128,7 +8457,7 @@ export class ArenaEngine {
           this.pGt5LaserMode = 'normal';
           this.pGt5LaserTimer = 15.0;
           this.pGt5LaserSfxTimer = 0.65;
-          this.pAttackKind = 'lasers';
+          this.pAttackKind = this.pGt5ArmsDetached ? 'gt5_battle_lasers' : 'gt5_lasers';
           this.pCastAnim = 1;
           this.sfx.laser(1.2);
           const emitterIndices = this.pGt5ArmsDetached ? ([2, 3] as const) : ([0, 1, 2, 3] as const);
@@ -8282,7 +8611,7 @@ export class ArenaEngine {
           this.pGt5LaserMode = 'battle';
           this.pGt5LaserTimer = 15.0;
           this.pGt5LaserSfxTimer = 0.65;
-          this.pAttackKind = 'lasers';
+          this.pAttackKind = 'gt5_battle_lasers';
           this.pCastAnim = 1;
           this.sfx.laser(1.1);
           for (const emitterIndex of [2, 3] as const) {
@@ -8574,10 +8903,14 @@ export class ArenaEngine {
         this.pAttackKind = 'wm_tv_claws';
         this.pCastAnim = 0.85;
         this.sfx.dash();
-        const clawOrigin = {
-          x: this.px + Math.cos(aimAngle) * (this.pRadius * 0.4),
-          y: this.py - this.pRadius * 0.65 + Math.sin(aimAngle) * (this.pRadius * 0.4),
-        };
+        const dorsalClaws = getHeroLaserWorldOrigins(
+          'watchman_tvman',
+          this.px,
+          this.py,
+          this.pRadius * this.pScaleMultiplier,
+          this.getPlayerSpriteOpts()
+        );
+        const clawOrigin = dorsalClaws[1] ?? dorsalClaws[0];
         const clawAng = this.autoAim ? Math.atan2(nearest.y - clawOrigin.y, nearest.x - clawOrigin.x) : aimAngle;
         this.pushPlayerProjectile({
           fromPlayer: true,
@@ -8615,6 +8948,284 @@ export class ArenaEngine {
         });
         this.spawnBurst(core.x, core.y, '#4ade80', 14);
         this.spawnFloatingText(this.px, this.py - 60, '🛡️ ПОГЛОЩЕНИЕ ЯДРОМ (4.5с)!', '#4ade80', true);
+      }
+    } else if (this.charId === 'jeffrey') {
+      if (slot === 0) {
+        // Стомп — 2с зарядка ноги, затем 700 урона по площади (кд 5с)
+        this.pJeffreyStompTimer = 2.0;
+        this.pJeffreyStompHit = false;
+        this.pAttackKind = 'jeffrey_stomp';
+        this.pCastAnim = 0.8;
+        this.sfx.dash();
+        this.spawnFloatingText(this.px, this.py - 84, '🦶 ЗАРЯД СТОМПА (2с)...', '#d8b4fe', true);
+      } else if (slot === 1) {
+        // Лазеры Клешней — 2 фиолетовых лазера по 200 дпс (всего 400 дпс) 3с со взрывами (кд 6с)
+        this.pJeffreyClawLasersTimer = 3.0;
+        this.pJeffreyClawLasersSfx = 0.85;
+        this.pJeffreyClawExplosionSfx = 0;
+        this.pAttackKind = 'jeffrey_claw_lasers';
+        this.pCastAnim = 1;
+        this.sfx.laser(0.95);
+        for (const emitterIndex of [0, 1] as const) {
+          this.spawnSustainedBeam({
+            fromPlayer: true,
+            emitterIndex,
+            getOrigin: () =>
+              getHeroLaserWorldOrigins(
+                'jeffrey',
+                this.px,
+                this.py,
+                this.pRadius * this.pScaleMultiplier,
+                this.getPlayerSpriteOpts()
+              )[emitterIndex] ?? this.getPlayerCorePos(),
+            angle: aimAngle,
+            length: 1120,
+            width: 24,
+            color: '#c084fc',
+            followOwnerAim: true,
+            trackRate: 0,
+            duration: 3.0,
+            ticks: 30,
+            damagePerTick: 20, // 20 dmg * 10 ticks/s = 200 DPS each claw -> 400 DPS total
+            knockbackPerTick: 16,
+            tag: 'jeffrey_claw_laser',
+          });
+        }
+        this.spawnFloatingText(this.px, this.py - 84, '🟣 ЛАЗЕРЫ КЛЕШНЕЙ (400 ДПС)!', '#e879f9', true);
+      } else if (slot === 2) {
+        // Помехи — экран мерцает, телепорт в Чёрное Измерение на 15с, субтитры и удар 2 руками 2000 урона (кд 30с)
+        this.pJeffreyInterfTimer = 2.8;
+        this.pJeffreyInterfFlickerDone = false;
+        this.pJeffreyInterfStrikeDone = false;
+        this.pJeffreyGlitchTimer = 1.0;
+        this.pJeffreySubtitles =
+          "WHO'S MAD DOG IS OFF THE LEASH? THIS IS MY RESIDENCE. MY UNIVERSE. I AM GOD HERE!";
+        this.pJeffreySubtitlesTimer = 5.0;
+        this.pAttackKind = 'jeffrey_interference';
+        this.pCastAnim = 1;
+        this.sfx.dash();
+        this.screenShake = Math.min(18, this.screenShake + 10);
+      }
+    } else if (this.charId === 'astro_speakerman') {
+      const xp = getCharacterMasteryXp('astro_speakerman', this.charMastery);
+      const blasterOrbDmg = hasMasteryPerk('astro_speakerman', xp, 500) ? 950 : 750;
+      if (slot === 0) {
+        // Копьё — ближний удар 95 урона (кд 1.6с)
+        this.pAttackKind = 'astro_spear';
+        this.pSwing = 1;
+        this.sfx.hammerHit();
+        this.spawnMeleeSlash(aimAngle, 185, '#ef4444', 95, 360, true);
+      } else if (slot === 1) {
+        // Бластер — медленный красный орб 750 (950 на M500) урона, красный экран + тряска 2с при попадании
+        this.pAstroBlasterAnim = 1;
+        this.pAttackKind = 'astro_blaster';
+        this.pCastAnim = 1;
+        this.sfx.orb();
+        const origins = getHeroLaserWorldOrigins(
+          'astro_speakerman',
+          this.px,
+          this.py,
+          this.pRadius * this.pScaleMultiplier,
+          this.getPlayerSpriteOpts()
+        );
+        const muzzle = origins[0] ?? this.getPlayerCorePos();
+        const shotAng = this.autoAim ? Math.atan2(nearest.y - muzzle.y, nearest.x - muzzle.x) : aimAngle;
+        this.pushPlayerProjectile({
+          fromPlayer: true,
+          x: muzzle.x + Math.cos(shotAng) * 18,
+          y: muzzle.y + Math.sin(shotAng) * 18,
+          vx: Math.cos(shotAng) * 440,
+          vy: Math.sin(shotAng) * 440,
+          radius: 26,
+          damage: blasterOrbDmg,
+          knockback: 460,
+          color: '#ef4444',
+          coreColor: '#fee2e2',
+          life: 3.4,
+          splashRadius: 120,
+          kind: 'orb',
+          astroRedScreenOnHit: true,
+        });
+        this.spawnBurst(muzzle.x, muzzle.y, '#ef4444', 14);
+        this.spawnFloatingText(this.px, this.py - 74, `🔴 КРАСНЫЙ ОРБ (${blasterOrbDmg})!`, '#f87171', true);
+      } else if (slot === 2) {
+        // Выстрел в воздухе — раскручиваешь катушку, вылетаешь и стреляешь орбом; враги не двигаются
+        this.pAstroAirShotTimer = 1.65;
+        this.pAstroAirShotFired = false;
+        this.pAttackKind = 'astro_air_shot';
+        this.pCastAnim = 1;
+        this.sfx.utsmJetpack();
+        this.spawnBurst(this.px, this.py, '#ef4444', 18);
+        this.spawnFloatingText(this.px, this.py - 84, '🌀 ВЗЛЁТ С КАТУШКОЙ!', '#f87171', true);
+        if (this.isPvpMode) {
+          this.onPvpEvent?.({
+            kind: 'pvp_slow',
+            factor: 0,
+            duration: 1.65,
+          });
+        }
+      } else if (slot === 3) {
+        // Колонки — звуковой крик как перегруженный ×1.5 урона (69 за тик 0.2с = 345 дпс)
+        this.pAstroSoundBlastTimer = 2.86;
+        this.pAstroSoundBlastTriggered = false;
+        this.pAstroSoundBlastTick = 0;
+        this.pAstroSoundBlastAngle = aimAngle;
+        this.pAngle = aimAngle;
+        this.pAttackKind = 'astro_speakers';
+        this.pCastAnim = 1;
+        this.sfx.dash();
+        this.spawnBurst(this.px, this.py, '#ef4444', 14);
+      } else if (slot === 4) {
+        // Отсоединить колонки — 2 дрона по 100 ХП, каждый орёт по 80 дпс (кд 20с при возврате/смерти)
+        this.pAstroSpeakersDetached = true;
+        this.pAstroSoundBlastTimer = 0;
+        const perp = aimAngle + Math.PI * 0.5;
+        this.astroSpeakerDrones = (['left', 'right'] as const).map((side) => {
+          const sign = side === 'left' ? -1 : 1;
+          return {
+            id: this.nextAstroSpeakerDroneId++,
+            side,
+            x: this.px + Math.cos(perp) * 46 * sign,
+            y: this.py + Math.sin(perp) * 46 * sign,
+            vx: 0,
+            vy: 0,
+            hp: 100,
+            maxHp: 100,
+            radius: 28,
+            angle: aimAngle,
+            hitFlash: 0,
+            tickTimer: 0.1,
+            sfxTimer: 0.2,
+            firing: false,
+            aimX: this.px + Math.cos(aimAngle) * 200,
+            aimY: this.py + Math.sin(aimAngle) * 200,
+          };
+        });
+        this.pAttackKind = 'astro_detach_speakers';
+        this.pCastAnim = 0.7;
+        this.sfx.dash();
+        this.spawnBurst(this.px, this.py, '#ef4444', 16);
+        this.spawnFloatingText(this.px, this.py - 84, '📡 КОЛОНКИ ОТСОЕДИНЕНЫ!', '#f87171', true);
+      } else if (slot === 5) {
+        // Ядро — 100 дпс до 6с, можно выключить в любой момент (кд 15с при выключении)
+        this.pAstroCoreBeamTimer = 6.0;
+        this.pAstroCoreBeamSfx = 0.85;
+        this.pAttackKind = 'astro_core';
+        this.pCastAnim = 1;
+        this.sfx.laser(0.8);
+        this.spawnSustainedBeam({
+          fromPlayer: true,
+          emitterIndex: 0,
+          getOrigin: () => this.getPlayerCorePos(),
+          angle: aimAngle,
+          length: 1120,
+          width: 28,
+          color: '#ef4444',
+          followOwnerAim: true,
+          trackRate: 0,
+          duration: 6.0,
+          ticks: 60,
+          damagePerTick: 10, // 10 dmg / 0.1s = 100 DPS
+          knockbackPerTick: 18,
+          tag: 'astro_core',
+        });
+        this.spawnFloatingText(this.px, this.py - 78, '💥 ЯДРО (100 ДПС, ВЫКЛ C/6)!', '#f87171', true);
+      } else if (slot === 6) {
+        // Бросок копья — 100% попадание 300 урона, 3с без копья в руках (кд 6с)
+        this.pAstroSpearMissingTimer = 3.0;
+        this.pAttackKind = 'astro_spear_throw';
+        this.pSwing = 1;
+        this.sfx.dash();
+        const hands = getHeroHandWorldPositions(
+          'astro_speakerman',
+          this.px,
+          this.py,
+          this.pRadius * this.pScaleMultiplier,
+          this.getPlayerSpriteOpts()
+        );
+        const launchPos = hands[1] ?? { x: this.px, y: this.py };
+        const throwAng = Math.atan2(nearest.y - launchPos.y, nearest.x - launchPos.x);
+        this.pushPlayerProjectile({
+          fromPlayer: true,
+          x: launchPos.x + Math.cos(throwAng) * 16,
+          y: launchPos.y + Math.sin(throwAng) * 16,
+          vx: Math.cos(throwAng) * 1150,
+          vy: Math.sin(throwAng) * 1150,
+          radius: 20,
+          damage: 300,
+          knockback: 380,
+          color: '#ef4444',
+          coreColor: '#ffffff',
+          life: 8.0,
+          kind: 'spear',
+          homing: true,
+          targetKey: nearest?.key,
+          uncatchableByDetainer: true,
+        });
+        this.spawnBurst(launchPos.x, launchPos.y, '#ef4444', 12);
+        this.spawnFloatingText(this.px, this.py - 76, '🔱 БРОСОК КОПЬЯ (300)!', '#f87171', true);
+      } else if (slot === 7) {
+        // Дроп кик — отлёт назад + рывок ногой: 150 урона + откидывание + стан 2с (кд 10с)
+        this.pAstroDropKickTimer = 0.72;
+        this.pAstroDropKickAngle = aimAngle;
+        this.pAstroDropKickHitDone = false;
+        this.pAttackKind = 'astro_drop_kick';
+        this.pSwing = 1;
+        this.sfx.dash();
+        this.spawnFloatingText(this.px, this.py - 76, '🦵 ДРОП КИК!', '#fb923c', true);
+      } else if (slot === 8) {
+        // Палач — спавнит 1 палача (250 ХП; на M1000 — 2 палача по 350 ХП), крест, лазер вверх, хил 10/с 15с
+        const hasM1000 = hasMasteryPerk('astro_speakerman', xp, 1000);
+        const activeExecs = this.astroExecAllies.filter((e) => e.hp > 0 && e.phase !== 'leaving').length;
+        const maxSpawn = Math.max(0, 2 - activeExecs);
+        const spawnCount = Math.min(maxSpawn, hasM1000 ? 2 : 1);
+        const execHp = hasM1000 ? 350 : 250;
+        for (let i = 0; i < spawnCount; i++) {
+          const sideSign = i === 0 ? -1 : 1;
+          const sx = Math.max(80, Math.min(ARENA_W - 80, this.px + sideSign * 115));
+          const sy = Math.max(80, Math.min(ARENA_H - 80, this.py - 32));
+          this.astroExecAllies.push({
+            id: this.nextAstroExecId++,
+            x: sx,
+            y: sy,
+            vx: 0,
+            vy: 0,
+            hp: execHp,
+            maxHp: execHp,
+            radius: 44,
+            angle: aimAngle,
+            walkPhase: 0,
+            hitFlash: 0,
+            phase: 'entering',
+            phaseTimer: 0.45,
+            crossX: sx,
+            crossY: sy + 18,
+            healTick: 0.5,
+            healToastTick: 0,
+          });
+          this.spawnBurst(sx, sy, '#e11d48', 18);
+        }
+        this.pAstroExecSubtitles = 'No more hiding! All invaders will be executed';
+        this.pAstroExecSubtitlesTimer = 4.2;
+        this.pAttackKind = 'astro_executioner';
+        this.pCastAnim = 0.85;
+        this.sfx.teleport();
+        this.spawnFloatingText(
+          this.px,
+          this.py - 84,
+          spawnCount > 1 ? `⚔️ 2 ПАЛАЧА (${execHp} ХП)!` : `⚔️ ПАЛАЧ ПРИЗВАН (${execHp} ХП)!`,
+          '#fb7185',
+          true
+        );
+      } else if (slot === 9) {
+        // Отражение — -35% скорости, ловит вражеские атаки и возвращает обратно (кд 6с при отпускании)
+        this.pAstroReflectActive = true;
+        this.pAstroReflectTimer = 5.0;
+        this.pAttackKind = 'astro_reflect';
+        this.pCastAnim = 0.8;
+        this.sfx.shield();
+        this.spawnBurst(this.px, this.py, '#fda4af', 14);
+        this.spawnFloatingText(this.px, this.py - 78, '🛡️ ОТРАЖЕНИЕ АКТИВНО (0/V ВЕРНУТЬ)', '#fda4af', true);
       }
     }
 
@@ -9169,9 +9780,442 @@ export class ArenaEngine {
     }
   }
 
+  private handleJeffreyDamageTaken(dmgTaken: number) {
+    if (this.charId !== 'jeffrey' || dmgTaken <= 0 || this.pHp <= 0) return;
+    this.pJeffreyDmgTakenAccum += dmgTaken;
+    while (this.pJeffreyDmgTakenAccum >= 1000) {
+      this.pJeffreyDmgTakenAccum -= 1000;
+      this.triggerJeffreyPassiveShock();
+    }
+  }
+
+  private triggerJeffreyPassiveShock() {
+    this.pJeffreyGlitchTimer = Math.max(this.pJeffreyGlitchTimer, 1.0);
+    this.sfx.explosion(0.42);
+    this.screenShake = Math.min(22, this.screenShake + 14);
+    this.shockwaves.push({
+      x: this.px,
+      y: this.py,
+      radius: 24,
+      maxRadius: 420,
+      color: '#c084fc',
+      life: 0.42,
+      maxLife: 0.42,
+    });
+    this.spawnFloatingText(this.px, this.py - 88, '⚡ ПОМЕХИ! ОТДАЧА (-100)', '#e879f9', true);
+
+    for (const t of this.getLivingTargets()) {
+      const ang = Math.atan2(t.y - this.py, t.x - this.px);
+      const pad = t.radius + 95;
+      const oppX = Math.max(pad, Math.min(ARENA_W - pad, t.x < ARENA_W * 0.5 ? ARENA_W - pad : pad));
+      const oppY = Math.max(pad, Math.min(ARENA_H - pad, ARENA_H - t.y));
+      this.spawnBurst(t.x, t.y, '#c084fc', 16);
+      if (!this.isPvpMode) {
+        if (t.key === 'main') {
+          this.ex = oppX;
+          this.ey = oppY;
+          this.evx = Math.cos(ang) * 420;
+          this.evy = Math.sin(ang) * 420;
+        } else if (t.key === 'ally') {
+          this.allyEx = oppX;
+          this.allyEy = oppY;
+          this.allyVx = Math.cos(ang) * 420;
+          this.allyVy = Math.sin(ang) * 420;
+        } else if (t.key.startsWith('inf:')) {
+          const en = this.infiniteEnemies.find((e) => e.id === t.key.slice(4));
+          if (en) {
+            en.x = oppX;
+            en.y = oppY;
+          }
+        }
+      }
+      this.spawnBurst(oppX, oppY, '#a855f7', 16);
+      this.damageTarget(
+        t.key,
+        100,
+        Math.cos(ang) * 520,
+        Math.sin(ang) * 520,
+        '#c084fc',
+        false,
+        { bypassJeffreyVoidMult: true }
+      );
+    }
+  }
+
+  private stopAstroCoreBeam(startCooldown: boolean) {
+    if (this.pAstroCoreBeamTimer <= 0 && !this.beams.some((b) => b.tag === 'astro_core')) return;
+    this.pAstroCoreBeamTimer = 0;
+    this.pAstroCoreBeamSfx = 0;
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      if (this.beams[i].tag === 'astro_core') {
+        this.beams.splice(i, 1);
+      }
+    }
+    if (startCooldown) {
+      const skills = this.getActiveSkillsForPlayer();
+      if (skills[5]) {
+        this.cooldowns[5] = skills[5].cooldown;
+      }
+      this.spawnFloatingText(this.px, this.py - 74, '💥 ЯДРО ВЫКЛ', '#f87171');
+    }
+    this.emitHud();
+  }
+
+  private recallAstroSpeakers(startCooldown: boolean) {
+    if (!this.pAstroSpeakersDetached && this.astroSpeakerDrones.length === 0) return;
+    this.pAstroSpeakersDetached = false;
+    this.astroSpeakerDrones = [];
+    this.activeBossAstroDroneTarget = null;
+    if (startCooldown) {
+      const skills = this.getActiveSkillsForPlayer();
+      if (skills[4]) {
+        this.cooldowns[4] = skills[4].cooldown;
+      }
+    }
+    this.sfx.shield();
+    this.spawnBurst(this.px, this.py, '#ef4444', 14);
+    this.spawnFloatingText(this.px, this.py - 84, '📡 КОЛОНКИ ВЕРНУЛИСЬ!', '#f87171', true);
+    this.emitHud();
+  }
+
+  private damageAstroSpeakerDrone(drone: AstroSpeakerDrone, amount: number, kbx: number, kby: number) {
+    if (drone.hp <= 0 || amount <= 0) return;
+    drone.hp = Math.max(0, drone.hp - amount);
+    drone.vx += kbx;
+    drone.vy += kby;
+    drone.hitFlash = 0.14;
+    this.sfx.hit();
+    this.spawnBurst(drone.x, drone.y, '#ef4444', 7);
+    this.spawnFloatingText(
+      drone.x + (Math.random() - 0.5) * 18,
+      drone.y - drone.radius - 10,
+      `-${Math.round(amount)}`,
+      '#f87171'
+    );
+    if (drone.hp <= 0) {
+      this.sfx.explosion(0.24);
+      this.spawnBurst(drone.x, drone.y, '#ef4444', 18);
+      this.spawnFloatingText(drone.x, drone.y - 40, '📡 КОЛОНКА СЛОМАНА!', '#f87171', true);
+      if (this.activeBossAstroDroneTarget === drone) {
+        this.activeBossAstroDroneTarget = null;
+      }
+      const idx = this.astroSpeakerDrones.indexOf(drone);
+      if (idx !== -1) this.astroSpeakerDrones.splice(idx, 1);
+      if (this.astroSpeakerDrones.length === 0 && this.pAstroSpeakersDetached) {
+        this.pAstroSpeakersDetached = false;
+        const skills = this.getActiveSkillsForPlayer();
+        if (skills[4]) {
+          this.cooldowns[4] = skills[4].cooldown;
+        }
+        this.spawnFloatingText(this.px, this.py - 84, '📡 ВСЕ КОЛОНКИ УНИЧТОЖЕНЫ!', '#f87171', true);
+      }
+      this.emitHud();
+    }
+  }
+
+  private updateAstroSpeakerDrones(dt: number) {
+    if (!this.pAstroSpeakersDetached) return;
+    if (this.astroSpeakerDrones.length === 0) {
+      this.recallAstroSpeakers(true);
+      return;
+    }
+    const targets = this.getLivingTargets();
+    const isTargetCharmed = (k: TargetKey) =>
+      k === 'main' ? this.eCharmedTimer > 0 : k === 'ally' ? this.allyCharmedTimer > 0 : false;
+    const damp = Math.pow(0.002, dt);
+
+    for (const d of this.astroSpeakerDrones) {
+      d.hitFlash = Math.max(0, d.hitFlash - dt);
+      d.firing = false;
+      let best: EnemyTarget | null = null;
+      let bestDist = Infinity;
+      for (const t of targets) {
+        if (isTargetCharmed(t.key)) continue;
+        const dist = Math.hypot(t.x - d.x, t.y - d.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = t;
+        }
+      }
+      if (best) {
+        const angToTarget = Math.atan2(best.y - d.y, best.x - d.x);
+        d.angle = angToTarget;
+        const sideOffset = d.side === 'left' ? -0.48 : 0.48;
+        const desiredDist = best.radius + d.radius + 145;
+        const destX = best.x - Math.cos(angToTarget + sideOffset) * desiredDist;
+        const destY = best.y - Math.sin(angToTarget + sideOffset) * desiredDist;
+        const moveDx = destX - d.x;
+        const moveDy = destY - d.y;
+        const moveD = Math.hypot(moveDx, moveDy);
+        if (moveD > 14) {
+          const stepSpd = Math.min(470, moveD * 4.3);
+          d.x += (moveDx / moveD) * stepSpd * dt;
+          d.y += (moveDy / moveD) * stepSpd * dt;
+        }
+        if (bestDist <= 680) {
+          d.firing = true;
+          d.aimX = best.x;
+          d.aimY = best.y;
+          d.tickTimer -= dt;
+          d.sfxTimer -= dt;
+          if (d.sfxTimer <= 0) {
+            d.sfxTimer = 0.95;
+            this.sfx.speakerWave();
+          }
+          if (d.tickTimer <= 0) {
+            d.tickTimer = 0.125; // 10 dmg every 0.125s = exact 80 DPS per speaker
+            this.damageTarget(best.key, 10, 0, 0, '#ef4444');
+          }
+        }
+      } else {
+        const orbitAng = this.time * 2.5 + (d.side === 'left' ? Math.PI * 0.75 : -Math.PI * 0.75);
+        const destX = this.px + Math.cos(orbitAng) * 95;
+        const destY = this.py + Math.sin(orbitAng) * 95;
+        d.x += (destX - d.x) * Math.min(1, dt * 6);
+        d.y += (destY - d.y) * Math.min(1, dt * 6);
+        d.angle = this.pAngle;
+      }
+
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vx *= damp;
+      d.vy *= damp;
+      if (this.isInfiniteMode) {
+        const res = this.resolveBuildingCollisions(d.x, d.y, d.radius);
+        d.x = res.x;
+        d.y = res.y;
+      }
+      const pad = d.radius + 20;
+      d.x = Math.max(pad, Math.min(ARENA_W - pad, d.x));
+      d.y = Math.max(pad, Math.min(ARENA_H - pad, d.y));
+    }
+  }
+
+  private damageAstroExecAlly(exAlly: AstroExecutionerAlly, amount: number, kbx: number, kby: number) {
+    if (exAlly.hp <= 0 || amount <= 0) return;
+    exAlly.hp = Math.max(0, exAlly.hp - amount);
+    const kbMult = exAlly.phase === 'planted' ? 0.2 : 0.7;
+    exAlly.vx += kbx * kbMult;
+    exAlly.vy += kby * kbMult;
+    exAlly.hitFlash = 0.14;
+    this.sfx.hit();
+    this.spawnBurst(exAlly.x, exAlly.y, '#fb7185', 8);
+    this.spawnFloatingText(
+      exAlly.x + (Math.random() - 0.5) * 20,
+      exAlly.y - exAlly.radius - 12,
+      `-${Math.round(amount)}`,
+      '#fda4af',
+      amount >= 100
+    );
+    if (exAlly.hp <= 0) {
+      this.sfx.explosion(0.32);
+      this.spawnBurst(exAlly.x, exAlly.y, '#e11d48', 24);
+      this.spawnFloatingText(exAlly.x, exAlly.y - 48, '💀 ПАЛАЧ ПОГИБ!', '#f87171', true);
+      if (this.activeBossAstroExecTarget === exAlly) {
+        this.activeBossAstroExecTarget = null;
+      }
+      const idx = this.astroExecAllies.indexOf(exAlly);
+      if (idx !== -1) this.astroExecAllies.splice(idx, 1);
+      this.emitHud();
+    }
+  }
+
+  private updateAstroExecAllies(dt: number) {
+    if (this.astroExecAllies.length === 0) return;
+    const damp = Math.pow(0.002, dt);
+
+    for (let i = this.astroExecAllies.length - 1; i >= 0; i--) {
+      const exAlly = this.astroExecAllies[i];
+      if (!exAlly || exAlly.hp <= 0) continue;
+      exAlly.hitFlash = Math.max(0, exAlly.hitFlash - dt);
+
+      if (exAlly.phase === 'entering') {
+        exAlly.phaseTimer -= dt;
+        const sideSign = exAlly.id % 2 === 1 ? -1 : 1;
+        const destX = Math.max(85, Math.min(ARENA_W - 85, this.px + sideSign * 115));
+        const destY = Math.max(85, Math.min(ARENA_H - 85, this.py + 20));
+        const dx = destX - exAlly.x;
+        const dy = destY - exAlly.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 14) {
+          exAlly.x += (dx / dist) * 320 * dt;
+          exAlly.y += (dy / dist) * 320 * dt;
+          exAlly.angle = Math.atan2(dy, dx);
+          exAlly.walkPhase += dt * 12;
+        }
+        if (exAlly.phaseTimer <= 0 || dist <= 18) {
+          exAlly.phase = 'planted';
+          exAlly.phaseTimer = 15.0;
+          exAlly.crossX = exAlly.x;
+          exAlly.crossY = exAlly.y + 18;
+          exAlly.healTick = 0.5;
+          exAlly.healToastTick = 0;
+          this.sfx.hammerHit();
+          this.sfx.laser(0.95);
+          this.spawnBurst(exAlly.crossX, exAlly.crossY, '#ef4444', 18);
+          this.shockwaves.push({
+            x: exAlly.crossX,
+            y: exAlly.crossY,
+            radius: 16,
+            maxRadius: 145,
+            color: '#ef4444',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+        }
+      } else if (exAlly.phase === 'planted') {
+        exAlly.phaseTimer -= dt;
+        exAlly.crossX = exAlly.x;
+        exAlly.crossY = exAlly.y + 18;
+        if (Math.random() < 0.55) {
+          this.addParticle({
+            x: exAlly.crossX + (Math.random() - 0.5) * 28,
+            y: exAlly.crossY - Math.random() * 140,
+            vx: (Math.random() - 0.5) * 24,
+            vy: -420 - Math.random() * 180,
+            size: 4.5,
+            color: Math.random() > 0.35 ? '#ef4444' : '#fecaca',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+        exAlly.healTick -= dt;
+        exAlly.healToastTick -= dt;
+        if (exAlly.healTick <= 0) {
+          exAlly.healTick += 0.5; // 5 HP / 0.5s = 10 HP/s
+          if (this.pHp > 0) {
+            const gained = Math.min(5, Math.max(0, this.pMaxHp - this.pHp));
+            this.pHp = Math.min(this.pMaxHp, this.pHp + 5);
+            if (gained > 0 && exAlly.healToastTick <= 0) {
+              exAlly.healToastTick = 1.0;
+              this.spawnFloatingText(this.px, this.py - this.pRadius - 24, '+10 💚', '#4ade80');
+            }
+          }
+        }
+        if (exAlly.phaseTimer <= 0) {
+          exAlly.phase = 'leaving';
+          exAlly.phaseTimer = 1.15;
+          this.sfx.dash();
+          this.spawnFloatingText(exAlly.x, exAlly.y - 68, '⚔️ ПАЛАЧ УЛЕТАЕТ!', '#fca5a5');
+        }
+      } else {
+        exAlly.phaseTimer -= dt;
+        exAlly.y -= 780 * dt;
+        exAlly.angle = -Math.PI * 0.5;
+        exAlly.walkPhase += dt * 16;
+        if (Math.random() < 0.75) {
+          this.addParticle({
+            x: exAlly.x + (Math.random() - 0.5) * 24,
+            y: exAlly.y + 22,
+            vx: (Math.random() - 0.5) * 60,
+            vy: 160 + Math.random() * 90,
+            size: 5,
+            color: '#ef4444',
+            life: 0.26,
+            maxLife: 0.26,
+          });
+        }
+        if (exAlly.phaseTimer <= 0 || exAlly.y < -120) {
+          if (this.activeBossAstroExecTarget === exAlly) {
+            this.activeBossAstroExecTarget = null;
+          }
+          this.astroExecAllies.splice(i, 1);
+          this.emitHud();
+          continue;
+        }
+      }
+
+      if (exAlly.phase !== 'leaving') {
+        exAlly.x += exAlly.vx * dt;
+        exAlly.y += exAlly.vy * dt;
+        exAlly.vx *= damp;
+        exAlly.vy *= damp;
+        if (this.isInfiniteMode) {
+          const res = this.resolveBuildingCollisions(exAlly.x, exAlly.y, exAlly.radius);
+          exAlly.x = res.x;
+          exAlly.y = res.y;
+        }
+        const pad = exAlly.radius + 24;
+        exAlly.x = Math.max(pad, Math.min(ARENA_W - pad, exAlly.x));
+        exAlly.y = Math.max(pad, Math.min(ARENA_H - pad, exAlly.y));
+      }
+    }
+  }
+
+  private releaseAstroReflect(startCooldown: boolean) {
+    let reflectedCount = 0;
+    const targets = this.getLivingTargets();
+    const nearest = targets.length > 0 ? this.getNearestLivingTarget() : null;
+    for (const p of this.projectiles) {
+      if (!p.astroFrozen) continue;
+      p.astroFrozen = false;
+      p.fromPlayer = true;
+      const retAng = nearest
+        ? Math.atan2(nearest.y - p.y, nearest.x - p.x)
+        : Math.atan2(p.y - this.py, p.x - this.px);
+      const speed = Math.max(820, (p.uscOrigSpeed ?? 560) * 1.45);
+      p.vx = Math.cos(retAng) * speed;
+      p.vy = Math.sin(retAng) * speed;
+      p.damage = Math.max(60, Math.round((p.reflectDamage ?? p.damage) * 1.5));
+      p.knockback = Math.max(260, p.knockback);
+      p.life = Math.max(2.8, p.life);
+      p.uncatchableByDetainer = true;
+      p.color = '#ef4444';
+      p.coreColor = '#fee2e2';
+      this.spawnBurst(p.x, p.y, '#ef4444', 8);
+      if (this.isPvpMode) {
+        this.onPvpEvent?.({
+          kind: 'visual_projectile',
+          x: p.x,
+          y: p.y,
+          vx: p.vx,
+          vy: p.vy,
+          radius: p.radius,
+          damage: p.damage,
+          color: p.color,
+          coreColor: p.coreColor,
+          life: p.life,
+          splashRadius: p.splashRadius,
+          projKind: p.kind,
+          spinAngle: p.spinAngle,
+        });
+      }
+      reflectedCount++;
+    }
+    this.pAstroReflectActive = false;
+    this.pAstroReflectTimer = 0;
+    if (startCooldown) {
+      const skills = this.getActiveSkillsForPlayer();
+      if (skills[9]) {
+        this.cooldowns[9] = skills[9].cooldown;
+      }
+    }
+    this.sfx.speakerWave();
+    this.shockwaves.push({
+      x: this.px,
+      y: this.py,
+      radius: 28,
+      maxRadius: 320,
+      color: '#ef4444',
+      life: 0.35,
+      maxLife: 0.35,
+    });
+    this.spawnFloatingText(
+      this.px,
+      this.py - 78,
+      reflectedCount > 0 ? `🛡️ ОТРАЖЕНО ×${reflectedCount}!` : '🛡️ ОТРАЖЕНИЕ ВЫКЛ',
+      '#fda4af',
+      reflectedCount > 0
+    );
+    this.emitHud();
+  }
+
   private isPlayerMoving(): boolean {
     if (this.pSoundScreenTimer > 0) return false;
     if (this.charId === 'upgrade_scientist' && (this.pUscSoundBlastTimer > 0 || this.pUscGrabTimer > 0)) {
+      return false;
+    }
+    if (this.charId === 'astro_speakerman' && (this.pAstroSoundBlastTimer > 0 || this.pAstroDropKickTimer > 0)) {
       return false;
     }
     if (this.charId === 'gt5' && (this.pGt5SlamTimer > 0 || this.pGt5MissMeTimer > 0)) {
@@ -9314,6 +10358,53 @@ export class ArenaEngine {
       wmTvClawsOut:
         this.charId === 'watchman_tvman' &&
         (this.pWmTvClawsOut || (this.cooldowns[7] ?? 0) > 0.05),
+      injuredDualLaserActive:
+        this.charId === 'injured_titan' && this.pInjuredTitanDualLaserActive,
+      youAreMineProgress:
+        this.charId === 'injured_titan' && this.pInjuredTitanYouAreMineTimer > 0
+          ? Math.max(0.01, Math.min(1, (8.0 - this.pInjuredTitanYouAreMineTimer) / 8.0))
+          : 0,
+      tvmanSlamProgress:
+        (this.charId === 'tvman' || this.charId === 'injured_tvman') && this.pTvmanSlamTimer > 0
+          ? Math.max(0.01, Math.min(1, (0.24 - this.pTvmanSlamTimer) / 0.24))
+          : 0,
+      playerLaserActive: this.beams.some((b) => b.fromPlayer),
+      gt5ArmLaserActive:
+        this.charId === 'gt5' &&
+        (this.pGt5LaserActive || this.pGt5MissMeArmLaserTimer > 0),
+      jeffreyStompProgress:
+        this.charId === 'jeffrey' && this.pJeffreyStompTimer > 0
+          ? Math.max(0.01, Math.min(1, (2.0 - this.pJeffreyStompTimer) / 2.0))
+          : 0,
+      jeffreyLasersActive: this.charId === 'jeffrey' && this.pJeffreyClawLasersTimer > 0,
+      jeffreyInterferenceProgress:
+        this.charId === 'jeffrey' && this.pJeffreyInterfTimer > 0
+          ? Math.max(0.01, Math.min(1, (2.8 - this.pJeffreyInterfTimer) / 2.8))
+          : 0,
+      jeffreyVoidActive: this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0,
+      astroAirShotActive: this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0,
+      astroMasteryCoilSpin:
+        this.charId === 'astro_speakerman' &&
+        hasMasteryPerk(
+          'astro_speakerman',
+          getCharacterMasteryXp('astro_speakerman', this.charMastery),
+          100
+        ),
+      astroCoreBeamActive: this.charId === 'astro_speakerman' && this.pAstroCoreBeamTimer > 0,
+      astroSpeakersDetached: this.charId === 'astro_speakerman' && this.pAstroSpeakersDetached,
+      astroSpearMissing: this.charId === 'astro_speakerman' && this.pAstroSpearMissingTimer > 0,
+      astroDropKickPhase:
+        this.charId === 'astro_speakerman' && this.pAstroDropKickTimer > 0
+          ? Math.max(0.01, Math.min(1, (0.72 - this.pAstroDropKickTimer) / 0.72))
+          : 0,
+      astroSoundBlastProgress:
+        this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0
+          ? this.pAstroSoundBlastTimer > 2.5
+            ? Math.max(0, Math.min(0.19, ((2.86 - this.pAstroSoundBlastTimer) / 0.36) * 0.19))
+            : Math.max(0.19, Math.min(1, 0.19 + ((2.5 - this.pAstroSoundBlastTimer) / 2.5) * 0.81))
+          : 0,
+      astroReflectActive: this.charId === 'astro_speakerman' && this.pAstroReflectActive,
+      astroBlasterAnim: this.charId === 'astro_speakerman' ? this.pAstroBlasterAnim : 0,
     };
   }
 
@@ -9459,6 +10550,14 @@ export class ArenaEngine {
       this.enemyId === 'gman4' && this.telegraphs.length > 0
         ? Math.max(0, Math.min(1, 1 - this.telegraphs[0].life / this.telegraphs[0].maxLife))
         : 0;
+    const gmanLaserActive =
+      this.enemyId === 'gman4' && this.beams.some((b) => !b.fromPlayer);
+    const scientistLaserActive =
+      this.enemyId === 'scientist' && this.beams.some((b) => !b.fromPlayer);
+    const scientistLaserWindup =
+      this.enemyId === 'scientist' && this.telegraphs.length > 0
+        ? Math.max(0, Math.min(1, 1 - this.telegraphs[0].life / Math.max(0.01, this.telegraphs[0].maxLife)))
+        : 0;
     const astroBroken = this.enemyId === 'astroufo' && this.eAstroPhase !== 'phase1';
     const astroRedCombo =
       this.enemyId === 'astroufo' &&
@@ -9473,8 +10572,9 @@ export class ArenaEngine {
     return {
       angle: this.eAngle,
       time: this.time,
-      walkPhase: this.time * (this.enemyId === 'skull' || this.enemyId === 'detainer' ? 15 : this.enemyId === 'astroufo' ? 11 : 9),
+      walkPhase: this.eWalkPhase,
       isMoving:
+        this.eActuallyMoving &&
         this.eVomitWindup <= 0 &&
         this.eChargeWindup <= 0 &&
         !(
@@ -9509,17 +10609,23 @@ export class ArenaEngine {
                   ? this.eDuchessPunchAnim
                   : this.enemyId === 'watchman'
                     ? this.eDoomSlashAnim
-                    : 0,
+                    : this.enemyId === 'skull' && this.eSawCd > 0.36
+                      ? Math.min(1, (this.eSawCd - 0.36) / 0.34)
+                      : 0,
       castAnim: this.eCastAnim,
       isDashing:
         this.eDashTimer > 0 ||
         this.eAstroComboDashTimer > 0 ||
         (this.enemyId === 'astrojuggernaut' && (this.eJuggRamTimer > 0 || this.eJuggMegaDashActive)) ||
         (this.enemyId === 'infected_speakerman' && (this.eInfectedRamTimer > 0 || (this.eInfectedPhase === 'cutscene' && this.eInfectedCutsceneTimer >= 0.65 && this.eInfectedCutsceneTimer < 4.1))) ||
-        (this.enemyId === 'astroduchess' && (this.eDuchessDashTimer > 0 || this.eDuchessRingState === 'charge')) ||
-        (this.enemyId === 'skull' && this.eVomitWindup <= 0),
+        (this.enemyId === 'astroduchess' && (this.eDuchessDashTimer > 0 || this.eDuchessRingState === 'charge')),
       teleportAlpha: this.eTeleportAlpha,
       acidTelegraph: this.eVomitWindup > 0 ? 1 - this.eVomitWindup / 0.78 : 0,
+      skullVomitActive: this.enemyId === 'skull' && this.eVomitSprayTimer > 0,
+      gmanLaserActive,
+      scientistLaserActive,
+      scientistAcidAnim: this.enemyId === 'scientist' ? this.eScientistAcidAnim : 0,
+      scientistSpeakerAnim: this.enemyId === 'scientist' ? this.eScientistSpeakerAnim : 0,
       chargeTelegraph:
         this.eChargeWindup > 0
           ? 1 - this.eChargeWindup / 0.62
@@ -9537,7 +10643,9 @@ export class ArenaEngine {
       laserWindup:
         this.enemyId === 'infected_speakerman' && this.eInfectedLaserWindup > 0
           ? Math.max(0, Math.min(1, 1 - this.eInfectedLaserWindup / 0.6))
-          : gmanWindup,
+          : this.enemyId === 'astroufo' && this.eAstroRedLaserWindup > 0
+            ? Math.max(0, Math.min(1, 1 - this.eAstroRedLaserWindup / 1.7))
+            : Math.max(gmanWindup, scientistLaserWindup),
       detainerHeldOrbs: this.enemyId === 'detainer' && !this.eDetainerArmless ? this.eHeldOrbs : undefined,
       detainerLaserActive: this.enemyId === 'detainer' && !this.eDetainerArmless && this.eDetainerLaserTimer > 0,
       detainerArmless: this.enemyId === 'detainer' && this.eDetainerArmless,
@@ -9604,11 +10712,8 @@ export class ArenaEngine {
       return {
         angle: this.allyAngle,
         time: this.time,
-        walkPhase: this.time * 14,
-        isMoving:
-          this.allyDuchessRingState !== 'windup' &&
-          (this.allyDuchessRingState === 'charge' ||
-            Math.hypot(this.px - this.allyEx, this.py - this.allyEy) < 470),
+        walkPhase: this.allyWalkPhase,
+        isMoving: this.allyActuallyMoving && this.allyDuchessRingState !== 'windup',
         hitFlash: this.allyHitFlash,
         attackSwing: this.allyPunchAnim,
         castAnim: this.allyCastAnim,
@@ -9626,14 +10731,46 @@ export class ArenaEngine {
     return {
       angle: this.allyAngle,
       time: this.time,
-      walkPhase: this.time * 15,
-      isMoving: this.eAstroPhase === 'cutscene' ? this.eAstroCutsceneTimer >= 1.2 && this.eAstroCutsceneTimer < 2.9 : this.allyLaserTimer <= 0,
+      walkPhase: this.allyWalkPhase,
+      isMoving:
+        this.allyActuallyMoving &&
+        (this.eAstroPhase === 'cutscene' ? this.eAstroCutsceneTimer >= 1.2 && this.eAstroCutsceneTimer < 2.9 : this.allyLaserTimer <= 0),
       hitFlash: this.allyHitFlash,
       attackSwing: this.allyPunchAnim,
       castAnim: this.allyCastAnim,
       isDashing: this.eAstroPhase === 'cutscene' && this.eAstroCutsceneTimer >= 1.2 && this.eAstroCutsceneTimer < 2.9,
       detainerHeldOrbs: this.allyHeldOrbs,
       detainerLaserActive: this.allyLaserTimer > 0,
+    };
+  }
+
+  private getInfiniteEnemySpriteOpts(
+    en: InfiniteEnemyState,
+    overrides?: { laserActive?: boolean }
+  ): SpriteRenderOptions {
+    const isCharging = en.ramTimer > 0;
+    const laserActive = overrides?.laserActive ?? en.laserTimer > 0;
+    const screamProgress = en.screamTimer > 0 ? Math.max(0.2, 1 - en.screamTimer / 2.0) : 0;
+    return {
+      angle: en.angle,
+      time: this.time,
+      walkPhase: en.walkPhase,
+      isMoving: en.isMoving,
+      hitFlash: en.hitFlash,
+      attackSwing: en.attackSwing,
+      castAnim: en.castAnim,
+      isDashing: isCharging,
+      chargeTelegraph: en.ramWindup > 0 ? Math.min(1, en.ramWindup / 0.55) : 0,
+      laserWindup: en.laserWindup > 0 ? Math.min(1, en.laserWindup / 0.6) : 0,
+      oldGt4Model: en.type === 'g_t_1',
+      detainerRedEyeLaserActive: en.type === 'g_t_1' && laserActive,
+      gmanLaserActive: en.type === 'gman4' && laserActive,
+      scientistLaserActive: en.type === 'scientist' && laserActive,
+      juggLaserActive: en.type === 'astrojuggernaut' && laserActive,
+      juggMegaShotAnim: en.type === 'astrojuggernaut' && !laserActive ? en.castAnim : 0,
+      infectedGt3Phase: en.type === 'g_t_3' || (en.type === 'infected_speakerman' && (en.phase ?? 1) >= 2),
+      infectedLaserActive: (en.type === 'g_t_3' || en.type === 'infected_speakerman') && laserActive,
+      speakerSoundBlastProgress: screamProgress,
     };
   }
 
@@ -9808,6 +10945,8 @@ export class ArenaEngine {
     } else {
       b.hitSummonId = undefined;
       b.hitArmDroneId = undefined;
+      b.hitAstroDroneId = undefined;
+      b.hitAstroExecId = undefined;
       if (!this.isPvpMode && this.gt5ArmDrones.length > 0 && this.pGt5MissMeTimer <= 0) {
         let bestArmHit: { x: number; y: number; dist: number; drone: Gt5ArmDrone } | null = null;
         for (const d of this.gt5ArmDrones) {
@@ -9825,6 +10964,46 @@ export class ArenaEngine {
           b.hitArmDroneId = bestArmHit.drone.id;
           b.x2 = bestArmHit.x;
           b.y2 = bestArmHit.y;
+          return;
+        }
+      }
+      if (!this.isPvpMode && this.astroSpeakerDrones.length > 0 && this.pAstroSpeakersDetached) {
+        let bestAstroDroneHit: { x: number; y: number; dist: number; drone: AstroSpeakerDrone } | null = null;
+        for (const d of this.astroSpeakerDrones) {
+          if (d.hp <= 0) continue;
+          const pt = this.segmentCircleHitPoint(b.x1, b.y1, rawEndX, rawEndY, d.x, d.y, d.radius + 8);
+          if (pt) {
+            const dist = Math.hypot(pt.x - b.x1, pt.y - b.y1);
+            if (!bestAstroDroneHit || dist < bestAstroDroneHit.dist) {
+              bestAstroDroneHit = { x: pt.x, y: pt.y, dist, drone: d };
+            }
+          }
+        }
+        if (bestAstroDroneHit && (!bestBldgHit || bestAstroDroneHit.dist < bestBldgHit.dist)) {
+          b.hitting = true;
+          b.hitAstroDroneId = bestAstroDroneHit.drone.id;
+          b.x2 = bestAstroDroneHit.x;
+          b.y2 = bestAstroDroneHit.y;
+          return;
+        }
+      }
+      if (!this.isPvpMode && this.astroExecAllies.length > 0) {
+        let bestExecHit: { x: number; y: number; dist: number; exec: AstroExecutionerAlly } | null = null;
+        for (const exAlly of this.astroExecAllies) {
+          if (exAlly.hp <= 0 || exAlly.phase === 'leaving') continue;
+          const pt = this.segmentCircleHitPoint(b.x1, b.y1, rawEndX, rawEndY, exAlly.x, exAlly.y, exAlly.radius + 8);
+          if (pt) {
+            const dist = Math.hypot(pt.x - b.x1, pt.y - b.y1);
+            if (!bestExecHit || dist < bestExecHit.dist) {
+              bestExecHit = { x: pt.x, y: pt.y, dist, exec: exAlly };
+            }
+          }
+        }
+        if (bestExecHit && (!bestBldgHit || bestExecHit.dist < bestBldgHit.dist)) {
+          b.hitting = true;
+          b.hitAstroExecId = bestExecHit.exec.id;
+          b.x2 = bestExecHit.x;
+          b.y2 = bestExecHit.y;
           return;
         }
       }
@@ -10494,6 +11673,7 @@ export class ArenaEngine {
     options?: {
       bypassTimeStop?: boolean;
       bypassCharm?: boolean;
+      bypassJeffreyVoidMult?: boolean;
       isOrb?: boolean;
       isScreen?: boolean;
       isProj?: boolean;
@@ -10503,6 +11683,10 @@ export class ArenaEngine {
     if (!this.isPvpMode && this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') return;
     if (!this.isPvpMode && this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') return;
     if (!this.isPvpMode && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') return;
+
+    if (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0 && !options?.bypassJeffreyVoidMult) {
+      amount *= 1.5;
+    }
 
     if (targetKey.startsWith('inf:')) {
       const id = targetKey.slice(4);
@@ -11060,6 +12244,14 @@ export class ArenaEngine {
       this.damageGt5ArmDrone(this.activeBossArmDroneTarget, amount, kbx, kby);
       return;
     }
+    if (this.activeBossAstroDroneTarget && !this.isPvpMode) {
+      this.damageAstroSpeakerDrone(this.activeBossAstroDroneTarget, amount, kbx, kby);
+      return;
+    }
+    if (this.activeBossAstroExecTarget && !this.isPvpMode) {
+      this.damageAstroExecAlly(this.activeBossAstroExecTarget, amount, kbx, kby);
+      return;
+    }
     if (this.activeBossSummonTarget && !this.isPvpMode) {
       this.damageMafiaSummon(this.activeBossSummonTarget, amount, kbx, kby, srcX, srcY);
       return;
@@ -11082,6 +12274,13 @@ export class ArenaEngine {
     if (this.pDashTimer > 0) return;
     if (this.charId === 'executioner' && (this.pExecScytheLaserTimer > 0 || this.pExecScytheLaserWindup > 0)) return;
     if (this.charId === 'injured_titan' && this.pInjuredTitanYouAreMineTimer > 0) return;
+    if (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0) {
+      if (this.pScreenImmunityTextCd <= 0) {
+        this.pScreenImmunityTextCd = 0.8;
+        this.spawnFloatingText(this.px, this.py - this.pRadius * this.pScaleMultiplier - 18, '🌑 БЕССМЕРТИЕ (VOID)', '#c084fc', true);
+      }
+      return;
+    }
 
     const scaledAmount = this.isCoopMode ? amount * this.coopBossDamageMult : amount;
     // Upgrade Titan Camera Man takes 35% less damage in Battle Mode;
@@ -11129,6 +12328,7 @@ export class ArenaEngine {
       }
     }
 
+    const hpBefore = this.pHp;
     if (remaining > 0) {
       this.pHp = Math.max(0, this.pHp - remaining);
       this.spawnFloatingText(
@@ -11153,6 +12353,8 @@ export class ArenaEngine {
       } else {
         this.finishBattle('DEFEAT');
       }
+    } else {
+      this.handleJeffreyDamageTaken(hpBefore - this.pHp);
     }
   }
 
@@ -11386,7 +12588,7 @@ export class ArenaEngine {
     ) {
       this.pCastAnim = Math.max(this.pCastAnim, 0.6);
       if (this.pInjuredTitanYouAreMineTimer > 0 && this.pInjuredTitanYouAreMineTimer <= 4.0) {
-        this.pAttackKind = 'lasers';
+        this.pAttackKind = 'injured_titan_you_are_mine';
       }
     } else if (
       this.charId === 'mafia' &&
@@ -11415,9 +12617,32 @@ export class ArenaEngine {
       if (this.pGt5SlamTimer > 0) this.pAttackKind = 'gt5_slam';
       else if (this.pGt5ShieldRushTimer > 0) this.pAttackKind = 'gt5_shield_bash';
       else if (this.pGt5MissMeTimer > 0) {
-        this.pAttackKind = this.pGt5MissMeTimer <= 0.65 ? 'gt5_punch' : 'lasers';
-      } else if (this.pGt5LaserActive) this.pAttackKind = 'lasers';
-      else if (this.pGt5HeadBlasterBurstLeft > 0) this.pAttackKind = 'gt5_head_blasters';
+        this.pAttackKind = this.pGt5MissMeTimer <= 0.65 ? 'gt5_punch' : 'gt5_battle_lasers';
+      } else if (this.pGt5LaserActive) {
+        this.pAttackKind = this.pGt5BattleMode || this.pGt5ArmsDetached ? 'gt5_battle_lasers' : 'gt5_lasers';
+      } else if (this.pGt5HeadBlasterBurstLeft > 0) this.pAttackKind = 'gt5_head_blasters';
+    } else if (
+      this.charId === 'jeffrey' &&
+      (this.pJeffreyStompTimer > 0 || this.pJeffreyClawLasersTimer > 0 || this.pJeffreyInterfTimer > 0)
+    ) {
+      this.pCastAnim = Math.max(this.pCastAnim, 0.58);
+      if (this.pJeffreyInterfTimer > 0) this.pAttackKind = 'jeffrey_interference';
+      else if (this.pJeffreyClawLasersTimer > 0) this.pAttackKind = 'jeffrey_claw_lasers';
+      else if (this.pJeffreyStompTimer > 0) this.pAttackKind = 'jeffrey_stomp';
+    } else if (
+      this.charId === 'astro_speakerman' &&
+      (this.pAstroAirShotTimer > 0 ||
+        this.pAstroSoundBlastTimer > 0 ||
+        this.pAstroCoreBeamTimer > 0 ||
+        this.pAstroDropKickTimer > 0 ||
+        this.pAstroReflectActive)
+    ) {
+      this.pCastAnim = Math.max(this.pCastAnim, 0.58);
+      if (this.pAstroDropKickTimer > 0) this.pAttackKind = 'astro_drop_kick';
+      else if (this.pAstroAirShotTimer > 0) this.pAttackKind = 'astro_air_shot';
+      else if (this.pAstroSoundBlastTimer > 0) this.pAttackKind = 'astro_speakers';
+      else if (this.pAstroCoreBeamTimer > 0) this.pAttackKind = 'astro_core';
+      else if (this.pAstroReflectActive) this.pAttackKind = 'astro_reflect';
     } else if (this.pStompTimer > 0) {
       if (this.pSwing <= 0) this.pAttackKind = 'keyboard';
     } else if (this.pSwing <= 0 && this.pCastAnim <= 0) {
@@ -11437,9 +12662,17 @@ export class ArenaEngine {
     this.eAstroPunchAnim = Math.max(0, this.eAstroPunchAnim - dt * 3.8);
     this.eAstroBlasterAnim = Math.max(0, this.eAstroBlasterAnim - dt * 2.8);
     this.eInfectedPunchAnim = Math.max(0, this.eInfectedPunchAnim - dt * 3.8);
+    this.eScientistAcidAnim = Math.max(0, this.eScientistAcidAnim - dt * 3.0);
+    this.eScientistSpeakerAnim = Math.max(0, this.eScientistSpeakerAnim - dt * 2.4);
     this.eVomitSprayTimer = Math.max(0, this.eVomitSprayTimer - dt);
     this.eTeleportAlpha = Math.min(1, this.eTeleportAlpha + dt * 2.5);
 
+    this.pJeffreyGlitchTimer = Math.max(0, this.pJeffreyGlitchTimer - dt);
+    this.pJeffreyVoidTimer = Math.max(0, this.pJeffreyVoidTimer - dt);
+    this.pJeffreySubtitlesTimer = Math.max(0, this.pJeffreySubtitlesTimer - dt);
+    this.pJeffreyClawExplosionSfx = Math.max(0, this.pJeffreyClawExplosionSfx - dt);
+    this.pAstroRedScreenTimer = Math.max(0, this.pAstroRedScreenTimer - dt);
+    this.pAstroExecSubtitlesTimer = Math.max(0, this.pAstroExecSubtitlesTimer - dt);
     this.pTitanModeSwitchTimer = Math.max(0, this.pTitanModeSwitchTimer - dt);
     this.pTitanHammerThrownTimer = Math.max(0, this.pTitanHammerThrownTimer - dt);
     this.pBackHitTextCd = Math.max(0, this.pBackHitTextCd - dt);
@@ -11546,6 +12779,12 @@ export class ArenaEngine {
     if (!inCutscene && this.pGt5ArmsDetached) {
       this.updateGt5ArmDrones(dt);
     }
+    if (!inCutscene && this.pAstroSpeakersDetached) {
+      this.updateAstroSpeakerDrones(dt);
+    }
+    if (!inCutscene && this.astroExecAllies.length > 0) {
+      this.updateAstroExecAllies(dt);
+    }
 
     const canAggroGt5Arms =
       !this.isPvpMode &&
@@ -11566,6 +12805,51 @@ export class ArenaEngine {
         if (dist < bestDist) {
           bestDist = dist;
           best = d;
+        }
+      }
+      return best;
+    };
+
+    const canAggroAstroDrones =
+      !this.isPvpMode &&
+      this.pAstroSpeakersDetached &&
+      this.astroSpeakerDrones.some((d) => d.hp > 0) &&
+      !(this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') &&
+      !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
+      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+      !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene');
+
+    const pickNearestAstroDrone = (): AstroSpeakerDrone | null => {
+      let best: AstroSpeakerDrone | null = null;
+      let bestDist = Infinity;
+      for (const d of this.astroSpeakerDrones) {
+        if (d.hp <= 0) continue;
+        const dist = Math.hypot(d.x - this.ex, d.y - this.ey);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = d;
+        }
+      }
+      return best;
+    };
+
+    const canAggroAstroExec =
+      !this.isPvpMode &&
+      this.astroExecAllies.some((e) => e.hp > 0 && e.phase !== 'leaving') &&
+      !(this.enemyId === 'watchman' && this.eDoomPhase !== 'combat') &&
+      !(this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') &&
+      !(this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') &&
+      !(this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene');
+
+    const pickNearestAstroExec = (): AstroExecutionerAlly | null => {
+      let best: AstroExecutionerAlly | null = null;
+      let bestDist = Infinity;
+      for (const e of this.astroExecAllies) {
+        if (e.hp <= 0 || e.phase === 'leaving') continue;
+        const dist = Math.hypot(e.x - this.ex, e.y - this.ey);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = e;
         }
       }
       return best;
@@ -11592,6 +12876,11 @@ export class ArenaEngine {
       }
       return best;
     };
+
+    const prevEx = this.ex;
+    const prevEy = this.ey;
+    const prevAllyEx = this.allyEx;
+    const prevAllyEy = this.allyEy;
 
     if (this.pBruteCutsceneActive) {
       this.updateBruteCutscene(dt);
@@ -11658,7 +12947,9 @@ export class ArenaEngine {
     } else if (this.isCoopMode && this.isCoopHost) {
       this.coopAiRetargetTimer = Math.max(0, this.coopAiRetargetTimer - dt);
       const armTarget = canAggroGt5Arms ? pickNearestGt5ArmDrone() : null;
-      const summonTarget = !armTarget && canAggroMafiaSummon ? pickNearestMafiaSummon() : null;
+      const astroDroneTarget = !armTarget && canAggroAstroDrones ? pickNearestAstroDrone() : null;
+      const astroExecTarget = !armTarget && !astroDroneTarget && canAggroAstroExec ? pickNearestAstroExec() : null;
+      const summonTarget = !armTarget && !astroDroneTarget && !astroExecTarget && canAggroMafiaSummon ? pickNearestMafiaSummon() : null;
       if (armTarget) {
         const savedPx = this.px;
         const savedPy = this.py;
@@ -11680,6 +12971,50 @@ export class ArenaEngine {
           this.pScaleMultiplier = savedPScale;
           this.pDashTimer = savedPDash;
           this.activeBossArmDroneTarget = null;
+        }
+      } else if (astroDroneTarget) {
+        const savedPx = this.px;
+        const savedPy = this.py;
+        const savedPRadius = this.pRadius;
+        const savedPScale = this.pScaleMultiplier;
+        const savedPDash = this.pDashTimer;
+        this.px = astroDroneTarget.x;
+        this.py = astroDroneTarget.y;
+        this.pRadius = astroDroneTarget.radius;
+        this.pScaleMultiplier = 1;
+        this.pDashTimer = 0;
+        this.activeBossAstroDroneTarget = astroDroneTarget;
+        try {
+          this.updateBoss(dt);
+        } finally {
+          this.px = savedPx;
+          this.py = savedPy;
+          this.pRadius = savedPRadius;
+          this.pScaleMultiplier = savedPScale;
+          this.pDashTimer = savedPDash;
+          this.activeBossAstroDroneTarget = null;
+        }
+      } else if (astroExecTarget) {
+        const savedPx = this.px;
+        const savedPy = this.py;
+        const savedPRadius = this.pRadius;
+        const savedPScale = this.pScaleMultiplier;
+        const savedPDash = this.pDashTimer;
+        this.px = astroExecTarget.x;
+        this.py = astroExecTarget.y;
+        this.pRadius = astroExecTarget.radius;
+        this.pScaleMultiplier = 1;
+        this.pDashTimer = 0;
+        this.activeBossAstroExecTarget = astroExecTarget;
+        try {
+          this.updateBoss(dt);
+        } finally {
+          this.px = savedPx;
+          this.py = savedPy;
+          this.pRadius = savedPRadius;
+          this.pScaleMultiplier = savedPScale;
+          this.pDashTimer = savedPDash;
+          this.activeBossAstroExecTarget = null;
         }
       } else if (summonTarget) {
         const savedPx = this.px;
@@ -11765,7 +13100,9 @@ export class ArenaEngine {
       this.broadcastNewCoopEnemyHazards();
     } else {
       const armTarget = canAggroGt5Arms ? pickNearestGt5ArmDrone() : null;
-      const summonTarget = !armTarget && canAggroMafiaSummon ? pickNearestMafiaSummon() : null;
+      const astroDroneTarget = !armTarget && canAggroAstroDrones ? pickNearestAstroDrone() : null;
+      const astroExecTarget = !armTarget && !astroDroneTarget && canAggroAstroExec ? pickNearestAstroExec() : null;
+      const summonTarget = !armTarget && !astroDroneTarget && !astroExecTarget && canAggroMafiaSummon ? pickNearestMafiaSummon() : null;
       if (armTarget) {
         const savedPx = this.px;
         const savedPy = this.py;
@@ -11787,6 +13124,50 @@ export class ArenaEngine {
           this.pScaleMultiplier = savedPScale;
           this.pDashTimer = savedPDash;
           this.activeBossArmDroneTarget = null;
+        }
+      } else if (astroDroneTarget) {
+        const savedPx = this.px;
+        const savedPy = this.py;
+        const savedPRadius = this.pRadius;
+        const savedPScale = this.pScaleMultiplier;
+        const savedPDash = this.pDashTimer;
+        this.px = astroDroneTarget.x;
+        this.py = astroDroneTarget.y;
+        this.pRadius = astroDroneTarget.radius;
+        this.pScaleMultiplier = 1;
+        this.pDashTimer = 0;
+        this.activeBossAstroDroneTarget = astroDroneTarget;
+        try {
+          this.updateBoss(dt);
+        } finally {
+          this.px = savedPx;
+          this.py = savedPy;
+          this.pRadius = savedPRadius;
+          this.pScaleMultiplier = savedPScale;
+          this.pDashTimer = savedPDash;
+          this.activeBossAstroDroneTarget = null;
+        }
+      } else if (astroExecTarget) {
+        const savedPx = this.px;
+        const savedPy = this.py;
+        const savedPRadius = this.pRadius;
+        const savedPScale = this.pScaleMultiplier;
+        const savedPDash = this.pDashTimer;
+        this.px = astroExecTarget.x;
+        this.py = astroExecTarget.y;
+        this.pRadius = astroExecTarget.radius;
+        this.pScaleMultiplier = 1;
+        this.pDashTimer = 0;
+        this.activeBossAstroExecTarget = astroExecTarget;
+        try {
+          this.updateBoss(dt);
+        } finally {
+          this.px = savedPx;
+          this.py = savedPy;
+          this.pRadius = savedPRadius;
+          this.pScaleMultiplier = savedPScale;
+          this.pDashTimer = savedPDash;
+          this.activeBossAstroExecTarget = null;
         }
       } else if (summonTarget) {
         const savedPx = this.px;
@@ -11813,6 +13194,18 @@ export class ArenaEngine {
       } else {
         this.updateBoss(dt);
       }
+    }
+    const bossMoved = Math.hypot(this.ex - prevEx, this.ey - prevEy);
+    this.eActuallyMoving = dt > 0 && bossMoved > Math.max(0.5, 22 * dt);
+    if (this.eActuallyMoving) {
+      const spd = bossMoved / Math.max(0.001, dt);
+      this.eWalkPhase += dt * Math.min(18, Math.max(6, spd * 0.045));
+    }
+    const allyMoved = Math.hypot(this.allyEx - prevAllyEx, this.allyEy - prevAllyEy);
+    this.allyActuallyMoving = dt > 0 && allyMoved > Math.max(0.5, 22 * dt);
+    if (this.allyActuallyMoving) {
+      const allySpd = allyMoved / Math.max(0.001, dt);
+      this.allyWalkPhase += dt * Math.min(18, Math.max(6, allySpd * 0.045));
     }
     this.updateEffects(dt);
     if (this.isCoopMode && this.isCoopHost) {
@@ -12260,7 +13653,7 @@ export class ArenaEngine {
     }
 
     this.hudSyncTimer += dt;
-    if (this.hudSyncTimer >= 0.05) {
+    if (this.hudSyncTimer >= 0.08) {
       this.hudSyncTimer = 0;
       this.emitHud();
     }
@@ -12310,6 +13703,9 @@ export class ArenaEngine {
     }
 
     let currentSpeed = getEffectiveHeroBaseSpeed(this.charId, hero.speed, this.charMastery);
+    if (this.charId === 'astro_speakerman' && this.pHp > 0 && this.pHp < this.pMaxHp * 0.3) {
+      currentSpeed *= 1.2;
+    }
     if (this.pPvpSlowTimer > 0) {
       this.pPvpSlowTimer = Math.max(0, this.pPvpSlowTimer - dt);
       currentSpeed *= this.pPvpSlowMult;
@@ -13114,7 +14510,7 @@ export class ArenaEngine {
 
         // Phase 2 (last 4.0s): regular laser sound + two shoulder lasers roasting pinned head at 150 DPS (15 / 0.1s)
         if (this.pInjuredTitanYouAreMineTimer <= 4.0) {
-          this.pAttackKind = 'lasers';
+          this.pAttackKind = 'injured_titan_you_are_mine';
           this.pCastAnim = 1;
           if (prevTimer > 4.0) {
             this.sfx.laser(1.05);
@@ -14290,7 +15686,7 @@ export class ArenaEngine {
         if (elapsed >= 0.75 && this.pGt5MissMeStage === 1) {
           this.pGt5MissMeStage = 2;
           this.pGt5MissMeShoulderLaserTimer = 0.55;
-          this.pAttackKind = 'lasers';
+          this.pAttackKind = 'gt5_battle_lasers';
           this.pCastAnim = 1;
           this.sfx.laser(0.65);
           if (target) {
@@ -14629,6 +16025,862 @@ export class ArenaEngine {
               duration: 0.6,
             });
           }
+        }
+      }
+    }
+
+    if (this.charId === 'jeffrey') {
+      if (this.pJeffreyStompTimer > 0) {
+        this.pJeffreyStompTimer = Math.max(0, this.pJeffreyStompTimer - dt);
+        this.pAttackKind = 'jeffrey_stomp';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.55);
+        currentSpeed *= 0.65;
+        if (Math.random() < 0.72) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 18 + Math.random() * 48;
+          this.addParticle({
+            x: this.px + Math.cos(ang) * r,
+            y: this.py + this.pRadius * 0.55 + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * 45,
+            vy: -35 - Math.random() * 45,
+            size: 4.5 + Math.random() * 3,
+            color: Math.random() > 0.35 ? '#a855f7' : '#e879f9',
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
+        if (this.pJeffreyStompTimer <= 0 && !this.pJeffreyStompHit) {
+          this.pJeffreyStompHit = true;
+          this.pSwing = 1;
+          const stompR = 360;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.45);
+          this.screenShake = Math.min(22, this.screenShake + 16);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 28,
+            maxRadius: stompR + 40,
+            color: '#a855f7',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 18,
+            maxRadius: stompR * 0.72,
+            color: '#f3e8ff',
+            life: 0.32,
+            maxLife: 0.32,
+          });
+          this.spawnBurst(this.px, this.py, '#c084fc', 32);
+          this.spawnFloatingText(this.px, this.py - 84, '🦶 СТОМП 700!', '#d8b4fe', true);
+          for (const t of this.getLivingTargets()) {
+            const dist = Math.hypot(t.x - this.px, t.y - this.py);
+            if (dist <= stompR + t.radius) {
+              const ang = Math.atan2(t.y - this.py, t.x - this.px);
+              this.damageTarget(t.key, 700, Math.cos(ang) * 620, Math.sin(ang) * 620, '#a855f7');
+            }
+          }
+          this.damageBuildingsInRadius(this.px, this.py, stompR, 700);
+        }
+      }
+      if (this.pJeffreyClawLasersTimer > 0) {
+        this.pJeffreyClawLasersTimer = Math.max(0, this.pJeffreyClawLasersTimer - dt);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.72);
+        this.pAttackKind = 'jeffrey_claw_lasers';
+        this.pJeffreyClawLasersSfx -= dt;
+        if (this.pJeffreyClawLasersSfx <= 0 && this.pJeffreyClawLasersTimer > 0.25) {
+          this.pJeffreyClawLasersSfx = 0.85;
+          this.sfx.laser(0.95);
+        }
+      }
+      if (this.pJeffreyInterfTimer > 0) {
+        this.pJeffreyInterfTimer = Math.max(0, this.pJeffreyInterfTimer - dt);
+        this.pAttackKind = 'jeffrey_interference';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.9);
+        currentSpeed *= 0.4;
+        const elapsed = 2.8 - this.pJeffreyInterfTimer;
+        if (elapsed >= 0.45 && !this.pJeffreyInterfFlickerDone) {
+          this.pJeffreyInterfFlickerDone = true;
+          this.pJeffreyVoidTimer = 15.0;
+          const targets = this.getLivingTargets();
+          const lock = targets.length > 0 ? this.getNearestLivingTarget() : null;
+          if (lock) {
+            const angToLock = Math.atan2(lock.y - this.py, lock.x - this.px);
+            const stopDist = lock.radius + this.getPlayerHitRadius() + 26;
+            const pad = this.pRadius + 28;
+            this.px = Math.max(pad, Math.min(ARENA_W - pad, lock.x - Math.cos(angToLock) * stopDist));
+            this.py = Math.max(pad, Math.min(ARENA_H - pad, lock.y - Math.sin(angToLock) * stopDist));
+            this.pAngle = Math.atan2(lock.y - this.py, lock.x - this.px);
+          }
+          this.sfx.teleport();
+          this.spawnBurst(this.px, this.py, '#a855f7', 28);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 24,
+            maxRadius: 280,
+            color: '#9333ea',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          this.spawnFloatingText(this.px, this.py - 88, '🌌 ЧЁРНОЕ ИЗМЕРЕНИЕ (15с)!', '#c084fc', true);
+        }
+        if (elapsed >= 1.65 && !this.pJeffreyInterfStrikeDone) {
+          this.pJeffreyInterfStrikeDone = true;
+          this.pSwing = 1.0;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.75);
+          this.screenShake = Math.min(26, this.screenShake + 22);
+          const strikeX = this.px + Math.cos(this.pAngle) * (this.getPlayerHitRadius() * 0.9);
+          const strikeY = this.py + Math.sin(this.pAngle) * (this.getPlayerHitRadius() * 0.9);
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 30,
+            maxRadius: 480,
+            color: '#a855f7',
+            life: 0.58,
+            maxLife: 0.58,
+          });
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 22,
+            maxRadius: 340,
+            color: '#ef4444',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 16,
+            maxRadius: 210,
+            color: '#ffffff',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+          this.spawnBurst(strikeX, strikeY, '#a855f7', 42);
+          this.spawnBurst(strikeX, strikeY, '#f43f5e', 26);
+          this.spawnBurst(strikeX, strikeY, '#ffffff', 22);
+          this.spawnFloatingText(strikeX, strikeY - 76, '💥 УДАР ДВУМЯ РУКАМИ! -2000', '#e879f9', true);
+          for (const t of this.getLivingTargets()) {
+            const dist = Math.hypot(t.x - strikeX, t.y - strikeY);
+            const distSelf = Math.hypot(t.x - this.px, t.y - this.py);
+            if (dist <= 320 + t.radius || distSelf <= 280 + t.radius) {
+              const ang = Math.atan2(t.y - this.py, t.x - this.px);
+              this.damageTarget(
+                t.key,
+                2000,
+                Math.cos(ang) * 860,
+                Math.sin(ang) * 860,
+                '#c084fc',
+                false,
+                { bypassJeffreyVoidMult: true }
+              );
+            }
+          }
+          this.damageBuildingsInRadius(strikeX, strikeY, 340, 2000);
+        }
+      }
+    }
+
+    if (this.charId === 'astro_speakerman') {
+      if (this.pAstroBlasterAnim > 0) {
+        this.pAstroBlasterAnim = Math.max(0, this.pAstroBlasterAnim - dt * 2.8);
+      }
+      if (this.pAstroSpearMissingTimer > 0) {
+        this.pAstroSpearMissingTimer = Math.max(0, this.pAstroSpearMissingTimer - dt);
+        if (this.pAstroSpearMissingTimer <= 0) {
+          this.spawnFloatingText(this.px, this.py - 70, '🔱 КОПЬЁ ВЕРНУЛОСЬ!', '#f87171');
+        }
+      }
+      if (this.pAstroCoreBeamTimer > 0) {
+        this.pAstroCoreBeamTimer = Math.max(0, this.pAstroCoreBeamTimer - dt);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.72);
+        this.pAttackKind = 'astro_core';
+        this.pAstroCoreBeamSfx -= dt;
+        if (this.pAstroCoreBeamSfx <= 0 && this.pAstroCoreBeamTimer > 0.25) {
+          this.pAstroCoreBeamSfx = 0.85;
+          this.sfx.laser(0.8);
+        }
+        if (this.pAstroCoreBeamTimer <= 0) {
+          this.stopAstroCoreBeam(true);
+        }
+      }
+      if (this.pAstroAirShotTimer > 0) {
+        this.pAstroAirShotTimer = Math.max(0, this.pAstroAirShotTimer - dt);
+        this.pAttackKind = 'astro_air_shot';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.85);
+        currentSpeed *= 0.42;
+        const elapsed = 1.65 - this.pAstroAirShotTimer;
+        if (Math.random() < 0.7) {
+          const spAng = Math.random() * Math.PI * 2;
+          this.addParticle({
+            x: this.px + Math.cos(spAng) * 28,
+            y: this.py + Math.sin(spAng) * 22,
+            vx: Math.cos(spAng) * 70,
+            vy: Math.sin(spAng) * 70 - 30,
+            size: 4.5,
+            color: Math.random() > 0.4 ? '#ef4444' : '#fca5a5',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+        if (elapsed >= 0.75 && !this.pAstroAirShotFired) {
+          this.pAstroAirShotFired = true;
+          this.pAstroBlasterAnim = 1;
+          const opts = this.getPlayerSpriteOpts();
+          const origins = getHeroLaserWorldOrigins(
+            'astro_speakerman',
+            this.px,
+            this.py,
+            this.pRadius * this.pScaleMultiplier,
+            opts
+          );
+          const muzzle = origins[0] ?? this.getPlayerCorePos();
+          const shotAng = this.autoAim ? Math.atan2(nearest.y - muzzle.y, nearest.x - muzzle.x) : this.pAngle;
+          const xp = getCharacterMasteryXp('astro_speakerman', this.charMastery);
+          const orbDmg = hasMasteryPerk('astro_speakerman', xp, 500) ? 950 : 750;
+          this.sfx.orb();
+          this.sfx.explosion(0.32);
+          this.screenShake = Math.min(18, this.screenShake + 10);
+          this.pushPlayerProjectile({
+            fromPlayer: true,
+            x: muzzle.x + Math.cos(shotAng) * 18,
+            y: muzzle.y + Math.sin(shotAng) * 18,
+            vx: Math.cos(shotAng) * 440,
+            vy: Math.sin(shotAng) * 440,
+            radius: 26,
+            damage: orbDmg,
+            knockback: 460,
+            color: '#ef4444',
+            coreColor: '#fee2e2',
+            life: 3.4,
+            splashRadius: 120,
+            kind: 'orb',
+            astroRedScreenOnHit: true,
+          });
+          this.pvx = -Math.cos(shotAng) * 760;
+          this.pvy = -Math.sin(shotAng) * 760;
+          this.spawnBurst(muzzle.x, muzzle.y, '#ef4444', 18);
+          this.shockwaves.push({
+            x: muzzle.x,
+            y: muzzle.y,
+            radius: 18,
+            maxRadius: 165,
+            color: '#ef4444',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+          this.spawnFloatingText(this.px, this.py - 84, `🌀 ВЫСТРЕЛ В ВОЗДУХЕ (${orbDmg})!`, '#f87171', true);
+        }
+      }
+      if (this.pAstroSoundBlastTimer > 0) {
+        this.pAstroSoundBlastTimer = Math.max(0, this.pAstroSoundBlastTimer - dt);
+        currentSpeed = 0;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.pAngle = this.pAstroSoundBlastAngle;
+        this.pAttackKind = 'astro_speakers';
+        this.pCastAnim = 1;
+        if (!this.pAstroSoundBlastTriggered && this.pAstroSoundBlastTimer <= 2.5) {
+          this.pAstroSoundBlastTriggered = true;
+          this.pAstroSoundBlastTick = 0;
+          this.sfx.utsmSoundWave();
+          this.screenShake = Math.min(20, this.screenShake + 13);
+          this.shockwaves.push({
+            x: this.px + Math.cos(this.pAstroSoundBlastAngle) * 32,
+            y: this.py + Math.sin(this.pAstroSoundBlastAngle) * 32,
+            radius: 20,
+            maxRadius: 240,
+            color: '#ef4444',
+            life: 0.4,
+            maxLife: 0.4,
+          });
+          this.spawnFloatingText(this.px, this.py - 68, '🔊 АСТРО КРИК (×1.5)!', '#ef4444', true);
+          if (this.isPvpMode) {
+            this.onPvpEvent?.({
+              kind: 'pvp_slow',
+              factor: 0,
+              duration: 2.5,
+            });
+          }
+        }
+        if (this.pAstroSoundBlastTriggered) {
+          const dirX = Math.cos(this.pAstroSoundBlastAngle);
+          const dirY = Math.sin(this.pAstroSoundBlastAngle);
+          const blastLength = 640;
+          const blastHalfWidth = 115;
+          if (Math.random() < 0.55) {
+            const distP = 35 + Math.random() * 140;
+            const perp = (Math.random() - 0.5) * blastHalfWidth * 1.1;
+            this.addParticle({
+              x: this.px + dirX * distP - dirY * perp,
+              y: this.py + dirY * distP + dirX * perp,
+              vx: dirX * 520,
+              vy: dirY * 520,
+              size: 5.5,
+              color: Math.random() > 0.35 ? '#ef4444' : '#fecaca',
+              life: 0.34,
+              maxLife: 0.34,
+            });
+          }
+          for (const t of this.getLivingTargets()) {
+            const rx = t.x - this.px;
+            const ry = t.y - this.py;
+            const along = rx * dirX + ry * dirY;
+            const perpDist = Math.abs(-rx * dirY + ry * dirX);
+            if (along >= -t.radius * 0.4 && along <= blastLength + t.radius && perpDist <= blastHalfWidth + t.radius) {
+              const push = 62 * dt;
+              if (t.key === 'ally') {
+                const apad = this.allyRadius + 24;
+                this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx + dirX * push));
+                this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy + dirY * push));
+              } else if (t.key === 'main') {
+                const bpad = this.eRadius + 24;
+                this.ex = Math.max(bpad, Math.min(ARENA_W - bpad, this.ex + dirX * push));
+                this.ey = Math.max(bpad, Math.min(ARENA_H - bpad, this.ey + dirY * push));
+              }
+            }
+          }
+          this.pAstroSoundBlastTick -= dt;
+          if (this.pAstroSoundBlastTick <= 0) {
+            this.pAstroSoundBlastTick = 0.2;
+            for (const t of this.getLivingTargets()) {
+              const rx = t.x - this.px;
+              const ry = t.y - this.py;
+              const along = rx * dirX + ry * dirY;
+              const perpDist = Math.abs(-rx * dirY + ry * dirX);
+              if (along >= -t.radius * 0.4 && along <= blastLength + t.radius && perpDist <= blastHalfWidth + t.radius) {
+                this.damageTarget(t.key, 69, dirX * 55, dirY * 55, '#fb7185');
+              }
+            }
+          }
+        }
+      }
+      if (this.pAstroDropKickTimer > 0) {
+        this.pAstroDropKickTimer = Math.max(0, this.pAstroDropKickTimer - dt);
+        this.pAttackKind = 'astro_drop_kick';
+        this.pSwing = 1;
+        currentSpeed = 0;
+        const elapsed = 0.72 - this.pAstroDropKickTimer;
+        if (elapsed < 0.28) {
+          this.px -= Math.cos(this.pAstroDropKickAngle) * 520 * dt;
+          this.py -= Math.sin(this.pAstroDropKickAngle) * 520 * dt;
+        } else {
+          this.px += Math.cos(this.pAstroDropKickAngle) * 1180 * dt;
+          this.py += Math.sin(this.pAstroDropKickAngle) * 1180 * dt;
+          this.afterimages.push({
+            kind: 'hero',
+            x: this.px,
+            y: this.py,
+            angle: this.pAngle,
+            life: 0.16,
+            maxLife: 0.16,
+          });
+          if (!this.pAstroDropKickHitDone) {
+            const kickRange = this.getPlayerHitRadius() + 58;
+            let hitAny = false;
+            for (const t of this.getLivingTargets()) {
+              if (Math.hypot(t.x - this.px, t.y - this.py) <= kickRange + t.radius) {
+                hitAny = true;
+                const ang = Math.atan2(t.y - this.py, t.x - this.px);
+                this.damageTarget(t.key, 150, Math.cos(ang) * 780, Math.sin(ang) * 780, '#f97316');
+                if (!this.isPvpMode) {
+                  if (t.key === 'ally') {
+                    this.allyGeneralStunTimer = Math.max(this.allyGeneralStunTimer, 2.0);
+                  } else if (t.key === 'main') {
+                    this.eGeneralStunTimer = Math.max(this.eGeneralStunTimer, 2.0);
+                  } else if (t.key.startsWith('inf:')) {
+                    const infId = t.key.slice(4);
+                    const en = this.infiniteEnemies.find((e) => e.id === infId);
+                    if (en) en.stunTimer = Math.max(en.stunTimer ?? 0, 2.0);
+                  }
+                } else {
+                  this.onPvpEvent?.({
+                    kind: 'pvp_slow',
+                    factor: 0,
+                    duration: 2.0,
+                  });
+                }
+              }
+            }
+            if (hitAny || this.pAstroDropKickTimer <= 0.04) {
+              this.pAstroDropKickHitDone = true;
+              if (hitAny) {
+                this.sfx.hammerHit();
+                this.sfx.explosion(0.32);
+                this.screenShake = Math.min(18, this.screenShake + 12);
+                this.shockwaves.push({
+                  x: this.px + Math.cos(this.pAstroDropKickAngle) * 32,
+                  y: this.py + Math.sin(this.pAstroDropKickAngle) * 32,
+                  radius: 18,
+                  maxRadius: 175,
+                  color: '#f97316',
+                  life: 0.34,
+                  maxLife: 0.34,
+                });
+                this.spawnBurst(this.px, this.py, '#f97316', 20);
+                this.spawnFloatingText(this.px, this.py - 76, '🦵 ДРОП КИК! (150 + СТАН 2с)', '#fb923c', true);
+                this.pAstroDropKickTimer = 0;
+              }
+            }
+          }
+        }
+      }
+      if (this.pAstroReflectActive) {
+        currentSpeed *= 0.65;
+        this.pAttackKind = 'astro_reflect';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.55);
+        this.pAstroReflectTimer -= dt;
+        if (Math.random() < 0.42) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = this.getPlayerHitRadius() * 1.9;
+          this.addParticle({
+            x: this.px + Math.cos(ang) * r,
+            y: this.py + Math.sin(ang) * r,
+            vx: -Math.sin(ang) * 75,
+            vy: Math.cos(ang) * 75,
+            size: 4,
+            color: Math.random() > 0.4 ? '#ef4444' : '#fecaca',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+        if (this.pAstroReflectTimer <= 0) {
+          this.releaseAstroReflect(true);
+        }
+      }
+    }
+
+    if (this.charId === 'jeffrey') {
+      if (this.pJeffreyStompTimer > 0) {
+        this.pJeffreyStompTimer = Math.max(0, this.pJeffreyStompTimer - dt);
+        this.pAttackKind = 'jeffrey_stomp';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.55);
+        currentSpeed *= 0.65;
+        if (Math.random() < 0.72) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 18 + Math.random() * 48;
+          this.addParticle({
+            x: this.px + Math.cos(ang) * r,
+            y: this.py + this.pRadius * 0.55 + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * 45,
+            vy: -35 - Math.random() * 45,
+            size: 4.5 + Math.random() * 3,
+            color: Math.random() > 0.35 ? '#a855f7' : '#e879f9',
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
+        if (this.pJeffreyStompTimer <= 0 && !this.pJeffreyStompHit) {
+          this.pJeffreyStompHit = true;
+          this.pSwing = 1;
+          const stompR = 360;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.45);
+          this.screenShake = Math.min(22, this.screenShake + 16);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 28,
+            maxRadius: stompR + 40,
+            color: '#a855f7',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 18,
+            maxRadius: stompR * 0.72,
+            color: '#f3e8ff',
+            life: 0.32,
+            maxLife: 0.32,
+          });
+          this.spawnBurst(this.px, this.py, '#c084fc', 32);
+          this.spawnFloatingText(this.px, this.py - 84, '🦶 СТОМП 700!', '#d8b4fe', true);
+          for (const t of this.getLivingTargets()) {
+            const dist = Math.hypot(t.x - this.px, t.y - this.py);
+            if (dist <= stompR + t.radius) {
+              const ang = Math.atan2(t.y - this.py, t.x - this.px);
+              this.damageTarget(t.key, 700, Math.cos(ang) * 620, Math.sin(ang) * 620, '#a855f7');
+            }
+          }
+          this.damageBuildingsInRadius(this.px, this.py, stompR, 700);
+        }
+      }
+      if (this.pJeffreyClawLasersTimer > 0) {
+        this.pJeffreyClawLasersTimer = Math.max(0, this.pJeffreyClawLasersTimer - dt);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.72);
+        this.pAttackKind = 'jeffrey_claw_lasers';
+        this.pJeffreyClawLasersSfx -= dt;
+        if (this.pJeffreyClawLasersSfx <= 0 && this.pJeffreyClawLasersTimer > 0.25) {
+          this.pJeffreyClawLasersSfx = 0.85;
+          this.sfx.laser(0.95);
+        }
+      }
+      if (this.pJeffreyInterfTimer > 0) {
+        this.pJeffreyInterfTimer = Math.max(0, this.pJeffreyInterfTimer - dt);
+        this.pAttackKind = 'jeffrey_interference';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.9);
+        currentSpeed *= 0.4;
+        const elapsed = 2.8 - this.pJeffreyInterfTimer;
+        if (elapsed >= 0.45 && !this.pJeffreyInterfFlickerDone) {
+          this.pJeffreyInterfFlickerDone = true;
+          this.pJeffreyVoidTimer = 15.0;
+          const targets = this.getLivingTargets();
+          const lock = targets.length > 0 ? this.getNearestLivingTarget() : null;
+          if (lock) {
+            const angToLock = Math.atan2(lock.y - this.py, lock.x - this.px);
+            const stopDist = lock.radius + this.getPlayerHitRadius() + 26;
+            const pad = this.pRadius + 28;
+            this.px = Math.max(pad, Math.min(ARENA_W - pad, lock.x - Math.cos(angToLock) * stopDist));
+            this.py = Math.max(pad, Math.min(ARENA_H - pad, lock.y - Math.sin(angToLock) * stopDist));
+            this.pAngle = Math.atan2(lock.y - this.py, lock.x - this.px);
+          }
+          this.sfx.teleport();
+          this.spawnBurst(this.px, this.py, '#a855f7', 28);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 24,
+            maxRadius: 280,
+            color: '#9333ea',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          this.spawnFloatingText(this.px, this.py - 88, '🌌 ЧЁРНОЕ ИЗМЕРЕНИЕ (15с)!', '#c084fc', true);
+        }
+        if (elapsed >= 1.65 && !this.pJeffreyInterfStrikeDone) {
+          this.pJeffreyInterfStrikeDone = true;
+          this.pSwing = 1.0;
+          this.sfx.hammerHit();
+          this.sfx.explosion(0.75);
+          this.screenShake = Math.min(26, this.screenShake + 22);
+          const strikeX = this.px + Math.cos(this.pAngle) * (this.getPlayerHitRadius() * 0.9);
+          const strikeY = this.py + Math.sin(this.pAngle) * (this.getPlayerHitRadius() * 0.9);
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 30,
+            maxRadius: 480,
+            color: '#a855f7',
+            life: 0.58,
+            maxLife: 0.58,
+          });
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 22,
+            maxRadius: 340,
+            color: '#ef4444',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+          this.shockwaves.push({
+            x: strikeX,
+            y: strikeY,
+            radius: 16,
+            maxRadius: 210,
+            color: '#ffffff',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+          this.spawnBurst(strikeX, strikeY, '#a855f7', 42);
+          this.spawnBurst(strikeX, strikeY, '#f43f5e', 26);
+          this.spawnBurst(strikeX, strikeY, '#ffffff', 22);
+          this.spawnFloatingText(strikeX, strikeY - 76, '💥 УДАР ДВУМЯ РУКАМИ! -2000', '#e879f9', true);
+          for (const t of this.getLivingTargets()) {
+            const dist = Math.hypot(t.x - strikeX, t.y - strikeY);
+            const distSelf = Math.hypot(t.x - this.px, t.y - this.py);
+            if (dist <= 320 + t.radius || distSelf <= 280 + t.radius) {
+              const ang = Math.atan2(t.y - this.py, t.x - this.px);
+              this.damageTarget(
+                t.key,
+                2000,
+                Math.cos(ang) * 860,
+                Math.sin(ang) * 860,
+                '#c084fc',
+                false,
+                { bypassJeffreyVoidMult: true }
+              );
+            }
+          }
+          this.damageBuildingsInRadius(strikeX, strikeY, 340, 2000);
+        }
+      }
+    }
+
+    if (this.charId === 'astro_speakerman') {
+      if (this.pAstroBlasterAnim > 0) {
+        this.pAstroBlasterAnim = Math.max(0, this.pAstroBlasterAnim - dt * 2.8);
+      }
+      if (this.pAstroSpearMissingTimer > 0) {
+        this.pAstroSpearMissingTimer = Math.max(0, this.pAstroSpearMissingTimer - dt);
+        if (this.pAstroSpearMissingTimer <= 0) {
+          this.spawnFloatingText(this.px, this.py - 70, '🔱 КОПЬЁ ВЕРНУЛОСЬ!', '#f87171');
+        }
+      }
+      if (this.pAstroCoreBeamTimer > 0) {
+        this.pAstroCoreBeamTimer = Math.max(0, this.pAstroCoreBeamTimer - dt);
+        this.pCastAnim = Math.max(this.pCastAnim, 0.72);
+        this.pAttackKind = 'astro_core';
+        this.pAstroCoreBeamSfx -= dt;
+        if (this.pAstroCoreBeamSfx <= 0 && this.pAstroCoreBeamTimer > 0.25) {
+          this.pAstroCoreBeamSfx = 0.85;
+          this.sfx.laser(0.8);
+        }
+        if (this.pAstroCoreBeamTimer <= 0) {
+          this.stopAstroCoreBeam(true);
+        }
+      }
+      if (this.pAstroAirShotTimer > 0) {
+        this.pAstroAirShotTimer = Math.max(0, this.pAstroAirShotTimer - dt);
+        this.pAttackKind = 'astro_air_shot';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.85);
+        currentSpeed *= 0.42;
+        const elapsed = 1.65 - this.pAstroAirShotTimer;
+        if (Math.random() < 0.7) {
+          const spAng = Math.random() * Math.PI * 2;
+          this.addParticle({
+            x: this.px + Math.cos(spAng) * 28,
+            y: this.py + Math.sin(spAng) * 22,
+            vx: Math.cos(spAng) * 70,
+            vy: Math.sin(spAng) * 70 - 30,
+            size: 4.5,
+            color: Math.random() > 0.4 ? '#ef4444' : '#fca5a5',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+        if (elapsed >= 0.75 && !this.pAstroAirShotFired) {
+          this.pAstroAirShotFired = true;
+          this.pAstroBlasterAnim = 1;
+          const opts = this.getPlayerSpriteOpts();
+          const origins = getHeroLaserWorldOrigins(
+            'astro_speakerman',
+            this.px,
+            this.py,
+            this.pRadius * this.pScaleMultiplier,
+            opts
+          );
+          const muzzle = origins[0] ?? this.getPlayerCorePos();
+          const shotAng = this.autoAim ? Math.atan2(nearest.y - muzzle.y, nearest.x - muzzle.x) : this.pAngle;
+          const xp = getCharacterMasteryXp('astro_speakerman', this.charMastery);
+          const orbDmg = hasMasteryPerk('astro_speakerman', xp, 500) ? 950 : 750;
+          this.sfx.orb();
+          this.sfx.explosion(0.32);
+          this.screenShake = Math.min(18, this.screenShake + 10);
+          this.pushPlayerProjectile({
+            fromPlayer: true,
+            x: muzzle.x + Math.cos(shotAng) * 18,
+            y: muzzle.y + Math.sin(shotAng) * 18,
+            vx: Math.cos(shotAng) * 440,
+            vy: Math.sin(shotAng) * 440,
+            radius: 26,
+            damage: orbDmg,
+            knockback: 460,
+            color: '#ef4444',
+            coreColor: '#fee2e2',
+            life: 3.4,
+            splashRadius: 120,
+            kind: 'orb',
+            astroRedScreenOnHit: true,
+          });
+          this.pvx = -Math.cos(shotAng) * 760;
+          this.pvy = -Math.sin(shotAng) * 760;
+          this.spawnBurst(muzzle.x, muzzle.y, '#ef4444', 18);
+          this.shockwaves.push({
+            x: muzzle.x,
+            y: muzzle.y,
+            radius: 18,
+            maxRadius: 165,
+            color: '#ef4444',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+          this.spawnFloatingText(this.px, this.py - 84, `🌀 ВЫСТРЕЛ В ВОЗДУХЕ (${orbDmg})!`, '#f87171', true);
+        }
+      }
+      if (this.pAstroSoundBlastTimer > 0) {
+        this.pAstroSoundBlastTimer = Math.max(0, this.pAstroSoundBlastTimer - dt);
+        currentSpeed = 0;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.pAngle = this.pAstroSoundBlastAngle;
+        this.pAttackKind = 'astro_speakers';
+        this.pCastAnim = 1;
+        if (!this.pAstroSoundBlastTriggered && this.pAstroSoundBlastTimer <= 2.5) {
+          this.pAstroSoundBlastTriggered = true;
+          this.pAstroSoundBlastTick = 0;
+          this.sfx.utsmSoundWave();
+          this.screenShake = Math.min(20, this.screenShake + 13);
+          this.shockwaves.push({
+            x: this.px + Math.cos(this.pAstroSoundBlastAngle) * 32,
+            y: this.py + Math.sin(this.pAstroSoundBlastAngle) * 32,
+            radius: 20,
+            maxRadius: 240,
+            color: '#ef4444',
+            life: 0.4,
+            maxLife: 0.4,
+          });
+          this.spawnFloatingText(this.px, this.py - 68, '🔊 АСТРО КРИК (×1.5)!', '#ef4444', true);
+          if (this.isPvpMode) {
+            this.onPvpEvent?.({
+              kind: 'pvp_slow',
+              factor: 0,
+              duration: 2.5,
+            });
+          }
+        }
+        if (this.pAstroSoundBlastTriggered) {
+          const dirX = Math.cos(this.pAstroSoundBlastAngle);
+          const dirY = Math.sin(this.pAstroSoundBlastAngle);
+          const blastLength = 640;
+          const blastHalfWidth = 115;
+          if (Math.random() < 0.55) {
+            const distP = 35 + Math.random() * 140;
+            const perp = (Math.random() - 0.5) * blastHalfWidth * 1.1;
+            this.addParticle({
+              x: this.px + dirX * distP - dirY * perp,
+              y: this.py + dirY * distP + dirX * perp,
+              vx: dirX * 520,
+              vy: dirY * 520,
+              size: 5.5,
+              color: Math.random() > 0.35 ? '#ef4444' : '#fecaca',
+              life: 0.34,
+              maxLife: 0.34,
+            });
+          }
+          for (const t of this.getLivingTargets()) {
+            const rx = t.x - this.px;
+            const ry = t.y - this.py;
+            const along = rx * dirX + ry * dirY;
+            const perpDist = Math.abs(-rx * dirY + ry * dirX);
+            if (along >= -t.radius * 0.4 && along <= blastLength + t.radius && perpDist <= blastHalfWidth + t.radius) {
+              const push = 62 * dt;
+              if (t.key === 'ally') {
+                const apad = this.allyRadius + 24;
+                this.allyEx = Math.max(apad, Math.min(ARENA_W - apad, this.allyEx + dirX * push));
+                this.allyEy = Math.max(apad, Math.min(ARENA_H - apad, this.allyEy + dirY * push));
+              } else if (t.key === 'main') {
+                const bpad = this.eRadius + 24;
+                this.ex = Math.max(bpad, Math.min(ARENA_W - bpad, this.ex + dirX * push));
+                this.ey = Math.max(bpad, Math.min(ARENA_H - bpad, this.ey + dirY * push));
+              }
+            }
+          }
+          this.pAstroSoundBlastTick -= dt;
+          if (this.pAstroSoundBlastTick <= 0) {
+            this.pAstroSoundBlastTick = 0.2;
+            for (const t of this.getLivingTargets()) {
+              const rx = t.x - this.px;
+              const ry = t.y - this.py;
+              const along = rx * dirX + ry * dirY;
+              const perpDist = Math.abs(-rx * dirY + ry * dirX);
+              if (along >= -t.radius * 0.4 && along <= blastLength + t.radius && perpDist <= blastHalfWidth + t.radius) {
+                this.damageTarget(t.key, 69, dirX * 55, dirY * 55, '#fb7185');
+              }
+            }
+          }
+        }
+      }
+      if (this.pAstroDropKickTimer > 0) {
+        this.pAstroDropKickTimer = Math.max(0, this.pAstroDropKickTimer - dt);
+        this.pAttackKind = 'astro_drop_kick';
+        this.pSwing = 1;
+        currentSpeed = 0;
+        const elapsed = 0.72 - this.pAstroDropKickTimer;
+        if (elapsed < 0.28) {
+          this.px -= Math.cos(this.pAstroDropKickAngle) * 520 * dt;
+          this.py -= Math.sin(this.pAstroDropKickAngle) * 520 * dt;
+        } else {
+          this.px += Math.cos(this.pAstroDropKickAngle) * 1180 * dt;
+          this.py += Math.sin(this.pAstroDropKickAngle) * 1180 * dt;
+          this.afterimages.push({
+            kind: 'hero',
+            x: this.px,
+            y: this.py,
+            angle: this.pAngle,
+            life: 0.16,
+            maxLife: 0.16,
+          });
+          if (!this.pAstroDropKickHitDone) {
+            const kickRange = this.getPlayerHitRadius() + 58;
+            let hitAny = false;
+            for (const t of this.getLivingTargets()) {
+              if (Math.hypot(t.x - this.px, t.y - this.py) <= kickRange + t.radius) {
+                hitAny = true;
+                const ang = Math.atan2(t.y - this.py, t.x - this.px);
+                this.damageTarget(t.key, 150, Math.cos(ang) * 780, Math.sin(ang) * 780, '#f97316');
+                if (!this.isPvpMode) {
+                  if (t.key === 'ally') {
+                    this.allyGeneralStunTimer = Math.max(this.allyGeneralStunTimer, 2.0);
+                  } else if (t.key === 'main') {
+                    this.eGeneralStunTimer = Math.max(this.eGeneralStunTimer, 2.0);
+                  } else if (t.key.startsWith('inf:')) {
+                    const infId = t.key.slice(4);
+                    const en = this.infiniteEnemies.find((e) => e.id === infId);
+                    if (en) en.stunTimer = Math.max(en.stunTimer ?? 0, 2.0);
+                  }
+                } else {
+                  this.onPvpEvent?.({
+                    kind: 'pvp_slow',
+                    factor: 0,
+                    duration: 2.0,
+                  });
+                }
+              }
+            }
+            if (hitAny || this.pAstroDropKickTimer <= 0.04) {
+              this.pAstroDropKickHitDone = true;
+              if (hitAny) {
+                this.sfx.hammerHit();
+                this.sfx.explosion(0.32);
+                this.screenShake = Math.min(18, this.screenShake + 12);
+                this.shockwaves.push({
+                  x: this.px + Math.cos(this.pAstroDropKickAngle) * 32,
+                  y: this.py + Math.sin(this.pAstroDropKickAngle) * 32,
+                  radius: 18,
+                  maxRadius: 175,
+                  color: '#f97316',
+                  life: 0.34,
+                  maxLife: 0.34,
+                });
+                this.spawnBurst(this.px, this.py, '#f97316', 20);
+                this.spawnFloatingText(this.px, this.py - 76, '🦵 ДРОП КИК! (150 + СТАН 2с)', '#fb923c', true);
+                this.pAstroDropKickTimer = 0;
+              }
+            }
+          }
+        }
+      }
+      if (this.pAstroReflectActive) {
+        currentSpeed *= 0.65;
+        this.pAttackKind = 'astro_reflect';
+        this.pCastAnim = Math.max(this.pCastAnim, 0.55);
+        this.pAstroReflectTimer -= dt;
+        if (Math.random() < 0.42) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = this.getPlayerHitRadius() * 1.9;
+          this.addParticle({
+            x: this.px + Math.cos(ang) * r,
+            y: this.py + Math.sin(ang) * r,
+            vx: -Math.sin(ang) * 75,
+            vy: Math.cos(ang) * 75,
+            size: 4,
+            color: Math.random() > 0.4 ? '#ef4444' : '#fecaca',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+        if (this.pAstroReflectTimer <= 0) {
+          this.releaseAstroReflect(true);
         }
       }
     }
@@ -15172,6 +17424,7 @@ export class ArenaEngine {
       this.pClockTimeStopTimer > 0 ||
       this.eClockFreezeTimer > 0 ||
       (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
       (this.charId === 'injured_titan' &&
         this.pInjuredTitanYouAreMineTimer > 0 &&
@@ -15193,7 +17446,9 @@ export class ArenaEngine {
               ? '#facc15'
               : this.pTvmanCoreLaserTimer > 0
                 ? '#a855f7'
-                : this.pTvmanActiveScreenMode === 'red' || (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0)
+                : this.pTvmanActiveScreenMode === 'red' ||
+                    (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+                    (this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0)
                   ? '#ef4444'
                   : '#ffffff',
           life: 0.2,
@@ -15417,7 +17672,8 @@ export class ArenaEngine {
     }
     if (
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0) ||
-      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0)
+      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0)
     ) {
       bossSlowMult = 0; // 100% slowed during Sound Blast
     }
@@ -15595,6 +17851,7 @@ export class ArenaEngine {
       if (this.eAcidCd <= 0) {
         this.eAcidCd = 2.0;
         this.eCastAnim = 0.8;
+        this.eScientistAcidAnim = 1.0;
         this.sfx.acid();
         const { acid } = getScientistEmitterWorldPositions(this.ex, this.ey, this.eRadius, this.getEnemySpriteOpts());
         const aimAcid = Math.atan2(this.py - acid.y, this.px - acid.x);
@@ -15672,6 +17929,7 @@ export class ArenaEngine {
       if (this.eSpeakerCd <= 0 && dist < 260) {
         this.eSpeakerCd = 3.6;
         this.eCastAnim = 1;
+        this.eScientistSpeakerAnim = 1.0;
         this.sfx.speakerWave();
         this.shockwaves.push({
           x: this.ex,
@@ -15701,12 +17959,19 @@ export class ArenaEngine {
           this.sfx.acid();
           this.eVomitCd = 3.4;
           this.eVomitSprayTimer = 0.26;
+          const mouth = getInfiniteEnemyEmitterOrigins(
+            'skull',
+            this.ex,
+            this.ey,
+            this.eRadius,
+            this.getEnemySpriteOpts()
+          ).mouth;
           for (let i = 0; i < 24; i++) {
             const sp = (Math.random() - 0.5) * 1.05;
             const spd = 290 + Math.random() * 230;
             this.addParticle({
-              x: this.ex + Math.cos(this.eAngle) * 16,
-              y: this.ey - this.eRadius * 0.65 + Math.sin(this.eAngle) * 16,
+              x: mouth.x + Math.cos(this.eAngle) * 6,
+              y: mouth.y + Math.sin(this.eAngle) * 6,
               vx: Math.cos(this.eAngle + sp) * spd,
               vy: Math.sin(this.eAngle + sp) * spd,
               size: 8 + Math.random() * 6,
@@ -15836,10 +18101,11 @@ export class ArenaEngine {
 
           if (this.eDetainerLaserTick <= 0) {
             this.eDetainerLaserTick = 0.2; // 6 dmg * 5 ticks/sec = exact 30 DPS
-            const lx1 = this.ex + Math.cos(this.eDetainerLaserAngle) * 24;
-            const ly1 = this.ey + Math.sin(this.eDetainerLaserAngle) * 24;
-            const lx2 = this.ex + Math.cos(this.eDetainerLaserAngle) * 1050;
-            const ly2 = this.ey + Math.sin(this.eDetainerLaserAngle) * 1050;
+            const claws = getDetainerClawWorldPositions(this.ex, this.ey, this.eRadius, this.getEnemySpriteOpts());
+            const lx1 = (claws[0].x + claws[1].x) * 0.5;
+            const ly1 = (claws[0].y + claws[1].y) * 0.5;
+            const lx2 = lx1 + Math.cos(this.eDetainerLaserAngle) * 1050;
+            const ly2 = ly1 + Math.sin(this.eDetainerLaserAngle) * 1050;
             if (this.segmentCircleHit(lx1, ly1, lx2, ly2, this.px, this.py, this.pRadius + 10)) {
               if (this.isPlayerAbsorbingLasers()) {
                 this.healTvmanFromLaser(5);
@@ -16616,10 +18882,14 @@ export class ArenaEngine {
               this.spawnSustainedBeam({
                 fromPlayer: false,
                 emitterIndex: 0,
-                getOrigin: () => ({
-                  x: this.ex + Math.cos(this.eAngle) * (this.eRadius * 0.2),
-                  y: this.ey + Math.sin(this.eAngle) * (this.eRadius * 0.2),
-                }),
+                getOrigin: () =>
+                  getInfiniteEnemyEmitterOrigins(
+                    'infected_speakerman',
+                    this.ex,
+                    this.ey,
+                    this.eRadius,
+                    this.getEnemySpriteOpts()
+                  ).core,
                 angle: angleToPlayer,
                 length: 980,
                 width: 24,
@@ -16669,16 +18939,20 @@ export class ArenaEngine {
               this.eInfectedBlasterCd = 3.5;
               this.eCastAnim = 1.0;
               this.sfx.orb();
-              const perp = angleToPlayer + Math.PI / 2;
-              for (const side of [-1, 1] as const) {
-                const bx = this.ex + Math.cos(perp) * side * (this.eRadius * 0.92);
-                const by = this.ey + Math.sin(perp) * side * (this.eRadius * 0.92);
+              const hands = getInfiniteEnemyEmitterOrigins(
+                'infected_speakerman',
+                this.ex,
+                this.ey,
+                this.eRadius,
+                this.getEnemySpriteOpts()
+              ).hands;
+              for (const muzzle of hands) {
                 for (const spread of [-0.08, 0.08] as const) {
-                  const sAng = Math.atan2(this.py - by, this.px - bx) + spread;
+                  const sAng = Math.atan2(this.py - muzzle.y, this.px - muzzle.x) + spread;
                   this.projectiles.push({
                     fromPlayer: false,
-                    x: bx + Math.cos(sAng) * 14,
-                    y: by + Math.sin(sAng) * 14,
+                    x: muzzle.x + Math.cos(sAng) * 10,
+                    y: muzzle.y + Math.sin(sAng) * 10,
                     vx: Math.cos(sAng) * 690,
                     vy: Math.sin(sAng) * 690,
                     radius: 13,
@@ -16766,17 +19040,18 @@ export class ArenaEngine {
               const dmgPerTickPerBeam = (35 * 0.2) / beamCount;
               for (let bi = 0; bi < beamCount; bi++) {
                 const spreadOff = (bi - 2.5) * 0.14;
-                const lat = (bi - 2.5) * 9;
                 this.spawnSustainedBeam({
                   fromPlayer: false,
                   emitterIndex: bi,
                   getOrigin: () => {
-                    const perp = this.eAngle + Math.PI / 2;
-                    const fwd = this.eRadius * 0.45;
-                    return {
-                      x: this.ex + Math.cos(this.eAngle) * fwd + Math.cos(perp) * lat,
-                      y: this.ey + Math.sin(this.eAngle) * fwd + Math.sin(perp) * lat,
-                    };
+                    const em = getInfiniteEnemyEmitterOrigins(
+                      'g_t_3',
+                      this.ex,
+                      this.ey,
+                      this.eRadius,
+                      this.getEnemySpriteOpts()
+                    );
+                    return em.pods[bi] ?? em.core;
                   },
                   angle: angleToPlayer + spreadOff * 0.25,
                   length: 980,
@@ -17168,6 +19443,7 @@ export class ArenaEngine {
       this.pClockTimeStopTimer > 0 ||
       this.allyClockFreezeTimer > 0 ||
       (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
       (this.charId === 'injured_titan' &&
         this.pInjuredTitanYouAreMineTimer > 0 &&
@@ -17308,7 +19584,8 @@ export class ArenaEngine {
     }
     if (
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0) ||
-      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0)
+      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0)
     ) {
       allySlowMult = 0; // 100% slowed during Sound Blast
     }
@@ -17363,10 +19640,11 @@ export class ArenaEngine {
 
       if (this.allyLaserTick <= 0) {
         this.allyLaserTick = 0.2;
-        const lx1 = this.allyEx + Math.cos(this.allyLaserAngle) * 24;
-        const ly1 = this.allyEy + Math.sin(this.allyLaserAngle) * 24;
-        const lx2 = this.allyEx + Math.cos(this.allyLaserAngle) * 1050;
-        const ly2 = this.allyEy + Math.sin(this.allyLaserAngle) * 1050;
+        const claws = getDetainerClawWorldPositions(this.allyEx, this.allyEy, this.allyRadius, this.getAllySpriteOpts());
+        const lx1 = (claws[0].x + claws[1].x) * 0.5;
+        const ly1 = (claws[0].y + claws[1].y) * 0.5;
+        const lx2 = lx1 + Math.cos(this.allyLaserAngle) * 1050;
+        const ly2 = ly1 + Math.sin(this.allyLaserAngle) * 1050;
         if (this.segmentCircleHit(lx1, ly1, lx2, ly2, this.px, this.py, this.pRadius + 10)) {
           if (this.isPlayerAbsorbingLasers()) {
             this.healTvmanFromLaser(5);
@@ -17490,6 +19768,7 @@ export class ArenaEngine {
       this.pClockTimeStopTimer > 0 ||
       this.eClockFreezeTimer > 0 ||
       (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0) ||
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSpinTimer > 0) ||
       (this.charId === 'injured_titan' &&
         this.pInjuredTitanYouAreMineTimer > 0 &&
@@ -17594,7 +19873,8 @@ export class ArenaEngine {
     }
     if (
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0) ||
-      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0)
+      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0) ||
+      (this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0)
     ) {
       allySlowMult = 0;
     }
@@ -18788,7 +21068,7 @@ export class ArenaEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       if (!p) continue;
-      if (this.isInfiniteMode && !p.uscFrozen) {
+      if (this.isInfiniteMode && !p.uscFrozen && !p.astroFrozen && p.kind !== 'spear') {
         let hitBldg: InfiniteBuildingState | null = null;
         let hitX = p.x;
         let hitY = p.y;
@@ -18848,17 +21128,17 @@ export class ArenaEngine {
           }
         }
       }
-      if ((p.kind === 'scythe' || (p.kind === 'wm_claws' && p.homing)) && p.fromPlayer) {
+      if ((p.kind === 'scythe' || p.kind === 'spear' || (p.kind === 'wm_claws' && p.homing)) && p.fromPlayer) {
         const targets = this.getLivingTargets();
         const lock =
           targets.find((t) => t.key === p.targetKey) ??
           targets[0];
         if (lock) {
           const desired = Math.atan2(lock.y - p.y, lock.x - p.x);
-          const spd = Math.hypot(p.vx, p.vy) || (p.kind === 'wm_claws' ? 720 : 940);
+          const spd = Math.hypot(p.vx, p.vy) || (p.kind === 'spear' ? 1150 : p.kind === 'wm_claws' ? 720 : 940);
           const cur = Math.atan2(p.vy, p.vx);
           const diff = Math.atan2(Math.sin(desired - cur), Math.cos(desired - cur));
-          const turnRate = p.kind === 'wm_claws' ? 7.2 : 5.2;
+          const turnRate = p.kind === 'spear' ? 24 : p.kind === 'wm_claws' ? 7.2 : 5.2;
           const nextAng = cur + Math.sign(diff) * Math.min(Math.abs(diff), dt * turnRate);
           p.vx = Math.cos(nextAng) * spd;
           p.vy = Math.sin(nextAng) * spd;
@@ -18868,6 +21148,7 @@ export class ArenaEngine {
         !p.fromPlayer &&
         !p.visualOnly &&
         !p.uscFrozen &&
+        !p.astroFrozen &&
         this.charId === 'upgrade_scientist' &&
         this.pUscReflectActive
       ) {
@@ -18885,6 +21166,28 @@ export class ArenaEngine {
           this.spawnBurst(p.x, p.y, '#38bdf8', 6);
         }
       }
+      if (
+        !p.fromPlayer &&
+        !p.visualOnly &&
+        !p.astroFrozen &&
+        !p.uscFrozen &&
+        this.charId === 'astro_speakerman' &&
+        this.pAstroReflectActive
+      ) {
+        const reflectZoneR = this.getPlayerHitRadius() * 2.25;
+        const distP = Math.hypot(this.px - p.x, this.py - p.y);
+        if (distP <= reflectZoneR + p.radius) {
+          p.astroFrozen = true;
+          p.uscOrigSpeed = Math.hypot(p.vx, p.vy) || 520;
+          p.uscHoldAngle = Math.atan2(p.y - this.py, p.x - this.px);
+          p.uscHoldDist = Math.max(this.getPlayerHitRadius() + 14, Math.min(reflectZoneR - 8, distP));
+          const keepAng = Math.atan2(p.vy, p.vx);
+          p.vx = Math.cos(keepAng) * 0.001;
+          p.vy = Math.sin(keepAng) * 0.001;
+          p.color = '#ef4444';
+          this.spawnBurst(p.x, p.y, '#ef4444', 6);
+        }
+      }
       if (p.uscFrozen) {
         if (!(this.charId === 'upgrade_scientist' && this.pUscReflectActive)) {
           const ang = Math.atan2(p.vy, p.vx) || 0;
@@ -18894,6 +21197,22 @@ export class ArenaEngine {
           p.uscFrozen = false;
         } else {
           p.uscHoldAngle = (p.uscHoldAngle ?? Math.atan2(p.y - this.py, p.x - this.px)) + dt * 1.9;
+          const holdDist = p.uscHoldDist ?? this.getPlayerHitRadius() + 26;
+          p.x = this.px + Math.cos(p.uscHoldAngle) * holdDist;
+          p.y = this.py + Math.sin(p.uscHoldAngle) * holdDist;
+          p.life = Math.max(p.life, 2.2);
+          continue;
+        }
+      }
+      if (p.astroFrozen) {
+        if (!(this.charId === 'astro_speakerman' && this.pAstroReflectActive)) {
+          const ang = Math.atan2(p.vy, p.vx) || 0;
+          const spd = p.uscOrigSpeed ?? 520;
+          p.vx = Math.cos(ang) * spd;
+          p.vy = Math.sin(ang) * spd;
+          p.astroFrozen = false;
+        } else {
+          p.uscHoldAngle = (p.uscHoldAngle ?? Math.atan2(p.y - this.py, p.x - this.px)) + dt * 2.1;
           const holdDist = p.uscHoldDist ?? this.getPlayerHitRadius() + 26;
           p.x = this.px + Math.cos(p.uscHoldAngle) * holdDist;
           p.y = this.py + Math.sin(p.uscHoldAngle) * holdDist;
@@ -19105,8 +21424,19 @@ export class ArenaEngine {
               this.screenShake = Math.min(16, this.screenShake + 8);
               this.spawnBurst(p.x, p.y, '#c084fc', 18);
               this.spawnFloatingText(target.x, target.y - target.radius - 22, '🦾 КЛЕШНИ! -450', '#d8b4fe', true);
+            } else if (p.kind === 'spear') {
+              this.sfx.hammerHit();
+              this.screenShake = Math.min(16, this.screenShake + 8);
+              this.spawnBurst(p.x, p.y, '#ef4444', 18);
+              this.spawnFloatingText(target.x, target.y - target.radius - 22, '🔱 КОПЬЁ! -300', '#f87171', true);
             } else if (p.splashRadius || p.kind === 'orb') {
               this.sfx.explosion(p.splashRadius ? 0.3 : 0.24);
+            }
+            if (p.astroRedScreenOnHit) {
+              this.pAstroRedScreenTimer = 2.0;
+              this.screenShake = Math.min(24, this.screenShake + 18);
+              this.spawnFloatingText(target.x, target.y - target.radius - 34, '🔴 ОСЛЕПЛЕНИЕ (2с)!', '#ef4444', true);
+              this.emitHud();
             }
             if (p.applyAcidDot) {
               this.applyAcidDotStack(target.key);
@@ -19309,6 +21639,70 @@ export class ArenaEngine {
           }
           if (hitDrone) continue;
         }
+        // Enemy projectile colliding with Astro Titan Speaker Man detached speaker drones
+        if (!this.isPvpMode && this.astroSpeakerDrones.length > 0 && !p.visualOnly) {
+          let hitAstroDrone = false;
+          for (const d of this.astroSpeakerDrones) {
+            if (d.hp > 0 && Math.hypot(p.x - d.x, p.y - d.y) <= p.radius + d.radius) {
+              const ang = Math.atan2(p.vy, p.vx);
+              this.damageAstroSpeakerDrone(d, p.damage, Math.cos(ang) * p.knockback, Math.sin(ang) * p.knockback);
+              if (p.kind === 'orb') this.sfx.explosion(0.24);
+              const pIdx = this.projectiles.indexOf(p);
+              if (pIdx !== -1) this.projectiles.splice(pIdx, 1);
+              hitAstroDrone = true;
+              break;
+            }
+          }
+          if (hitAstroDrone) continue;
+        }
+        // Enemy projectile colliding with Astro Titan Speaker Man summoned Executioner allies
+        if (!this.isPvpMode && this.astroExecAllies.length > 0 && !p.visualOnly) {
+          let hitExec = false;
+          for (const exAlly of this.astroExecAllies) {
+            if (exAlly.hp > 0 && exAlly.phase !== 'leaving' && Math.hypot(p.x - exAlly.x, p.y - exAlly.y) <= p.radius + exAlly.radius) {
+              const ang = Math.atan2(p.vy, p.vx);
+              this.damageAstroExecAlly(exAlly, p.damage, Math.cos(ang) * p.knockback, Math.sin(ang) * p.knockback);
+              if (p.kind === 'orb') this.sfx.explosion(0.24);
+              const pIdx = this.projectiles.indexOf(p);
+              if (pIdx !== -1) this.projectiles.splice(pIdx, 1);
+              hitExec = true;
+              break;
+            }
+          }
+          if (hitExec) continue;
+        }
+        // Enemy projectile colliding with Astro Titan Speaker Man detached speaker drones
+        if (!this.isPvpMode && this.astroSpeakerDrones.length > 0 && !p.visualOnly) {
+          let hitAstroDrone = false;
+          for (const d of this.astroSpeakerDrones) {
+            if (d.hp > 0 && Math.hypot(p.x - d.x, p.y - d.y) <= p.radius + d.radius) {
+              const ang = Math.atan2(p.vy, p.vx);
+              this.damageAstroSpeakerDrone(d, p.damage, Math.cos(ang) * p.knockback, Math.sin(ang) * p.knockback);
+              if (p.kind === 'orb') this.sfx.explosion(0.24);
+              const pIdx = this.projectiles.indexOf(p);
+              if (pIdx !== -1) this.projectiles.splice(pIdx, 1);
+              hitAstroDrone = true;
+              break;
+            }
+          }
+          if (hitAstroDrone) continue;
+        }
+        // Enemy projectile colliding with Astro Titan Speaker Man summoned Executioner allies
+        if (!this.isPvpMode && this.astroExecAllies.length > 0 && !p.visualOnly) {
+          let hitExec = false;
+          for (const exAlly of this.astroExecAllies) {
+            if (exAlly.hp > 0 && exAlly.phase !== 'leaving' && Math.hypot(p.x - exAlly.x, p.y - exAlly.y) <= p.radius + exAlly.radius) {
+              const ang = Math.atan2(p.vy, p.vx);
+              this.damageAstroExecAlly(exAlly, p.damage, Math.cos(ang) * p.knockback, Math.sin(ang) * p.knockback);
+              if (p.kind === 'orb') this.sfx.explosion(0.24);
+              const pIdx = this.projectiles.indexOf(p);
+              if (pIdx !== -1) this.projectiles.splice(pIdx, 1);
+              hitExec = true;
+              break;
+            }
+          }
+          if (hitExec) continue;
+        }
         if (Math.hypot(p.x - this.px, p.y - this.py) <= p.radius + this.getPlayerHitRadius()) {
           const ang = Math.atan2(p.vy, p.vx);
           const isDrillHalfProj =
@@ -19362,6 +21756,20 @@ export class ArenaEngine {
             for (const d of this.gt5ArmDrones) {
               if (d.hp > 0 && Math.hypot(d.x - pool.x, d.y - pool.y) <= pool.radius + d.radius * 0.6) {
                 this.damageGt5ArmDrone(d, 8, 0, 0);
+              }
+            }
+          }
+          if (!this.isPvpMode && this.astroSpeakerDrones.length > 0) {
+            for (const d of this.astroSpeakerDrones) {
+              if (d.hp > 0 && Math.hypot(d.x - pool.x, d.y - pool.y) <= pool.radius + d.radius * 0.6) {
+                this.damageAstroSpeakerDrone(d, 8, 0, 0);
+              }
+            }
+          }
+          if (!this.isPvpMode && this.astroExecAllies.length > 0) {
+            for (const exAlly of this.astroExecAllies) {
+              if (exAlly.hp > 0 && exAlly.phase !== 'leaving' && Math.hypot(exAlly.x - pool.x, exAlly.y - pool.y) <= pool.radius + exAlly.radius * 0.6) {
+                this.damageAstroExecAlly(exAlly, 8, 0, 0);
               }
             }
           }
@@ -19468,11 +21876,23 @@ export class ArenaEngine {
           !this.isPvpMode && this.pGt5MissMeTimer <= 0
             ? this.gt5ArmDrones.find((d) => d.hp > 0)
             : undefined;
+        const livingAstroDrone =
+          !this.isPvpMode && !livingArm
+            ? this.astroSpeakerDrones.find((d) => d.hp > 0)
+            : undefined;
+        const livingAstroExec =
+          !this.isPvpMode && !livingArm && !livingAstroDrone
+            ? this.astroExecAllies.find((e) => e.hp > 0 && e.phase !== 'leaving')
+            : undefined;
         const trackTarget = livingArm
           ? livingArm
-          : !this.isPvpMode && this.mafiaSummons.length > 0
-            ? this.mafiaSummons[0]
-            : { x: this.px, y: this.py };
+          : livingAstroDrone
+            ? livingAstroDrone
+            : livingAstroExec
+              ? livingAstroExec
+              : !this.isPvpMode && this.mafiaSummons.length > 0
+                ? this.mafiaSummons[0]
+                : { x: this.px, y: this.py };
         const targetAngle = Math.atan2(trackTarget.y - b.y1, trackTarget.x - b.x1);
         const diff = Math.atan2(Math.sin(targetAngle - b.angle), Math.cos(targetAngle - b.angle));
         b.angle += Math.sign(diff) * Math.min(Math.abs(diff), b.trackRate * dt);
@@ -19497,6 +21917,23 @@ export class ArenaEngine {
               beamBldgDmg.set(b.hitBuildingId, { dmg: b.damagePerTick, x: b.x2, y: b.y2 });
             }
           } else if (b.fromPlayer) {
+            if (b.tag === 'jeffrey_claw_laser') {
+              this.spawnBurst(b.x2, b.y2, '#d946ef', 8);
+              this.spawnBurst(b.x2, b.y2, '#f3e8ff', 4);
+              this.shockwaves.push({
+                x: b.x2,
+                y: b.y2,
+                radius: 10,
+                maxRadius: 68,
+                color: '#c084fc',
+                life: 0.22,
+                maxLife: 0.22,
+              });
+              if (b.emitterIndex === 0 && this.pJeffreyClawExplosionSfx <= 0) {
+                this.pJeffreyClawExplosionSfx = 0.24;
+                this.sfx.explosion(0.18);
+              }
+            }
             // Find which living target was hit at (b.x2, b.y2)
             let hitTarget: EnemyTarget | null = null;
             let bestDist = Infinity;
@@ -19561,6 +21998,26 @@ export class ArenaEngine {
                 Math.sin(b.angle) * b.knockbackPerTick
               );
             }
+          } else if (b.hitAstroDroneId !== undefined) {
+            const ad = this.astroSpeakerDrones.find((arm) => arm.id === b.hitAstroDroneId);
+            if (ad && ad.hp > 0) {
+              this.damageAstroSpeakerDrone(
+                ad,
+                b.damagePerTick,
+                Math.cos(b.angle) * b.knockbackPerTick,
+                Math.sin(b.angle) * b.knockbackPerTick
+              );
+            }
+          } else if (b.hitAstroExecId !== undefined) {
+            const exAlly = this.astroExecAllies.find((m) => m.id === b.hitAstroExecId);
+            if (exAlly && exAlly.hp > 0) {
+              this.damageAstroExecAlly(
+                exAlly,
+                b.damagePerTick,
+                Math.cos(b.angle) * b.knockbackPerTick,
+                Math.sin(b.angle) * b.knockbackPerTick
+              );
+            }
           } else if (b.hitSummonId !== undefined) {
             const sm = this.mafiaSummons.find((m) => m.id === b.hitSummonId);
             if (sm && sm.hp > 0) {
@@ -19591,6 +22048,29 @@ export class ArenaEngine {
               this.segmentCircleHit(b.x1, b.y1, b.x2, b.y2, d.x, d.y, d.radius + 6)
             ) {
               this.damageGt5ArmDrone(d, b.damagePerTick, 0, 0);
+            }
+          }
+        }
+        if (!b.fromPlayer && !this.isPvpMode && this.astroSpeakerDrones.length > 0) {
+          for (const d of this.astroSpeakerDrones) {
+            if (
+              d.hp > 0 &&
+              d.id !== b.hitAstroDroneId &&
+              this.segmentCircleHit(b.x1, b.y1, b.x2, b.y2, d.x, d.y, d.radius + 6)
+            ) {
+              this.damageAstroSpeakerDrone(d, b.damagePerTick, 0, 0);
+            }
+          }
+        }
+        if (!b.fromPlayer && !this.isPvpMode && this.astroExecAllies.length > 0) {
+          for (const exAlly of this.astroExecAllies) {
+            if (
+              exAlly.hp > 0 &&
+              exAlly.phase !== 'leaving' &&
+              exAlly.id !== b.hitAstroExecId &&
+              this.segmentCircleHit(b.x1, b.y1, b.x2, b.y2, exAlly.x, exAlly.y, exAlly.radius + 6)
+            ) {
+              this.damageAstroExecAlly(exAlly, b.damagePerTick, 0, 0);
             }
           }
         }
@@ -19834,7 +22314,8 @@ export class ArenaEngine {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    ctx.fillStyle = this.eDoomVoidMap ? '#000000' : '#020617';
+    const isVoidBg = this.eDoomVoidMap || (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0);
+    ctx.fillStyle = isVoidBg ? '#000000' : '#020617';
     ctx.fillRect(0, 0, w, h);
 
     const { scale, offsetX, offsetY, viewW, viewH, camX, camY } = this.getViewportTransform();
@@ -20034,6 +22515,7 @@ export class ArenaEngine {
             castAnim: en.castAnim,
             phase: en.phase,
             isCharging: en.ramTimer > 0,
+            ramWindup: en.ramWindup,
             laserActive: en.laserTimer > 0,
             laserWindup: en.laserWindup,
             screamProgress: en.screamTimer > 0 ? Math.max(0.2, 1 - en.screamTimer / 2.0) : 0,
@@ -20879,10 +23361,10 @@ export class ArenaEngine {
 
       if (this.allyEnemyId === 'detainer' && this.allyLaserTimer > 0) {
         const claws = getDetainerClawWorldPositions(this.allyEx, this.allyEy, this.allyRadius, allyOpts);
-        const lx0 = this.allyEx + Math.cos(this.allyLaserAngle) * 24;
-        const ly0 = this.allyEy + Math.sin(this.allyLaserAngle) * 24;
-        const rawLx2 = this.allyEx + Math.cos(this.allyLaserAngle) * 1050;
-        const rawLy2 = this.allyEy + Math.sin(this.allyLaserAngle) * 1050;
+        const lx0 = (claws[0].x + claws[1].x) * 0.5;
+        const ly0 = (claws[0].y + claws[1].y) * 0.5;
+        const rawLx2 = lx0 + Math.cos(this.allyLaserAngle) * 1050;
+        const rawLy2 = ly0 + Math.sin(this.allyLaserAngle) * 1050;
         const hitPt = this.segmentCircleHitPoint(lx0, ly0, rawLx2, rawLy2, this.px, this.py, this.pRadius + 10);
         const tvCore = hitPt && this.isPlayerAbsorbingLasers() ? this.getLaserAbsorbPoint() : null;
         const pulse = 13 + Math.sin(this.time * 36) * 3;
@@ -21135,10 +23617,10 @@ export class ArenaEngine {
 
     if (this.enemyId === 'detainer' && this.eDetainerLaserTimer > 0) {
       const claws = getDetainerClawWorldPositions(this.ex, this.ey, this.eRadius, enemyOpts);
-      const lx0 = this.ex + Math.cos(this.eDetainerLaserAngle) * 24;
-      const ly0 = this.ey + Math.sin(this.eDetainerLaserAngle) * 24;
-      const rawLx2 = this.ex + Math.cos(this.eDetainerLaserAngle) * 1050;
-      const rawLy2 = this.ey + Math.sin(this.eDetainerLaserAngle) * 1050;
+      const lx0 = (claws[0].x + claws[1].x) * 0.5;
+      const ly0 = (claws[0].y + claws[1].y) * 0.5;
+      const rawLx2 = lx0 + Math.cos(this.eDetainerLaserAngle) * 1050;
+      const rawLy2 = ly0 + Math.sin(this.eDetainerLaserAngle) * 1050;
       const hitPt = this.segmentCircleHitPoint(lx0, ly0, rawLx2, rawLy2, this.px, this.py, this.pRadius + 10);
       const tvCore = hitPt && this.isPlayerAbsorbingLasers() ? this.getLaserAbsorbPoint() : null;
       const pulse = 13 + Math.sin(this.time * 36) * 3;
@@ -21405,10 +23887,17 @@ export class ArenaEngine {
     }
 
     if (this.eVomitSprayTimer > 0) {
+      const skullMouth = getInfiniteEnemyEmitterOrigins(
+        'skull',
+        this.ex,
+        this.ey,
+        this.eRadius,
+        enemyOpts
+      ).mouth;
       this.drawFlameCone(
         ctx,
-        this.ex + Math.cos(this.eAngle) * 14,
-        this.ey - this.eRadius * 0.65 + Math.sin(this.eAngle) * 14,
+        skullMouth.x,
+        skullMouth.y,
         this.eAngle,
         210,
         0.58,
@@ -21621,10 +24110,133 @@ export class ArenaEngine {
       }
     }
 
+    // Astro Titan Speaker Man Detached Shoulder Speaker Drones (100 HP each, 80 DPS sonic scream)
+    if (this.astroSpeakerDrones.length > 0) {
+      const heroR = this.pRadius * this.pScaleMultiplier;
+      for (const d of this.astroSpeakerDrones) {
+        if (d.hp <= 0) continue;
+        drawAstroDetachedSpeakerSprite(
+          ctx,
+          d.x,
+          d.y,
+          d.radius,
+          d.side,
+          d.angle,
+          d.hp / Math.max(1, d.maxHp),
+          this.time,
+          d.firing,
+          d.hitFlash,
+          heroR
+        );
+        if (d.firing) {
+          const ang = Math.atan2(d.aimY - d.y, d.aimX - d.x);
+          const distAim = Math.min(260, Math.hypot(d.aimX - d.x, d.aimY - d.y));
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let s = 0; s < 3; s++) {
+            const p = ((this.time * 4.2 + s / 3) % 1);
+            ctx.globalAlpha = (1 - p) * 0.78;
+            ctx.strokeStyle = s % 2 === 0 ? '#ef4444' : '#fca5a5';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, 18 + p * distAim, ang - 0.55, ang + 0.55);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // Astro Titan Speaker Man Summoned Executioner Allies (250/350 HP, planted cross + upward laser + 10 HP/s heal)
+    if (this.astroExecAllies.length > 0) {
+      for (const exAlly of this.astroExecAllies) {
+        if (exAlly.hp <= 0) continue;
+        drawAstroExecutionerAllySprite(
+          ctx,
+          exAlly.x,
+          exAlly.y,
+          exAlly.radius,
+          {
+            phase: exAlly.phase,
+            hp: exAlly.hp,
+            maxHp: exAlly.maxHp,
+            hitFlash: exAlly.hitFlash,
+            angle: exAlly.angle,
+            walkPhase: exAlly.walkPhase,
+            crossX: exAlly.crossX,
+            crossY: exAlly.crossY,
+            healingActive: exAlly.phase === 'planted',
+          },
+          this.time
+        );
+      }
+    }
+
+    // Astro Titan Speaker Man Detached Shoulder Speaker Drones (100 HP each, 80 DPS sonic scream)
+    if (this.astroSpeakerDrones.length > 0) {
+      const heroR = this.pRadius * this.pScaleMultiplier;
+      for (const d of this.astroSpeakerDrones) {
+        if (d.hp <= 0) continue;
+        drawAstroDetachedSpeakerSprite(
+          ctx,
+          d.x,
+          d.y,
+          d.radius,
+          d.side,
+          d.angle,
+          d.hp / Math.max(1, d.maxHp),
+          this.time,
+          d.firing,
+          d.hitFlash,
+          heroR
+        );
+        if (d.firing) {
+          const ang = Math.atan2(d.aimY - d.y, d.aimX - d.x);
+          const distAim = Math.min(260, Math.hypot(d.aimX - d.x, d.aimY - d.y));
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let s = 0; s < 3; s++) {
+            const p = ((this.time * 4.2 + s / 3) % 1);
+            ctx.globalAlpha = (1 - p) * 0.78;
+            ctx.strokeStyle = s % 2 === 0 ? '#ef4444' : '#fca5a5';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, 18 + p * distAim, ang - 0.55, ang + 0.55);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // Astro Titan Speaker Man Summoned Executioner Allies (250/350 HP, planted cross + upward laser + 10 HP/s heal)
+    if (this.astroExecAllies.length > 0) {
+      for (const exAlly of this.astroExecAllies) {
+        if (exAlly.hp <= 0) continue;
+        drawAstroExecutionerAllySprite(
+          ctx,
+          exAlly.x,
+          exAlly.y,
+          exAlly.radius,
+          {
+            phase: exAlly.phase,
+            hp: exAlly.hp,
+            maxHp: exAlly.maxHp,
+            hitFlash: exAlly.hitFlash,
+            angle: exAlly.angle,
+            walkPhase: exAlly.walkPhase,
+            crossX: exAlly.crossX,
+            crossY: exAlly.crossY,
+            healingActive: exAlly.phase === 'planted',
+          },
+          this.time
+        );
+      }
+    }
+
     // G-T 5.0 Detached Arm Drones (70 HP each, 100 DPS yellow lasers) & Miss Me shoulder lasers
     if (this.gt5ArmDrones.length > 0) {
       const armHeroRadius = this.pRadius * this.pScaleMultiplier;
-      const armScale = (armHeroRadius * 2.52) / 115;
       for (const d of this.gt5ArmDrones) {
         if (d.hp <= 0) continue;
         const showLaser = d.firing && (this.pGt5MissMeTimer <= 0 || this.pGt5MissMeArmLaserTimer > 0);
@@ -21639,11 +24251,14 @@ export class ArenaEngine {
           this.time,
           showLaser,
           d.hitFlash,
-          armHeroRadius
+          armHeroRadius,
+          this.pGt5BattleMode
         );
         if (showLaser) {
-          const muzzleX = d.x + Math.cos(d.angle) * (29 * armScale);
-          const muzzleY = d.y + Math.sin(d.angle) * (29 * armScale);
+          const armBobY = Math.sin(this.time * 5 + (d.side === 'left' ? 0 : 1.5)) * 3;
+          const muzzleDist = getGt5DetachedArmMuzzleDist(armHeroRadius, d.side, this.pGt5BattleMode);
+          const muzzleX = d.x + Math.cos(d.angle) * muzzleDist;
+          const muzzleY = d.y + armBobY + Math.sin(d.angle) * muzzleDist;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.lineCap = 'round';
@@ -21924,13 +24539,18 @@ export class ArenaEngine {
       drawScytheProjectile(ctx, this.pExecScytheSpinX, this.pExecScytheSpinY, 36, this.pExecScytheSpinAngle, this.time);
     }
 
-    // Injured Overloaded Upgrade Titan Speaker Man / Upgrade Skibidi Scientis: Straight Directional Sound Blast Wave Corridor
+    // Injured Overloaded Upgrade Titan Speaker Man / Upgrade Skibidi Scientis / Astro Titan Speaker Man: Straight Directional Sound Blast Wave Corridor
     if (
       (this.charId === 'injured_speakerman' && this.pInjuredSpeakerSoundBlastTimer > 0 && this.pInjuredSpeakerSoundBlastTriggered) ||
-      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0 && this.pUscSoundBlastTriggered)
+      (this.charId === 'upgrade_scientist' && this.pUscSoundBlastTimer > 0 && this.pUscSoundBlastTriggered) ||
+      (this.charId === 'astro_speakerman' && this.pAstroSoundBlastTimer > 0 && this.pAstroSoundBlastTriggered)
     ) {
       const blastAng =
-        this.charId === 'upgrade_scientist' ? this.pUscSoundBlastAngle : this.pInjuredSpeakerSoundBlastAngle;
+        this.charId === 'upgrade_scientist'
+          ? this.pUscSoundBlastAngle
+          : this.charId === 'astro_speakerman'
+            ? this.pAstroSoundBlastAngle
+            : this.pInjuredSpeakerSoundBlastAngle;
       const blastLen = 640;
       const blastHalfW = 115;
       const pulse = 0.8 + Math.abs(Math.sin(this.time * 26)) * 0.2;
@@ -22228,6 +24848,10 @@ export class ArenaEngine {
           drawWatchmanClawsProjectile(ctx, p.x, p.y, p.radius, Math.atan2(p.vy, p.vx), this.time, heroEffR);
           continue;
         }
+        if (p.kind === 'spear') {
+          drawAstroSpearProjectile(ctx, p.x, p.y, p.radius, Math.atan2(p.vy, p.vx), this.time);
+          continue;
+        }
 
         ctx.globalAlpha = 0.26;
         ctx.fillStyle = p.color;
@@ -22246,9 +24870,9 @@ export class ArenaEngine {
         ctx.arc(p.x, p.y, p.radius * 0.48, 0, Math.PI * 2);
         ctx.fill();
 
-        if (p.uscFrozen) {
+        if (p.uscFrozen || p.astroFrozen) {
           ctx.save();
-          ctx.strokeStyle = '#38bdf8';
+          ctx.strokeStyle = p.astroFrozen ? '#ef4444' : '#38bdf8';
           ctx.lineWidth = 2.5;
           ctx.globalAlpha = 0.85;
           ctx.setLineDash([5, 4]);
@@ -22379,6 +25003,64 @@ export class ArenaEngine {
       ctx.strokeStyle = `rgba(239, 68, 68, ${0.52 + pulse * 0.22})`;
       ctx.lineWidth = 6;
       ctx.strokeRect(3, 3, w - 6, h - 6);
+      ctx.restore();
+    }
+
+    if (this.charId === 'astro_speakerman' && this.pAstroRedScreenTimer > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 28);
+      const fade = Math.min(1, this.pAstroRedScreenTimer / 0.4);
+      ctx.save();
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.12, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vg.addColorStop(0, `rgba(220, 38, 38, ${(0.18 + pulse * 0.1) * fade})`);
+      vg.addColorStop(1, `rgba(153, 27, 27, ${(0.55 + pulse * 0.18) * fade})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = `rgba(239, 68, 68, ${(0.72 + pulse * 0.24) * fade})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.restore();
+    }
+
+    if (this.charId === 'jeffrey' && this.pJeffreyGlitchTimer > 0) {
+      const flicker = Math.sin(this.time * 75) > 0 ? 0.32 : 0.12;
+      ctx.save();
+      ctx.fillStyle = `rgba(168, 85, 247, ${flicker * 0.55})`;
+      ctx.fillRect(0, 0, w, h);
+      for (let b = 0; b < 8; b++) {
+        const gy = ((Math.sin(this.time * 90 + b * 17.3) * 0.5 + 0.5) * h) | 0;
+        const gh = 6 + ((b * 13) % 24);
+        ctx.fillStyle = b % 2 === 0 ? 'rgba(216, 180, 254, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+        ctx.fillRect(0, gy, w, gh);
+      }
+      ctx.restore();
+    }
+
+    if (this.charId === 'astro_speakerman' && this.pAstroRedScreenTimer > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 28);
+      const fade = Math.min(1, this.pAstroRedScreenTimer / 0.4);
+      ctx.save();
+      const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.12, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vg.addColorStop(0, `rgba(220, 38, 38, ${(0.18 + pulse * 0.1) * fade})`);
+      vg.addColorStop(1, `rgba(153, 27, 27, ${(0.55 + pulse * 0.18) * fade})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = `rgba(239, 68, 68, ${(0.72 + pulse * 0.24) * fade})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.restore();
+    }
+
+    if (this.charId === 'jeffrey' && this.pJeffreyGlitchTimer > 0) {
+      const flicker = Math.sin(this.time * 75) > 0 ? 0.32 : 0.12;
+      ctx.save();
+      ctx.fillStyle = `rgba(168, 85, 247, ${flicker * 0.55})`;
+      ctx.fillRect(0, 0, w, h);
+      for (let b = 0; b < 8; b++) {
+        const gy = ((Math.sin(this.time * 90 + b * 17.3) * 0.5 + 0.5) * h) | 0;
+        const gh = 6 + ((b * 13) % 24);
+        ctx.fillStyle = b % 2 === 0 ? 'rgba(216, 180, 254, 0.32)' : 'rgba(0, 0, 0, 0.52)';
+        ctx.fillRect(0, gy, w, gh);
+      }
       ctx.restore();
     }
 
@@ -22872,7 +25554,7 @@ export class ArenaEngine {
   }
 
   private drawArenaFloor(ctx: CanvasRenderingContext2D) {
-    if (this.eDoomVoidMap) {
+    if (this.eDoomVoidMap || (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0)) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, ARENA_W, ARENA_H);
       return;
@@ -22882,7 +25564,14 @@ export class ArenaEngine {
     }
   }
 
-  private emitHud() {
+  private emitHud(force = false) {
+    if (!force && this.running) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - this.lastHudEmitTime < 80) {
+        return;
+      }
+      this.lastHudEmitTime = now;
+    }
     const hero = CHARACTERS[this.charId];
     const boss = ENEMIES[this.enemyId];
     const activeSkills = this.getActiveSkillsForPlayer();
@@ -23089,6 +25778,33 @@ export class ArenaEngine {
       wmTvCoreBeamRemaining: this.charId === 'watchman_tvman' ? this.pWmTvCoreBeamTimer : 0,
       wmTvSlamRemaining: this.charId === 'watchman_tvman' ? this.pWmTvSlamTimer : 0,
       wmTvClawsOut: this.charId === 'watchman_tvman' && this.pWmTvClawsOut,
+      jeffreyVoidRemaining: this.charId === 'jeffrey' ? this.pJeffreyVoidTimer : 0,
+      jeffreyGlitchScreenTimer: this.charId === 'jeffrey' ? this.pJeffreyGlitchTimer : 0,
+      jeffreySubtitles: this.charId === 'jeffrey' && this.pJeffreySubtitlesTimer > 0 ? this.pJeffreySubtitles : '',
+      jeffreySubtitlesTimer: this.charId === 'jeffrey' ? this.pJeffreySubtitlesTimer : 0,
+      jeffreyClawLasersActive: this.charId === 'jeffrey' && this.pJeffreyClawLasersTimer > 0,
+      astroSpeakerAirShotActive: this.charId === 'astro_speakerman' && this.pAstroAirShotTimer > 0,
+      astroSpeakerSpeakersDetached: this.charId === 'astro_speakerman' && this.pAstroSpeakersDetached,
+      astroSpeakerSpeakerHpLeft:
+        this.charId === 'astro_speakerman'
+          ? Math.ceil(this.astroSpeakerDrones.find((d) => d.side === 'left')?.hp ?? 0)
+          : 0,
+      astroSpeakerSpeakerHpRight:
+        this.charId === 'astro_speakerman'
+          ? Math.ceil(this.astroSpeakerDrones.find((d) => d.side === 'right')?.hp ?? 0)
+          : 0,
+      astroSpeakerCoreBeamActive: this.charId === 'astro_speakerman' && this.pAstroCoreBeamTimer > 0,
+      astroSpeakerSpearMissingRemaining: this.charId === 'astro_speakerman' ? this.pAstroSpearMissingTimer : 0,
+      astroSpeakerReflectActive: this.charId === 'astro_speakerman' && this.pAstroReflectActive,
+      astroSpeakerReflectCount:
+        this.charId === 'astro_speakerman' && this.pAstroReflectActive
+          ? this.projectiles.filter((p) => p.astroFrozen).length
+          : 0,
+      astroSpeakerExecCount: this.charId === 'astro_speakerman' ? this.astroExecAllies.length : 0,
+      astroSpeakerExecSubtitles:
+        this.charId === 'astro_speakerman' && this.pAstroExecSubtitlesTimer > 0 ? this.pAstroExecSubtitles : '',
+      astroSpeakerExecSubtitlesTimer: this.charId === 'astro_speakerman' ? this.pAstroExecSubtitlesTimer : 0,
+      astroSpeakerRedScreenTimer: this.charId === 'astro_speakerman' ? this.pAstroRedScreenTimer : 0,
       enemyAcidStacks: this.acidDotStacks.get('main')?.length ?? 0,
       isSandbox: this.isSandboxMode,
       sandboxTimeStopped: this.isSandboxMode && this.sandboxTimeStopped,

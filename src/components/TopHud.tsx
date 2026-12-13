@@ -12,7 +12,7 @@ interface TopHudProps {
   onToggleMute: () => void;
 }
 
-export const TopHud: React.FC<TopHudProps> = ({
+const TopHudComponent: React.FC<TopHudProps> = ({
   hud,
   coins,
   muted,
@@ -297,3 +297,5 @@ export const TopHud: React.FC<TopHudProps> = ({
     </div>
   );
 };
+
+export const TopHud = React.memo(TopHudComponent);

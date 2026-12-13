@@ -1,6 +1,6 @@
 /**
  * Dirty Dozen Security Rule Spec Verification Runner
- * Validates the exact boolean predicates mirrored in firestore.rules against all 12 adversarial payloads.
+ * Validates the exact boolean predicates mirrored in firestore.rules against adversarial and schema payloads.
  */
 
 interface MockAuth {
@@ -26,6 +26,8 @@ const VALID_CHARS = new Set([
   'gt5',
   'drillman',
   'watchman_tvman',
+  'jeffrey',
+  'astro_speakerman',
 ]);
 
 const PROFILE_KEYS = [
@@ -45,11 +47,34 @@ const PROFILE_KEYS = [
   'scientistKilledByTvman',
   'gman4KilledAny',
   'speakermanAchievementUnlocked',
+  'scientistKilledAny',
+  'skullKilledAny',
+  'mafiaAchievementUnlocked',
+  'naGman4ByTvman',
+  'naGman4ByTitan',
+  'naGman4BySpeakerman',
+  'naJuggernautAny',
+  'naWatchmanAny',
+  'naDetainerAny',
+  'naAstroufoAny',
+  'newAllianceQuestUnlocked',
+  'gbGman4Any',
+  'gbSciByUsc',
+  'gbSkullByMafia',
+  'gBossQuestUnlocked',
   'ydJuggByTvman',
   'ydDetainerAny',
   'ydDamageAny',
   'ydSciByTvman',
   'yourDoomQuestUnlocked',
+  'ighDoomCh2',
+  'ighDuchess',
+  'ighJuggernaut',
+  'iGodHereQuestUnlocked',
+  'atSpeakermanDamage',
+  'atJuggByTvman',
+  'atWatchmanAny',
+  'astroTechQuestUnlocked',
   'playtimeSeconds',
   'charMastery',
   'claimedGrantIds',
@@ -65,6 +90,10 @@ function isValidId(id: unknown): boolean {
   return typeof id === 'string' && id.length >= 1 && id.length <= 128 && ID_RE.test(id);
 }
 
+function isNonNegInt(val: unknown, maxVal: number): boolean {
+  return typeof val === 'number' && Number.isInteger(val) && val >= 0 && val <= maxVal;
+}
+
 function isBootstrappedAdmin(auth: MockAuth | null): boolean {
   return Boolean(auth && auth.email_verified && auth.email === 'banperikbanper@gmail.com');
 }
@@ -75,25 +104,50 @@ function isValidPlayerProfile(data: Record<string, unknown>, targetId: string): 
   if (!PROFILE_KEYS.every((k) => Object.prototype.hasOwnProperty.call(data, k))) return false;
   if (!isValidId(data.ownerId) || data.ownerId !== targetId) return false;
   if (!Array.isArray(data.linkedGameIds) || data.linkedGameIds.length > 5) return false;
-  if (typeof data.coins !== 'number' || !Number.isInteger(data.coins) || data.coins < 0 || data.coins > 1_000_000_000) return false;
-  if (!Array.isArray(data.unlockedChars) || data.unlockedChars.length < 2 || data.unlockedChars.length > 20) return false;
+  if (!isNonNegInt(data.coins, 1_000_000_000)) return false;
+  if (!Array.isArray(data.unlockedChars) || data.unlockedChars.length < 2 || data.unlockedChars.length > 25) return false;
   if (!data.unlockedChars.every((c) => typeof c === 'string' && VALID_CHARS.has(c))) return false;
   if (!data.unlockedChars.includes('videotaper') || !data.unlockedChars.includes('brute')) return false;
   if (typeof data.customNickname !== 'string' || data.customNickname.length > 20) return false;
-  if (typeof data.tvmanDamage !== 'number' || !Number.isInteger(data.tvmanDamage) || data.tvmanDamage < 0) return false;
-  if (typeof data.titanDamage !== 'number' || !Number.isInteger(data.titanDamage) || data.titanDamage < 0) return false;
-  if (typeof data.speakermanDamage !== 'number' || !Number.isInteger(data.speakermanDamage) || data.speakermanDamage < 0 || data.speakermanDamage > 1_000_000_000) return false;
-  if (typeof data.scientistKilledByTitan !== 'number' || !Number.isInteger(data.scientistKilledByTitan) || data.scientistKilledByTitan < 0 || data.scientistKilledByTitan > 1_000_000) return false;
-  if (typeof data.scientistKilledByTvman !== 'number' || !Number.isInteger(data.scientistKilledByTvman) || data.scientistKilledByTvman < 0 || data.scientistKilledByTvman > 1_000_000) return false;
-  if (typeof data.gman4KilledAny !== 'number' || !Number.isInteger(data.gman4KilledAny) || data.gman4KilledAny < 0 || data.gman4KilledAny > 1_000_000) return false;
+  if (!isNonNegInt(data.tvmanDamage, 1_000_000_000)) return false;
+  if (typeof data.juggernautKilledByTvman !== 'boolean' || typeof data.tvmanAchievementUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.titanDamage, 1_000_000_000)) return false;
+  if (typeof data.juggernautKilledByTitan !== 'boolean' || typeof data.titanAchievementUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.speakermanDamage, 1_000_000_000)) return false;
+  if (!isNonNegInt(data.scientistKilledByTitan, 1_000_000)) return false;
+  if (!isNonNegInt(data.scientistKilledByTvman, 1_000_000)) return false;
+  if (!isNonNegInt(data.gman4KilledAny, 1_000_000)) return false;
   if (typeof data.speakermanAchievementUnlocked !== 'boolean') return false;
-  if (typeof data.ydJuggByTvman !== 'number' || !Number.isInteger(data.ydJuggByTvman) || data.ydJuggByTvman < 0 || data.ydJuggByTvman > 1_000_000) return false;
-  if (typeof data.ydDetainerAny !== 'number' || !Number.isInteger(data.ydDetainerAny) || data.ydDetainerAny < 0 || data.ydDetainerAny > 1_000_000) return false;
-  if (typeof data.ydDamageAny !== 'number' || !Number.isInteger(data.ydDamageAny) || data.ydDamageAny < 0 || data.ydDamageAny > 1_000_000_000) return false;
-  if (typeof data.ydSciByTvman !== 'number' || !Number.isInteger(data.ydSciByTvman) || data.ydSciByTvman < 0 || data.ydSciByTvman > 1_000_000) return false;
+  if (!isNonNegInt(data.scientistKilledAny, 1_000_000)) return false;
+  if (!isNonNegInt(data.skullKilledAny, 1_000_000)) return false;
+  if (typeof data.mafiaAchievementUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.naGman4ByTvman, 1_000_000)) return false;
+  if (!isNonNegInt(data.naGman4ByTitan, 1_000_000)) return false;
+  if (!isNonNegInt(data.naGman4BySpeakerman, 1_000_000)) return false;
+  if (!isNonNegInt(data.naJuggernautAny, 1_000_000)) return false;
+  if (!isNonNegInt(data.naWatchmanAny, 1_000_000)) return false;
+  if (!isNonNegInt(data.naDetainerAny, 1_000_000)) return false;
+  if (!isNonNegInt(data.naAstroufoAny, 1_000_000)) return false;
+  if (typeof data.newAllianceQuestUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.gbGman4Any, 1_000_000)) return false;
+  if (!isNonNegInt(data.gbSciByUsc, 1_000_000)) return false;
+  if (!isNonNegInt(data.gbSkullByMafia, 1_000_000)) return false;
+  if (typeof data.gBossQuestUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.ydJuggByTvman, 1_000_000)) return false;
+  if (!isNonNegInt(data.ydDetainerAny, 1_000_000)) return false;
+  if (!isNonNegInt(data.ydDamageAny, 1_000_000_000)) return false;
+  if (!isNonNegInt(data.ydSciByTvman, 1_000_000)) return false;
   if (typeof data.yourDoomQuestUnlocked !== 'boolean') return false;
-  if (typeof data.playtimeSeconds !== 'number' || !Number.isInteger(data.playtimeSeconds) || data.playtimeSeconds < 0) return false;
-  if (!data.charMastery || typeof data.charMastery !== 'object' || Array.isArray(data.charMastery) || Object.keys(data.charMastery).length > 20) return false;
+  if (!isNonNegInt(data.ighDoomCh2, 1_000_000)) return false;
+  if (!isNonNegInt(data.ighDuchess, 1_000_000)) return false;
+  if (!isNonNegInt(data.ighJuggernaut, 1_000_000)) return false;
+  if (typeof data.iGodHereQuestUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.atSpeakermanDamage, 1_000_000_000)) return false;
+  if (!isNonNegInt(data.atJuggByTvman, 1_000_000)) return false;
+  if (!isNonNegInt(data.atWatchmanAny, 1_000_000)) return false;
+  if (typeof data.astroTechQuestUnlocked !== 'boolean') return false;
+  if (!isNonNegInt(data.playtimeSeconds, 1_000_000_000)) return false;
+  if (!data.charMastery || typeof data.charMastery !== 'object' || Array.isArray(data.charMastery) || Object.keys(data.charMastery).length > 25) return false;
   if (!Array.isArray(data.claimedGrantIds) || data.claimedGrantIds.length > 100) return false;
   if (data.schemaVersion !== 1) return false;
   if (typeof data.createdAt !== 'number' || typeof data.updatedAt !== 'number') return false;
@@ -141,6 +195,14 @@ function canUpdateUser(
       (prev.ydDamageAny === undefined || (next.ydDamageAny as number) >= (prev.ydDamageAny as number)) &&
       (prev.ydSciByTvman === undefined || (next.ydSciByTvman as number) >= (prev.ydSciByTvman as number)) &&
       (!prev.yourDoomQuestUnlocked || Boolean(next.yourDoomQuestUnlocked)) &&
+      (prev.ighDoomCh2 === undefined || (next.ighDoomCh2 as number) >= (prev.ighDoomCh2 as number)) &&
+      (prev.ighDuchess === undefined || (next.ighDuchess as number) >= (prev.ighDuchess as number)) &&
+      (prev.ighJuggernaut === undefined || (next.ighJuggernaut as number) >= (prev.ighJuggernaut as number)) &&
+      (!prev.iGodHereQuestUnlocked || Boolean(next.iGodHereQuestUnlocked)) &&
+      (prev.atSpeakermanDamage === undefined || (next.atSpeakermanDamage as number) >= (prev.atSpeakermanDamage as number)) &&
+      (prev.atJuggByTvman === undefined || (next.atJuggByTvman as number) >= (prev.atJuggByTvman as number)) &&
+      (prev.atWatchmanAny === undefined || (next.atWatchmanAny as number) >= (prev.atWatchmanAny as number)) &&
+      (!prev.astroTechQuestUnlocked || Boolean(next.astroTechQuestUnlocked)) &&
       (next.playtimeSeconds as number) >= (prev.playtimeSeconds as number)
     );
   }
@@ -168,11 +230,34 @@ const validDoc: Record<string, unknown> = {
   scientistKilledByTvman: 2,
   gman4KilledAny: 3,
   speakermanAchievementUnlocked: false,
+  scientistKilledAny: 1,
+  skullKilledAny: 2,
+  mafiaAchievementUnlocked: false,
+  naGman4ByTvman: 1,
+  naGman4ByTitan: 1,
+  naGman4BySpeakerman: 1,
+  naJuggernautAny: 1,
+  naWatchmanAny: 0,
+  naDetainerAny: 2,
+  naAstroufoAny: 0,
+  newAllianceQuestUnlocked: false,
+  gbGman4Any: 5,
+  gbSciByUsc: 2,
+  gbSkullByMafia: 3,
+  gBossQuestUnlocked: false,
   ydJuggByTvman: 4,
   ydDetainerAny: 5,
   ydDamageAny: 8000,
   ydSciByTvman: 20,
   yourDoomQuestUnlocked: false,
+  ighDoomCh2: 3,
+  ighDuchess: 10,
+  ighJuggernaut: 7,
+  iGodHereQuestUnlocked: false,
+  atSpeakermanDamage: 3500,
+  atJuggByTvman: 2,
+  atWatchmanAny: 1,
+  astroTechQuestUnlocked: false,
   playtimeSeconds: 783,
   charMastery: { tvman: 3000 },
   claimedGrantIds: ['restore_20261205_guest_vlpr59zipjz'],
@@ -228,6 +313,26 @@ const assertions: Array<[string, boolean]> = [
   [
     '19. Your Doom quest counter rollback denied for owner',
     canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, ydDamageAny: 100 }) === false,
+  ],
+  [
+    '20. jeffrey & astro_speakerman allowlisted with I GOD HERE and Astro Technology counters',
+    canUpdateUser(alice, 'uid_alice', validDoc, {
+      ...validDoc,
+      unlockedChars: ['videotaper', 'brute', 'titan', 'jeffrey', 'astro_speakerman'],
+      ighDoomCh2: 10,
+      ighDuchess: 50,
+      ighJuggernaut: 30,
+      iGodHereQuestUnlocked: true,
+      atSpeakermanDamage: 7500,
+      atJuggByTvman: 5,
+      atWatchmanAny: 3,
+      astroTechQuestUnlocked: true,
+    }) === true,
+  ],
+  [
+    '21. I GOD HERE & Astro Technology quest counter rollback denied for owner',
+    canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, ighDuchess: 2 }) === false &&
+      canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, atSpeakermanDamage: 500 }) === false,
   ],
 ];
 

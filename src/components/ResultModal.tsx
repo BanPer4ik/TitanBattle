@@ -63,7 +63,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({
   const scoreboard = lastResult?.coopScoreboard ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/90 bg-tactical-grid backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 bg-tactical-grid flex items-center justify-center p-4 overflow-y-auto">
       <div
         className={`relative w-full bg-slate-900 border-2 clip-chamfer p-5 sm:p-6 text-center shadow-[8px_8px_0px_#020617] ${
           isCoop ? 'max-w-lg' : 'max-w-md'

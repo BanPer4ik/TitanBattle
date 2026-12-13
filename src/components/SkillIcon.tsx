@@ -1216,6 +1216,167 @@ export const SkillIcon: React.FC<SkillIconProps> = ({
           </svg>
         );
 
+      // ==========================================
+      // JEFFREY SKILLS
+      // ==========================================
+      case 'jeffrey_stomp':
+        // Jeffrey: heavy shadow-purple mechanical foot stomp with ground shockwave
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M12 4h8v12l3 4H9l3-4V4z" fill="#1e1b4b" stroke="#c084fc" strokeWidth="1.5" strokeLinejoin="round" />
+            <rect x="9" y="17" width="14" height="4" rx="1" fill="#581c87" stroke="#e879f9" strokeWidth="1.4" />
+            <ellipse cx="16" cy="25.5" rx="12" ry="3.2" fill="#3b0764" fillOpacity="0.6" stroke="#c084fc" strokeWidth="1.5" />
+            <path d="M6 23l-3-2M26 23l3-2M16 10v5" stroke="#f0abfc" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'jeffrey_claw_lasers':
+        // Jeffrey: twin void claws firing purple beams with target detonation burst
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M3 8l5-3 3 4-3 3-5-4zM3 24l5-4 3 3-3 4-5-3z" fill="#2e1065" stroke="#c084fc" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M10 9L24 15M10 23L24 17" stroke="#a855f7" strokeWidth="3.4" strokeLinecap="round" opacity="0.7" />
+            <path d="M10 9L24 15M10 23L24 17" stroke="#f5d0fe" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M24 9l1.8 4.2L30 13l-3.2 3 3.2 3-4.2-.2L24 23l-1.8-4.2L18 19l3.2-3-3.2-3 4.2.2L24 9z" fill="#d946ef" stroke="#fdf4ff" strokeWidth="1" />
+          </svg>
+        );
+
+      case 'jeffrey_interference':
+        // Jeffrey: glitching Black Dimension rift, glowing white eyes, twin void fists slam
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="3" y="4" width="26" height="24" rx="3" fill="#090314" stroke="#9333ea" strokeWidth="1.5" />
+            <path d="M5 10h6M21 8h6M4 21h5M22 23h6" stroke="#d946ef" strokeWidth="1.4" strokeLinecap="round" />
+            <ellipse cx="12" cy="11.5" rx="2.3" ry="1.3" fill="#ffffff" />
+            <ellipse cx="20" cy="11.5" rx="2.3" ry="1.3" fill="#ffffff" />
+            <rect x="7" y="16" width="7" height="7" rx="1.5" fill="#3b0764" stroke="#e879f9" strokeWidth="1.4" />
+            <rect x="18" y="16" width="7" height="7" rx="1.5" fill="#3b0764" stroke="#e879f9" strokeWidth="1.4" />
+            <path d="M16 18l2 4-4 1 2-5z" fill="#fdf4ff" />
+          </svg>
+        );
+
+      // ==========================================
+      // ASTRO TITAN SPEAKER MAN SKILLS
+      // ==========================================
+      case 'astro_spear':
+        // Astro Titan Speaker Man: glowing crimson barbed Astro spear
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M5 27L13 19" stroke="#52525b" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M10.5 16.5l5 5" stroke="#991b1b" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M13 19l2-5 12-9-9 12-5 2z" fill="#ef4444" stroke="#fecaca" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M12.5 15l2 2M15 19.5l2-2" stroke="#f87171" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M16 16L26 6" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.8" />
+          </svg>
+        );
+
+      case 'astro_blaster':
+        // Astro Titan Speaker Man: left-arm crimson cannon blaster orb
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="3" y="11" width="10" height="10" rx="2" fill="#27272a" stroke="#f87171" strokeWidth="1.5" />
+            <path d="M13 13l3 1v4l-3 1z" fill="#991b1b" />
+            <circle cx="23" cy="16" r="6.5" fill="#dc2626" stroke="#fca5a5" strokeWidth="1.6" />
+            <circle cx="23" cy="16" r="3.2" fill="#fef2f2" />
+            <circle cx="23" cy="16" r="8.5" stroke="#ef4444" strokeWidth="1" strokeDasharray="3 2" opacity="0.7" />
+          </svg>
+        );
+
+      case 'astro_air_shot':
+        // Astro Titan Speaker Man: spinning Astro back coil + aerial red orb volley
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="11" r="8" fill="#18181b" stroke="#ef4444" strokeWidth="2" />
+            <circle cx="16" cy="11" r="5" stroke="#fca5a5" strokeWidth="1.5" strokeDasharray="5 3" />
+            <path d="M16 14v8" stroke="#f87171" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="2 2" />
+            <circle cx="16" cy="24.5" r="4.5" fill="#dc2626" stroke="#fecaca" strokeWidth="1.4" />
+            <circle cx="16" cy="24.5" r="1.8" fill="#ffffff" />
+            <path d="M6 12l2-4 2 4M22 12l2-4 2 4" stroke="#fca5a5" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'astro_speakers':
+        // Astro Titan Speaker Man: twin red sonic speakers scream blast
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="6" width="8" height="20" rx="1.8" fill="#18181b" stroke="#ef4444" strokeWidth="1.5" />
+            <circle cx="8" cy="11.5" r="2.3" fill="#dc2626" stroke="#fecaca" strokeWidth="1" />
+            <circle cx="8" cy="20.5" r="2.3" fill="#dc2626" stroke="#fecaca" strokeWidth="1" />
+            <path d="M16 9a9 9 0 0 1 0 14M20.5 6.5a13 13 0 0 1 0 19M25 4.5a17 17 0 0 1 0 23" stroke="#f87171" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'astro_detach_speakers':
+        // Astro Titan Speaker Man: twin detached shoulder speaker drones emitting sonic waves
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="5" width="9" height="9" rx="1.6" fill="#18181b" stroke="#ef4444" strokeWidth="1.4" />
+            <circle cx="8.5" cy="9.5" r="2.4" fill="#ef4444" stroke="#fecaca" strokeWidth="1" />
+            <path d="M16 6.5a5.5 5.5 0 0 1 0 6M20 5a8 8 0 0 1 0 9" stroke="#fca5a5" strokeWidth="1.6" strokeLinecap="round" />
+            <rect x="4" y="18" width="9" height="9" rx="1.6" fill="#18181b" stroke="#ef4444" strokeWidth="1.4" />
+            <circle cx="8.5" cy="22.5" r="2.4" fill="#ef4444" stroke="#fecaca" strokeWidth="1" />
+            <path d="M16 19.5a5.5 5.5 0 0 1 0 6M20 18a8 8 0 0 1 0 9" stroke="#fca5a5" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'astro_core':
+        // Astro Titan Speaker Man: chest cross core red beam
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M9 6v20M3 16h12" stroke="#ef4444" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="9" cy="16" r="4.5" fill="#7f1d1d" stroke="#fca5a5" strokeWidth="1.5" />
+            <circle cx="9" cy="16" r="2" fill="#ffffff" />
+            <path d="M13.5 16h15" stroke="#ef4444" strokeWidth="4.8" strokeLinecap="round" opacity="0.75" />
+            <path d="M13.5 16h14" stroke="#fef2f2" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'astro_spear_throw':
+        // Astro Titan Speaker Man: homing thrown spear streaking to target reticle
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="24" cy="16" r="6" stroke="#fca5a5" strokeWidth="1.3" strokeDasharray="2.5 2" />
+            <circle cx="24" cy="16" r="2" fill="#ef4444" />
+            <path d="M3 16h13" stroke="#71717a" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M15 11.5v9" stroke="#991b1b" strokeWidth="2" strokeLinecap="round" />
+            <path d="M15 13l11 3-11 3v-6z" fill="#ef4444" stroke="#fecaca" strokeWidth="1.2" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'astro_drop_kick':
+        // Astro Titan Speaker Man: flying titan drop kick boot with crimson speed trails
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M3 10h9M2 15h7M4 20h8" stroke="#f97316" strokeWidth="1.8" strokeLinecap="round" />
+            <path d="M10 15l9-3 4 4-4 5H13l-3-6z" fill="#27272a" stroke="#ef4444" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M22 14l5-2v8l-5-2" fill="#dc2626" stroke="#fecaca" strokeWidth="1.3" />
+            <path d="M26 9l3-2M28 16h3M26 23l3 2" stroke="#fed7aa" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'astro_executioner':
+        // Astro Titan Speaker Man: Executioner cross planted emitting skyward beam + heal glow
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M16 3v25" stroke="#ef4444" strokeWidth="4.2" strokeLinecap="round" opacity="0.65" />
+            <path d="M16 3v25" stroke="#fecaca" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M10 18h12M16 14v13" stroke="#991b1b" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M6 27h20" stroke="#7f1d1d" strokeWidth="2" strokeLinecap="round" />
+            <path d="M25 8v5M22.5 10.5h5" stroke="#4ade80" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'astro_reflect':
+        // Astro Titan Speaker Man: red kinetic reflection field capturing & reversing orbs
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M11 6a12 12 0 0 1 0 20" stroke="#ef4444" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M15 9a8.5 8.5 0 0 1 0 14" stroke="#fda4af" strokeWidth="1.8" strokeLinecap="round" />
+            <circle cx="23" cy="12" r="2.8" fill="#dc2626" stroke="#fecaca" strokeWidth="1.1" />
+            <path d="M19 21h9l-3-3M28 21l-3 3" stroke="#fca5a5" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
       default:
         // Graceful fallback: high-contrast emoji if no SVG match
         return <span className="text-base sm:text-lg leading-none">{fallbackEmoji ?? '⚔️'}</span>;

@@ -17,10 +17,12 @@ export const ALL_CHARACTER_IDS: readonly CharacterId[] = [
   'gt5',
   'drillman',
   'watchman_tvman',
+  'jeffrey',
+  'astro_speakerman',
 ] as const;
 
 export const MASTERY_XP_PER_LEVEL = 150;
-export const MASTERY_MILESTONES = [25, 50, 100] as const;
+export const MASTERY_MILESTONES = [25, 50, 100, 200, 500, 1000] as const;
 export type MasteryMilestone = (typeof MASTERY_MILESTONES)[number];
 
 export type CharMasteryMap = Partial<Record<CharacterId, number>>;
@@ -189,6 +191,40 @@ export const HERO_MASTERY_REWARDS: Partial<Record<CharacterId, readonly MasteryR
       description: 'Перезарядка мощного бластера правой руки сокращена до 5 секунд.',
     },
   ],
+  astro_speakerman: [
+    {
+      threshold: 25,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 50,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 100,
+      label: 'Катушка крутится всегда и +15% скорости',
+      description: 'Астро-катушка за спиной постоянно вращается, а скорость передвижения увеличена на 15%.',
+    },
+    {
+      threshold: 200,
+      label: '+50 ХП',
+      description: 'Максимальный запас здоровья увеличен на +50 ХП (станет 750 ХП).',
+    },
+    {
+      threshold: 500,
+      label: 'Бластер наносит 950 урона',
+      description: 'Красный орб бластера и выстрела в воздухе наносит 950 урона вместо 750.',
+    },
+    {
+      threshold: 1000,
+      label: 'Палач призывает 2 Палачей по 350 ХП',
+      description: 'Способность «Палач» призывает сразу 2 Палачей, каждый из которых имеет 350 ХП.',
+    },
+  ],
 };
 
 export interface MasteryKillSource {
@@ -321,6 +357,7 @@ export function getEffectiveHeroMaxHp(
   if (charId === 'brute' && hasMasteryPerk('brute', xp, 25)) bonus += 25;
   if (charId === 'titan' && hasMasteryPerk('titan', xp, 100)) bonus += 200;
   if (charId === 'clockman' && hasMasteryPerk('clockman', xp, 100)) bonus += 100;
+  if (charId === 'astro_speakerman' && hasMasteryPerk('astro_speakerman', xp, 200)) bonus += 50;
   return baseMaxHp + bonus;
 }
 
@@ -350,6 +387,7 @@ export function getEffectiveHeroBaseSpeed(
   if (charId === 'videotaper' && hasMasteryPerk('videotaper', xp, 25)) mult *= 1.2;
   if (charId === 'titan' && hasMasteryPerk('titan', xp, 50)) mult *= 1.1;
   if (charId === 'watchman_tvman' && hasMasteryPerk('watchman_tvman', xp, 50)) mult *= 1.15;
+  if (charId === 'astro_speakerman' && hasMasteryPerk('astro_speakerman', xp, 100)) mult *= 1.15;
   return Math.round(baseSpeed * mult);
 }
 
@@ -357,8 +395,14 @@ export function getEffectiveHeroScale(
   charId: CharacterId,
   masteryMap?: CharMasteryMap
 ): number {
+  if (charId === 'executioner') return 0.8;
+  if (charId === 'mafia') return 0.9;
+  if (charId === 'speakerman') return 0.9;
+  if (charId === 'titan') return 1.0;
+  if (charId === 'tvman') return 1.1;
+  if (charId === 'gt5') return 1.4;
+  if (charId === 'jeffrey') return 2.7;
   if (charId === 'upgrade_scientist') return 1.3;
-  if (charId === 'gt5') return 1.5;
   if (charId === 'watchman_tvman') return 1.4;
   if (charId === 'clockman') {
     const xp = getCharacterMasteryXp('clockman', masteryMap);

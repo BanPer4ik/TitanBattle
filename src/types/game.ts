@@ -1,4 +1,4 @@
-export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman';
+export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman' | 'jeffrey' | 'astro_speakerman';
 export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman';
 export type GamePhase = 'MENU' | 'PLAYING' | 'VICTORY' | 'DEFEAT';
 
@@ -103,6 +103,23 @@ export interface HudSnapshot {
   wmTvCoreBeamRemaining?: number;
   wmTvSlamRemaining?: number;
   wmTvClawsOut?: boolean;
+  jeffreyVoidRemaining?: number;
+  jeffreyGlitchScreenTimer?: number;
+  jeffreySubtitles?: string;
+  jeffreySubtitlesTimer?: number;
+  jeffreyClawLasersActive?: boolean;
+  astroSpeakerAirShotActive?: boolean;
+  astroSpeakerSpeakersDetached?: boolean;
+  astroSpeakerSpeakerHpLeft?: number;
+  astroSpeakerSpeakerHpRight?: number;
+  astroSpeakerCoreBeamActive?: boolean;
+  astroSpeakerSpearMissingRemaining?: number;
+  astroSpeakerReflectActive?: boolean;
+  astroSpeakerReflectCount?: number;
+  astroSpeakerExecCount?: number;
+  astroSpeakerExecSubtitles?: string;
+  astroSpeakerExecSubtitlesTimer?: number;
+  astroSpeakerRedScreenTimer?: number;
   enemyAcidStacks?: number;
   isSandbox?: boolean;
   sandboxTimeStopped?: boolean;

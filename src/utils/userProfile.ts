@@ -56,6 +56,14 @@ export interface CloudPlayerProfile {
   ydDamageAny?: number;
   ydSciByTvman?: number;
   yourDoomQuestUnlocked?: boolean;
+  ighDoomCh2?: number;
+  ighDuchess?: number;
+  ighJuggernaut?: number;
+  iGodHereQuestUnlocked?: boolean;
+  atSpeakermanDamage?: number;
+  atJuggByTvman?: number;
+  atWatchmanAny?: number;
+  astroTechQuestUnlocked?: boolean;
   playtimeSeconds?: number;
   charMastery?: Record<string, number>;
   claimedGrantIds?: string[];
@@ -67,6 +75,8 @@ export const CLOCKMAN_UNLOCK_PLAYTIME_SECONDS = 3600;
 export const NEW_ALLIANCE_SKIP_COST = 35000;
 export const G_BOSS_SKIP_COST = 50000;
 export const YOUR_DOOM_SKIP_COST = 50000;
+export const I_GOD_HERE_SKIP_COST = 99999;
+export const ASTRO_TECH_SKIP_COST = 37500;
 
 const VALID_CHARACTER_IDS = new Set([
   'videotaper',
@@ -85,6 +95,8 @@ const VALID_CHARACTER_IDS = new Set([
   'gt5',
   'drillman',
   'watchman_tvman',
+  'jeffrey',
+  'astro_speakerman',
 ]);
 
 const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-gtaltw4xkg2qdwh5rvhnkl-514645942015.europe-west1.run.app';
@@ -1071,6 +1083,144 @@ export function unlockYourDoomQuest(userId: string): void {
   } catch {}
 }
 
+export function getIghDoomCh2Key(userId: string): string {
+  return `titan_igh_doom_ch2_${userId}`;
+}
+export function loadIghDoomCh2(userId: string): number {
+  return loadIntKey(getIghDoomCh2Key(userId));
+}
+export function addIghDoomCh2(userId: string, count: number = 1): number {
+  return addIntKey(getIghDoomCh2Key(userId), count);
+}
+
+export function getIghDuchessKey(userId: string): string {
+  return `titan_igh_duchess_${userId}`;
+}
+export function loadIghDuchess(userId: string): number {
+  return loadIntKey(getIghDuchessKey(userId));
+}
+export function addIghDuchess(userId: string, count: number = 1): number {
+  return addIntKey(getIghDuchessKey(userId), count);
+}
+
+export function getIghJuggernautKey(userId: string): string {
+  return `titan_igh_juggernaut_${userId}`;
+}
+export function loadIghJuggernaut(userId: string): number {
+  return loadIntKey(getIghJuggernautKey(userId));
+}
+export function addIghJuggernaut(userId: string, count: number = 1): number {
+  return addIntKey(getIghJuggernautKey(userId), count);
+}
+
+export function getIGodHereQuestStorageKey(userId: string): string {
+  return `titan_igodhere_quest_${userId}`;
+}
+
+export function isIGodHereQuestUnlocked(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>,
+  charMasteryOverride?: CharMasteryMap
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(getIGodHereQuestStorageKey(userId)) === 'true') return true;
+    const unlocked = unlockedCharsOverride ?? loadUnlockedChars(userId);
+    return (
+      loadIghDoomCh2(userId) >= 10 &&
+      loadIghDuchess(userId) >= 50 &&
+      loadIghJuggernaut(userId) >= 30 &&
+      Boolean(unlocked.tvman) &&
+      Boolean(unlocked.injured_tvman) &&
+      Boolean(unlocked.watchman_tvman)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function unlockIGodHereQuest(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getIGodHereQuestStorageKey(userId), 'true');
+  } catch {}
+}
+
+export function isJeffreyEligibleForPurchase(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>,
+  charMasteryOverride?: CharMasteryMap
+): boolean {
+  return isIGodHereQuestUnlocked(userId, unlockedCharsOverride, charMasteryOverride);
+}
+
+export function getAtSpeakermanDamageKey(userId: string): string {
+  return `titan_at_speakerman_dmg_${userId}`;
+}
+export function loadAtSpeakermanDamage(userId: string): number {
+  return loadIntKey(getAtSpeakermanDamageKey(userId));
+}
+export function addAtSpeakermanDamage(userId: string, amount: number): number {
+  return addIntKey(getAtSpeakermanDamageKey(userId), Math.round(amount));
+}
+
+export function getAtJuggByTvmanKey(userId: string): string {
+  return `titan_at_jugg_tvman_${userId}`;
+}
+export function loadAtJuggByTvman(userId: string): number {
+  return loadIntKey(getAtJuggByTvmanKey(userId));
+}
+export function addAtJuggByTvman(userId: string, count: number = 1): number {
+  return addIntKey(getAtJuggByTvmanKey(userId), count);
+}
+
+export function getAtWatchmanAnyKey(userId: string): string {
+  return `titan_at_watchman_any_${userId}`;
+}
+export function loadAtWatchmanAny(userId: string): number {
+  return loadIntKey(getAtWatchmanAnyKey(userId));
+}
+export function addAtWatchmanAny(userId: string, count: number = 1): number {
+  return addIntKey(getAtWatchmanAnyKey(userId), count);
+}
+
+export function getAstroTechQuestStorageKey(userId: string): string {
+  return `titan_astrotech_quest_${userId}`;
+}
+
+export function isAstroTechQuestUnlocked(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(getAstroTechQuestStorageKey(userId)) === 'true') return true;
+    const unlocked = unlockedCharsOverride ?? loadUnlockedChars(userId);
+    return (
+      Boolean(unlocked.injured_speakerman) &&
+      loadAtSpeakermanDamage(userId) >= 7500 &&
+      loadAtJuggByTvman(userId) >= 5 &&
+      loadAtWatchmanAny(userId) >= 3
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function unlockAstroTechQuest(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getAstroTechQuestStorageKey(userId), 'true');
+  } catch {}
+}
+
+export function isAstroSpeakermanEligibleForPurchase(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>
+): boolean {
+  return isAstroTechQuestUnlocked(userId, unlockedCharsOverride);
+}
+
 export function getPlaytimeStorageKey(userId: string): string {
   return `titan_playtime_seconds_${userId}`;
 }
@@ -1182,6 +1332,14 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
   const ydDamageAny = loadYdDamageAny(userId);
   const ydSciByTvman = loadYdSciByTvman(userId);
   const yourDoomQuestUnlocked = isYourDoomQuestUnlocked(userId, unlockedChars, charMastery);
+  const ighDoomCh2 = loadIghDoomCh2(userId);
+  const ighDuchess = loadIghDuchess(userId);
+  const ighJuggernaut = loadIghJuggernaut(userId);
+  const iGodHereQuestUnlocked = isIGodHereQuestUnlocked(userId, unlockedChars, charMastery);
+  const atSpeakermanDamage = loadAtSpeakermanDamage(userId);
+  const atJuggByTvman = loadAtJuggByTvman(userId);
+  const atWatchmanAny = loadAtWatchmanAny(userId);
+  const astroTechQuestUnlocked = isAstroTechQuestUnlocked(userId, unlockedChars);
   return {
     coins: loadLocalCoins(userId),
     unlockedChars,
@@ -1217,6 +1375,14 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
     ydDamageAny,
     ydSciByTvman,
     yourDoomQuestUnlocked,
+    ighDoomCh2,
+    ighDuchess,
+    ighJuggernaut,
+    iGodHereQuestUnlocked,
+    atSpeakermanDamage,
+    atJuggByTvman,
+    atWatchmanAny,
+    astroTechQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds: loadClaimedGrantIds(userId),
@@ -1442,6 +1608,67 @@ export function applyProfileLocally(userId: string, profile: CloudPlayerProfile)
   if (yourDoomDone) {
     unlockYourDoomQuest(userId);
   }
+
+  if (typeof profile.ighDoomCh2 === 'number') {
+    try {
+      const next = Math.max(loadIghDoomCh2(userId), Math.floor(profile.ighDoomCh2));
+      localStorage.setItem(getIghDoomCh2Key(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.ighDuchess === 'number') {
+    try {
+      const next = Math.max(loadIghDuchess(userId), Math.floor(profile.ighDuchess));
+      localStorage.setItem(getIghDuchessKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.ighJuggernaut === 'number') {
+    try {
+      const next = Math.max(loadIghJuggernaut(userId), Math.floor(profile.ighJuggernaut));
+      localStorage.setItem(getIghJuggernautKey(userId), String(next));
+    } catch {}
+  }
+  const iGodHereDone = Boolean(
+    profile.iGodHereQuestUnlocked ||
+      (loadIghDoomCh2(userId) >= 10 &&
+        loadIghDuchess(userId) >= 50 &&
+        loadIghJuggernaut(userId) >= 30 &&
+        Boolean(unlocked.tvman) &&
+        Boolean(unlocked.injured_tvman) &&
+        Boolean(unlocked.watchman_tvman))
+  );
+  if (iGodHereDone) {
+    unlockIGodHereQuest(userId);
+  }
+
+  if (typeof profile.atSpeakermanDamage === 'number') {
+    try {
+      const next = Math.max(loadAtSpeakermanDamage(userId), Math.floor(profile.atSpeakermanDamage));
+      localStorage.setItem(getAtSpeakermanDamageKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.atJuggByTvman === 'number') {
+    try {
+      const next = Math.max(loadAtJuggByTvman(userId), Math.floor(profile.atJuggByTvman));
+      localStorage.setItem(getAtJuggByTvmanKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.atWatchmanAny === 'number') {
+    try {
+      const next = Math.max(loadAtWatchmanAny(userId), Math.floor(profile.atWatchmanAny));
+      localStorage.setItem(getAtWatchmanAnyKey(userId), String(next));
+    } catch {}
+  }
+  const astroTechDone = Boolean(
+    profile.astroTechQuestUnlocked ||
+      (Boolean(unlocked.injured_speakerman) &&
+        loadAtSpeakermanDamage(userId) >= 7500 &&
+        loadAtJuggByTvman(userId) >= 5 &&
+        loadAtWatchmanAny(userId) >= 3)
+  );
+  if (astroTechDone) {
+    unlockAstroTechQuest(userId);
+  }
+
   if (profile.updatedAt) {
     saveLocalUpdatedAt(userId, profile.updatedAt);
   }
@@ -1543,6 +1770,26 @@ function sanitizeIncomingProfile(raw: any): CloudPlayerProfile | null {
       ? Math.min(1_000_000, Math.floor(raw.ydSciByTvman))
       : 0,
     yourDoomQuestUnlocked: Boolean(raw.yourDoomQuestUnlocked),
+    ighDoomCh2: typeof raw.ighDoomCh2 === 'number' && isFinite(raw.ighDoomCh2) && raw.ighDoomCh2 >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ighDoomCh2))
+      : 0,
+    ighDuchess: typeof raw.ighDuchess === 'number' && isFinite(raw.ighDuchess) && raw.ighDuchess >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ighDuchess))
+      : 0,
+    ighJuggernaut: typeof raw.ighJuggernaut === 'number' && isFinite(raw.ighJuggernaut) && raw.ighJuggernaut >= 0
+      ? Math.min(1_000_000, Math.floor(raw.ighJuggernaut))
+      : 0,
+    iGodHereQuestUnlocked: Boolean(raw.iGodHereQuestUnlocked),
+    atSpeakermanDamage: typeof raw.atSpeakermanDamage === 'number' && isFinite(raw.atSpeakermanDamage) && raw.atSpeakermanDamage >= 0
+      ? Math.min(1_000_000_000, Math.floor(raw.atSpeakermanDamage))
+      : 0,
+    atJuggByTvman: typeof raw.atJuggByTvman === 'number' && isFinite(raw.atJuggByTvman) && raw.atJuggByTvman >= 0
+      ? Math.min(1_000_000, Math.floor(raw.atJuggByTvman))
+      : 0,
+    atWatchmanAny: typeof raw.atWatchmanAny === 'number' && isFinite(raw.atWatchmanAny) && raw.atWatchmanAny >= 0
+      ? Math.min(1_000_000, Math.floor(raw.atWatchmanAny))
+      : 0,
+    astroTechQuestUnlocked: Boolean(raw.astroTechQuestUnlocked),
     playtimeSeconds,
     charMastery: sanitizeCharMastery(raw.charMastery),
     claimedGrantIds: sanitizeGrantIds(raw.claimedGrantIds, 100),
@@ -1583,6 +1830,12 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
     (profile.ydDetainerAny || 0) > 0 ||
     (profile.ydDamageAny || 0) > 0 ||
     (profile.ydSciByTvman || 0) > 0 ||
+    (profile.ighDoomCh2 || 0) > 0 ||
+    (profile.ighDuchess || 0) > 0 ||
+    (profile.ighJuggernaut || 0) > 0 ||
+    (profile.atSpeakermanDamage || 0) > 0 ||
+    (profile.atJuggByTvman || 0) > 0 ||
+    (profile.atWatchmanAny || 0) > 0 ||
     profile.juggernautKilledByTvman ||
     profile.tvmanAchievementUnlocked ||
     profile.juggernautKilledByTitan ||
@@ -1592,6 +1845,8 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
     Boolean(profile.newAllianceQuestUnlocked) ||
     Boolean(profile.gBossQuestUnlocked) ||
     Boolean(profile.yourDoomQuestUnlocked) ||
+    Boolean(profile.iGodHereQuestUnlocked) ||
+    Boolean(profile.astroTechQuestUnlocked) ||
     (profile.playtimeSeconds || 0) >= 60 ||
     (profile.claimedGrantIds?.length || 0) > 0 ||
     Boolean(profile.customNickname && profile.customNickname.trim())
@@ -1652,6 +1907,14 @@ export function getProfileFingerprint(
     Math.floor(Math.max(0, profile.ydDamageAny || 0)),
     Math.floor(Math.max(0, profile.ydSciByTvman || 0)),
     profile.yourDoomQuestUnlocked ? 1 : 0,
+    Math.floor(Math.max(0, profile.ighDoomCh2 || 0)),
+    Math.floor(Math.max(0, profile.ighDuchess || 0)),
+    Math.floor(Math.max(0, profile.ighJuggernaut || 0)),
+    profile.iGodHereQuestUnlocked ? 1 : 0,
+    Math.floor(Math.max(0, profile.atSpeakermanDamage || 0)),
+    Math.floor(Math.max(0, profile.atJuggByTvman || 0)),
+    Math.floor(Math.max(0, profile.atWatchmanAny || 0)),
+    profile.astroTechQuestUnlocked ? 1 : 0,
     pt,
     masteryStr,
     grants,
@@ -1720,6 +1983,14 @@ export async function saveProfileToTelegramCloud(profile: CloudPlayerProfile): P
       ydDamageAny: Math.max(0, Math.floor(profile.ydDamageAny || 0)),
       ydSciByTvman: Math.max(0, Math.floor(profile.ydSciByTvman || 0)),
       yourDoomQuestUnlocked: Boolean(profile.yourDoomQuestUnlocked),
+      ighDoomCh2: Math.max(0, Math.floor(profile.ighDoomCh2 || 0)),
+      ighDuchess: Math.max(0, Math.floor(profile.ighDuchess || 0)),
+      ighJuggernaut: Math.max(0, Math.floor(profile.ighJuggernaut || 0)),
+      iGodHereQuestUnlocked: Boolean(profile.iGodHereQuestUnlocked),
+      atSpeakermanDamage: Math.max(0, Math.floor(profile.atSpeakermanDamage || 0)),
+      atJuggByTvman: Math.max(0, Math.floor(profile.atJuggByTvman || 0)),
+      atWatchmanAny: Math.max(0, Math.floor(profile.atWatchmanAny || 0)),
+      astroTechQuestUnlocked: Boolean(profile.astroTechQuestUnlocked),
       playtimeSeconds: Math.max(0, Math.floor(profile.playtimeSeconds || 0)),
       ...(Object.keys(compactMastery).length > 0 ? { charMastery: compactMastery } : {}),
       ...(compactGrants.length > 0 ? { claimedGrantIds: compactGrants } : {}),
@@ -1822,6 +2093,14 @@ export async function saveAllCloudsNow(
           ydDamageAny: stamped.ydDamageAny || 0,
           ydSciByTvman: stamped.ydSciByTvman || 0,
           yourDoomQuestUnlocked: Boolean(stamped.yourDoomQuestUnlocked),
+          ighDoomCh2: stamped.ighDoomCh2 || 0,
+          ighDuchess: stamped.ighDuchess || 0,
+          ighJuggernaut: stamped.ighJuggernaut || 0,
+          iGodHereQuestUnlocked: Boolean(stamped.iGodHereQuestUnlocked),
+          atSpeakermanDamage: stamped.atSpeakermanDamage || 0,
+          atJuggByTvman: stamped.atJuggByTvman || 0,
+          atWatchmanAny: stamped.atWatchmanAny || 0,
+          astroTechQuestUnlocked: Boolean(stamped.astroTechQuestUnlocked),
           playtimeSeconds: stamped.playtimeSeconds || 0,
           charMastery: buildCompactCharMastery(stamped.charMastery),
           claimedGrantIds: stamped.claimedGrantIds || [],
@@ -2034,6 +2313,28 @@ function mergeProfiles(
       ydDamageAny >= 20000 &&
       ydSciByTvman >= 75);
 
+  const ighDoomCh2 = Math.max(...sources.map((s) => s.ighDoomCh2 || 0), 0);
+  const ighDuchess = Math.max(...sources.map((s) => s.ighDuchess || 0), 0);
+  const ighJuggernaut = Math.max(...sources.map((s) => s.ighJuggernaut || 0), 0);
+  const iGodHereQuestUnlocked =
+    sources.some((s) => s.iGodHereQuestUnlocked) ||
+    (ighDoomCh2 >= 10 &&
+      ighDuchess >= 50 &&
+      ighJuggernaut >= 30 &&
+      Boolean(unlockedChars.tvman) &&
+      Boolean(unlockedChars.injured_tvman) &&
+      Boolean(unlockedChars.watchman_tvman));
+
+  const atSpeakermanDamage = Math.max(...sources.map((s) => s.atSpeakermanDamage || 0), 0);
+  const atJuggByTvman = Math.max(...sources.map((s) => s.atJuggByTvman || 0), 0);
+  const atWatchmanAny = Math.max(...sources.map((s) => s.atWatchmanAny || 0), 0);
+  const astroTechQuestUnlocked =
+    sources.some((s) => s.astroTechQuestUnlocked) ||
+    (Boolean(unlockedChars.injured_speakerman) &&
+      atSpeakermanDamage >= 7500 &&
+      atJuggByTvman >= 5 &&
+      atWatchmanAny >= 3);
+
   const updatedAt = Math.max(...sources.map((s) => s.updatedAt || 0), Date.now());
 
   return {
@@ -2071,6 +2372,14 @@ function mergeProfiles(
     ydDamageAny,
     ydSciByTvman,
     yourDoomQuestUnlocked,
+    ighDoomCh2,
+    ighDuchess,
+    ighJuggernaut,
+    iGodHereQuestUnlocked,
+    atSpeakermanDamage,
+    atJuggByTvman,
+    atWatchmanAny,
+    astroTechQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds,
@@ -2340,6 +2649,14 @@ export async function syncFullProfile(
         ydDamageAny: firestoreRes.profile.ydDamageAny,
         ydSciByTvman: firestoreRes.profile.ydSciByTvman,
         yourDoomQuestUnlocked: firestoreRes.profile.yourDoomQuestUnlocked,
+        ighDoomCh2: firestoreRes.profile.ighDoomCh2,
+        ighDuchess: firestoreRes.profile.ighDuchess,
+        ighJuggernaut: firestoreRes.profile.ighJuggernaut,
+        iGodHereQuestUnlocked: firestoreRes.profile.iGodHereQuestUnlocked,
+        atSpeakermanDamage: firestoreRes.profile.atSpeakermanDamage,
+        atJuggByTvman: firestoreRes.profile.atJuggByTvman,
+        atWatchmanAny: firestoreRes.profile.atWatchmanAny,
+        astroTechQuestUnlocked: firestoreRes.profile.astroTechQuestUnlocked,
         playtimeSeconds: firestoreRes.profile.playtimeSeconds,
         charMastery: firestoreRes.profile.charMastery,
         claimedGrantIds: firestoreRes.profile.claimedGrantIds,
@@ -2501,6 +2818,14 @@ export async function syncFullProfile(
           (tgCloud.ydDamageAny || 0) < (merged.ydDamageAny || 0) ||
           (tgCloud.ydSciByTvman || 0) < (merged.ydSciByTvman || 0) ||
           Boolean(tgCloud.yourDoomQuestUnlocked) !== Boolean(merged.yourDoomQuestUnlocked) ||
+          (tgCloud.ighDoomCh2 || 0) < (merged.ighDoomCh2 || 0) ||
+          (tgCloud.ighDuchess || 0) < (merged.ighDuchess || 0) ||
+          (tgCloud.ighJuggernaut || 0) < (merged.ighJuggernaut || 0) ||
+          Boolean(tgCloud.iGodHereQuestUnlocked) !== Boolean(merged.iGodHereQuestUnlocked) ||
+          (tgCloud.atSpeakermanDamage || 0) < (merged.atSpeakermanDamage || 0) ||
+          (tgCloud.atJuggByTvman || 0) < (merged.atJuggByTvman || 0) ||
+          (tgCloud.atWatchmanAny || 0) < (merged.atWatchmanAny || 0) ||
+          Boolean(tgCloud.astroTechQuestUnlocked) !== Boolean(merged.astroTechQuestUnlocked) ||
           ALL_CHARACTER_IDS.some((cid) => (tgCloud.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)))));
 
   if (needTgPush) {
@@ -2545,6 +2870,14 @@ export async function syncFullProfile(
       (serverProfile.ydDamageAny || 0) < (merged.ydDamageAny || 0) ||
       (serverProfile.ydSciByTvman || 0) < (merged.ydSciByTvman || 0) ||
       Boolean(serverProfile.yourDoomQuestUnlocked) !== Boolean(merged.yourDoomQuestUnlocked) ||
+      (serverProfile.ighDoomCh2 || 0) < (merged.ighDoomCh2 || 0) ||
+      (serverProfile.ighDuchess || 0) < (merged.ighDuchess || 0) ||
+      (serverProfile.ighJuggernaut || 0) < (merged.ighJuggernaut || 0) ||
+      Boolean(serverProfile.iGodHereQuestUnlocked) !== Boolean(merged.iGodHereQuestUnlocked) ||
+      (serverProfile.atSpeakermanDamage || 0) < (merged.atSpeakermanDamage || 0) ||
+      (serverProfile.atJuggByTvman || 0) < (merged.atJuggByTvman || 0) ||
+      (serverProfile.atWatchmanAny || 0) < (merged.atWatchmanAny || 0) ||
+      Boolean(serverProfile.astroTechQuestUnlocked) !== Boolean(merged.astroTechQuestUnlocked) ||
       ALL_CHARACTER_IDS.some((cid) => (serverProfile.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)));
 
   if (needServerPush) {
@@ -2603,6 +2936,14 @@ export async function syncFullProfile(
       ydDamageAny: merged.ydDamageAny || 0,
       ydSciByTvman: merged.ydSciByTvman || 0,
       yourDoomQuestUnlocked: Boolean(merged.yourDoomQuestUnlocked),
+      ighDoomCh2: merged.ighDoomCh2 || 0,
+      ighDuchess: merged.ighDuchess || 0,
+      ighJuggernaut: merged.ighJuggernaut || 0,
+      iGodHereQuestUnlocked: Boolean(merged.iGodHereQuestUnlocked),
+      atSpeakermanDamage: merged.atSpeakermanDamage || 0,
+      atJuggByTvman: merged.atJuggByTvman || 0,
+      atWatchmanAny: merged.atWatchmanAny || 0,
+      astroTechQuestUnlocked: Boolean(merged.astroTechQuestUnlocked),
       playtimeSeconds: merged.playtimeSeconds || 0,
       charMastery: buildCompactCharMastery(merged.charMastery),
       claimedGrantIds: merged.claimedGrantIds || [],
@@ -2659,6 +3000,14 @@ export function exportProgressCode(userId: string): string {
     yd3: snapshot.ydDamageAny || 0,
     yd4: snapshot.ydSciByTvman || 0,
     yd: snapshot.yourDoomQuestUnlocked ? 1 : 0,
+    igh1: snapshot.ighDoomCh2 || 0,
+    igh2: snapshot.ighDuchess || 0,
+    igh3: snapshot.ighJuggernaut || 0,
+    igh: snapshot.iGodHereQuestUnlocked ? 1 : 0,
+    at1: snapshot.atSpeakermanDamage || 0,
+    at2: snapshot.atJuggByTvman || 0,
+    at3: snapshot.atWatchmanAny || 0,
+    at: snapshot.astroTechQuestUnlocked ? 1 : 0,
     p: snapshot.playtimeSeconds || 0,
     cm: buildCompactCharMastery(snapshot.charMastery),
   };
@@ -2742,6 +3091,28 @@ export function parseProgressCode(rawCode: string): CloudPlayerProfile | null {
         ydDamageAny >= 20000 &&
         ydSciByTvman >= 75);
 
+    const ighDoomCh2 = typeof data.igh1 === 'number' && data.igh1 >= 0 ? Math.floor(data.igh1) : 0;
+    const ighDuchess = typeof data.igh2 === 'number' && data.igh2 >= 0 ? Math.floor(data.igh2) : 0;
+    const ighJuggernaut = typeof data.igh3 === 'number' && data.igh3 >= 0 ? Math.floor(data.igh3) : 0;
+    const iGodHereQuestUnlocked =
+      Boolean(data.igh) ||
+      (ighDoomCh2 >= 10 &&
+        ighDuchess >= 50 &&
+        ighJuggernaut >= 30 &&
+        Boolean(unlockedChars.tvman) &&
+        Boolean(unlockedChars.injured_tvman) &&
+        Boolean(unlockedChars.watchman_tvman));
+
+    const atSpeakermanDamage = typeof data.at1 === 'number' && data.at1 >= 0 ? Math.floor(data.at1) : 0;
+    const atJuggByTvman = typeof data.at2 === 'number' && data.at2 >= 0 ? Math.floor(data.at2) : 0;
+    const atWatchmanAny = typeof data.at3 === 'number' && data.at3 >= 0 ? Math.floor(data.at3) : 0;
+    const astroTechQuestUnlocked =
+      Boolean(data.at) ||
+      (Boolean(unlockedChars.injured_speakerman) &&
+        atSpeakermanDamage >= 7500 &&
+        atJuggByTvman >= 5 &&
+        atWatchmanAny >= 3);
+
     return {
       coins: typeof data.c === 'number' && data.c >= 0 ? Math.floor(data.c) : 0,
       unlockedChars,
@@ -2777,6 +3148,14 @@ export function parseProgressCode(rawCode: string): CloudPlayerProfile | null {
       ydDamageAny,
       ydSciByTvman,
       yourDoomQuestUnlocked,
+      ighDoomCh2,
+      ighDuchess,
+      ighJuggernaut,
+      iGodHereQuestUnlocked,
+      atSpeakermanDamage,
+      atJuggByTvman,
+      atWatchmanAny,
+      astroTechQuestUnlocked,
       playtimeSeconds,
       charMastery: parsedMastery,
       updatedAt: Date.now(),

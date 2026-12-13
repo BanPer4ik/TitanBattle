@@ -93,6 +93,8 @@ const UNIT_DISPLAY_NAMES: Record<string, string> = {
   gt5: 'G-T 5.0',
   drillman: 'Semi-Titan Drill Man',
   watchman_tvman: 'Watch Man Of TV Man',
+  jeffrey: 'Jeffrey',
+  astro_speakerman: 'Astro Titan Speaker Man',
 };
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -283,6 +285,22 @@ const UNIT_ALIASES: Record<string, string> = {
   wmtv: 'watchman_tvman',
   'вотч мен оф тв мен': 'watchman_tvman',
   'вотчмен оф тв мен': 'watchman_tvman',
+
+  jeffrey: 'jeffrey',
+  jeff: 'jeffrey',
+  'джеффри': 'jeffrey',
+  'джефф': 'jeffrey',
+
+  astro_speakerman: 'astro_speakerman',
+  'astro speakerman': 'astro_speakerman',
+  'astro speaker man': 'astro_speakerman',
+  'astro titan speakerman': 'astro_speakerman',
+  'astro titan speaker man': 'astro_speakerman',
+  atsm: 'astro_speakerman',
+  'астро спикермен': 'astro_speakerman',
+  'астро спикер мен': 'astro_speakerman',
+  'астро титан спикермен': 'astro_speakerman',
+  'астро титан спикер мен': 'astro_speakerman',
 };
 
 function resolveUnitId(rawName: string): string | null {
@@ -1511,6 +1529,12 @@ async function startServer() {
       const ydDetainerAny = clampServerInt(p.ydDetainerAny, 1_000_000);
       const ydDamageAny = clampServerInt(p.ydDamageAny);
       const ydSciByTvman = clampServerInt(p.ydSciByTvman, 1_000_000);
+      const ighDoomCh2 = clampServerInt(p.ighDoomCh2, 1_000_000);
+      const ighDuchess = clampServerInt(p.ighDuchess, 1_000_000);
+      const ighJuggernaut = clampServerInt(p.ighJuggernaut, 1_000_000);
+      const atSpeakermanDamage = clampServerInt(p.atSpeakermanDamage);
+      const atJuggByTvman = clampServerInt(p.atJuggByTvman, 1_000_000);
+      const atWatchmanAny = clampServerInt(p.atWatchmanAny, 1_000_000);
       const charMastery: Record<string, number> = {};
       if (p.charMastery && typeof p.charMastery === 'object') {
         for (const charKey of Object.keys(UNIT_DISPLAY_NAMES)) {
@@ -1561,6 +1585,14 @@ async function startServer() {
         ydDamageAny,
         ydSciByTvman,
         yourDoomQuestUnlocked: Boolean(p.yourDoomQuestUnlocked),
+        ighDoomCh2,
+        ighDuchess,
+        ighJuggernaut,
+        iGodHereQuestUnlocked: Boolean(p.iGodHereQuestUnlocked),
+        atSpeakermanDamage,
+        atJuggByTvman,
+        atWatchmanAny,
+        astroTechQuestUnlocked: Boolean(p.astroTechQuestUnlocked),
         charMastery,
         playtimeSeconds,
         claimedGrantIds,
@@ -1826,6 +1858,48 @@ async function startServer() {
                 mergedYdDamageAny >= 20000 &&
                 mergedYdSciByTvman >= 75)
           );
+          const mergedIghDoomCh2 = Math.max(
+            clampServerInt(cur?.ighDoomCh2, 1_000_000),
+            clampServerInt(inc.ighDoomCh2, 1_000_000)
+          );
+          const mergedIghDuchess = Math.max(
+            clampServerInt(cur?.ighDuchess, 1_000_000),
+            clampServerInt(inc.ighDuchess, 1_000_000)
+          );
+          const mergedIghJuggernaut = Math.max(
+            clampServerInt(cur?.ighJuggernaut, 1_000_000),
+            clampServerInt(inc.ighJuggernaut, 1_000_000)
+          );
+          const mergedIGodHere = Boolean(
+            cur?.iGodHereQuestUnlocked ||
+              inc.iGodHereQuestUnlocked ||
+              (mergedIghDoomCh2 >= 10 &&
+                mergedIghDuchess >= 50 &&
+                mergedIghJuggernaut >= 30 &&
+                mergedUnlocked.tvman &&
+                mergedUnlocked.injured_tvman &&
+                mergedUnlocked.watchman_tvman)
+          );
+          const mergedAtSpeakermanDamage = Math.max(
+            clampServerInt(cur?.atSpeakermanDamage),
+            clampServerInt(inc.atSpeakermanDamage)
+          );
+          const mergedAtJuggByTvman = Math.max(
+            clampServerInt(cur?.atJuggByTvman, 1_000_000),
+            clampServerInt(inc.atJuggByTvman, 1_000_000)
+          );
+          const mergedAtWatchmanAny = Math.max(
+            clampServerInt(cur?.atWatchmanAny, 1_000_000),
+            clampServerInt(inc.atWatchmanAny, 1_000_000)
+          );
+          const mergedAstroTech = Boolean(
+            cur?.astroTechQuestUnlocked ||
+              inc.astroTechQuestUnlocked ||
+              (mergedUnlocked.injured_speakerman &&
+                mergedAtSpeakermanDamage >= 7500 &&
+                mergedAtJuggByTvman >= 5 &&
+                mergedAtWatchmanAny >= 3)
+          );
           const mergedClaimed = sanitizeGrantIds([
             ...sanitizeGrantIds(cur?.claimedGrantIds),
             ...sanitizeGrantIds(inc.claimedGrantIds),
@@ -1893,6 +1967,14 @@ async function startServer() {
             ydDamageAny: mergedYdDamageAny,
             ydSciByTvman: mergedYdSciByTvman,
             yourDoomQuestUnlocked: mergedYourDoom,
+            ighDoomCh2: mergedIghDoomCh2,
+            ighDuchess: mergedIghDuchess,
+            ighJuggernaut: mergedIghJuggernaut,
+            iGodHereQuestUnlocked: mergedIGodHere,
+            atSpeakermanDamage: mergedAtSpeakermanDamage,
+            atJuggByTvman: mergedAtJuggByTvman,
+            atWatchmanAny: mergedAtWatchmanAny,
+            astroTechQuestUnlocked: mergedAstroTech,
             charMastery: mergedCharMastery,
             playtimeSeconds: mergedPlaytime,
             claimedGrantIds: mergedClaimed,
@@ -1929,6 +2011,12 @@ async function startServer() {
               nextProfile.ydDetainerAny !== clampServerInt(cur.ydDetainerAny, 1_000_000) ||
               nextProfile.ydDamageAny !== clampServerInt(cur.ydDamageAny) ||
               nextProfile.ydSciByTvman !== clampServerInt(cur.ydSciByTvman, 1_000_000) ||
+              nextProfile.ighDoomCh2 !== clampServerInt(cur.ighDoomCh2, 1_000_000) ||
+              nextProfile.ighDuchess !== clampServerInt(cur.ighDuchess, 1_000_000) ||
+              nextProfile.ighJuggernaut !== clampServerInt(cur.ighJuggernaut, 1_000_000) ||
+              nextProfile.atSpeakermanDamage !== clampServerInt(cur.atSpeakermanDamage) ||
+              nextProfile.atJuggByTvman !== clampServerInt(cur.atJuggByTvman, 1_000_000) ||
+              nextProfile.atWatchmanAny !== clampServerInt(cur.atWatchmanAny, 1_000_000) ||
               Object.keys(nextProfile.unlockedChars).length !== Object.keys(curUnlocked).length ||
               nextProfile.claimedGrantIds.length !== sanitizeGrantIds(cur.claimedGrantIds).length ||
               nextProfile.customNickname !== curNick ||
@@ -1941,6 +2029,8 @@ async function startServer() {
               nextProfile.newAllianceQuestUnlocked !== Boolean(cur.newAllianceQuestUnlocked) ||
               nextProfile.gBossQuestUnlocked !== Boolean(cur.gBossQuestUnlocked) ||
               nextProfile.yourDoomQuestUnlocked !== Boolean(cur.yourDoomQuestUnlocked) ||
+              nextProfile.iGodHereQuestUnlocked !== Boolean(cur.iGodHereQuestUnlocked) ||
+              nextProfile.astroTechQuestUnlocked !== Boolean(cur.astroTechQuestUnlocked) ||
               Object.keys(UNIT_DISPLAY_NAMES).some(
                 (ck) =>
                   (mergedCharMastery[ck] || 0) !==
@@ -2171,6 +2261,32 @@ async function startServer() {
             clampServerInt(p.ydSciByTvman, 1_000_000)
           ),
           yourDoomQuestUnlocked: Boolean(cur?.yourDoomQuestUnlocked || p.yourDoomQuestUnlocked),
+          ighDoomCh2: Math.max(
+            clampServerInt(cur?.ighDoomCh2, 1_000_000),
+            clampServerInt(p.ighDoomCh2, 1_000_000)
+          ),
+          ighDuchess: Math.max(
+            clampServerInt(cur?.ighDuchess, 1_000_000),
+            clampServerInt(p.ighDuchess, 1_000_000)
+          ),
+          ighJuggernaut: Math.max(
+            clampServerInt(cur?.ighJuggernaut, 1_000_000),
+            clampServerInt(p.ighJuggernaut, 1_000_000)
+          ),
+          iGodHereQuestUnlocked: Boolean(cur?.iGodHereQuestUnlocked || p.iGodHereQuestUnlocked),
+          atSpeakermanDamage: Math.max(
+            clampServerInt(cur?.atSpeakermanDamage),
+            clampServerInt(p.atSpeakermanDamage)
+          ),
+          atJuggByTvman: Math.max(
+            clampServerInt(cur?.atJuggByTvman, 1_000_000),
+            clampServerInt(p.atJuggByTvman, 1_000_000)
+          ),
+          atWatchmanAny: Math.max(
+            clampServerInt(cur?.atWatchmanAny, 1_000_000),
+            clampServerInt(p.atWatchmanAny, 1_000_000)
+          ),
+          astroTechQuestUnlocked: Boolean(cur?.astroTechQuestUnlocked || p.astroTechQuestUnlocked),
           playtimeSeconds: mergedPlaytime,
           claimedGrantIds: Array.from(
             new Set([...sanitizeGrantIds(cur?.claimedGrantIds), ...sanitizeGrantIds(p.claimedGrantIds)])
@@ -2387,6 +2503,14 @@ async function startServer() {
       ydDamageAny: 0,
       ydSciByTvman: 0,
       yourDoomQuestUnlocked: false,
+      ighDoomCh2: 0,
+      ighDuchess: 0,
+      ighJuggernaut: 0,
+      iGodHereQuestUnlocked: false,
+      atSpeakermanDamage: 0,
+      atJuggByTvman: 0,
+      atWatchmanAny: 0,
+      astroTechQuestUnlocked: false,
       charMastery: {},
       playtimeSeconds: 0,
       claimedGrantIds: [],
@@ -2495,6 +2619,14 @@ async function startServer() {
       ydDamageAny: 0,
       ydSciByTvman: 0,
       yourDoomQuestUnlocked: false,
+      ighDoomCh2: 0,
+      ighDuchess: 0,
+      ighJuggernaut: 0,
+      iGodHereQuestUnlocked: false,
+      atSpeakermanDamage: 0,
+      atJuggByTvman: 0,
+      atWatchmanAny: 0,
+      astroTechQuestUnlocked: false,
       charMastery: {},
       playtimeSeconds: 0,
       claimedGrantIds: [],
@@ -2712,6 +2844,50 @@ async function startServer() {
           nextYdSciByTvman >= 75)
     );
 
+    const nextIghDoomCh2 = Math.max(
+      clampServerInt(existing.ighDoomCh2, 1_000_000),
+      clampServerInt(incoming.ighDoomCh2, 1_000_000)
+    );
+    const nextIghDuchess = Math.max(
+      clampServerInt(existing.ighDuchess, 1_000_000),
+      clampServerInt(incoming.ighDuchess, 1_000_000)
+    );
+    const nextIghJuggernaut = Math.max(
+      clampServerInt(existing.ighJuggernaut, 1_000_000),
+      clampServerInt(incoming.ighJuggernaut, 1_000_000)
+    );
+    const nextIGodHereQuestUnlocked = Boolean(
+      existing.iGodHereQuestUnlocked ||
+        incoming.iGodHereQuestUnlocked ||
+        (nextIghDoomCh2 >= 10 &&
+          nextIghDuchess >= 50 &&
+          nextIghJuggernaut >= 30 &&
+          Boolean(mergedUnlocked.tvman) &&
+          Boolean(mergedUnlocked.injured_tvman) &&
+          Boolean(mergedUnlocked.watchman_tvman))
+    );
+
+    const nextAtSpeakermanDamage = Math.max(
+      clampServerInt(existing.atSpeakermanDamage),
+      clampServerInt(incoming.atSpeakermanDamage)
+    );
+    const nextAtJuggByTvman = Math.max(
+      clampServerInt(existing.atJuggByTvman, 1_000_000),
+      clampServerInt(incoming.atJuggByTvman, 1_000_000)
+    );
+    const nextAtWatchmanAny = Math.max(
+      clampServerInt(existing.atWatchmanAny, 1_000_000),
+      clampServerInt(incoming.atWatchmanAny, 1_000_000)
+    );
+    const nextAstroTechQuestUnlocked = Boolean(
+      existing.astroTechQuestUnlocked ||
+        incoming.astroTechQuestUnlocked ||
+        (Boolean(mergedUnlocked.injured_speakerman) &&
+          nextAtSpeakermanDamage >= 7500 &&
+          nextAtJuggByTvman >= 5 &&
+          nextAtWatchmanAny >= 3)
+    );
+
     const mergedClaimedIds = sanitizeGrantIds([
       ...(Array.isArray(existing.claimedGrantIds) ? existing.claimedGrantIds : []),
       ...(Array.isArray(incoming.claimedGrantIds) ? incoming.claimedGrantIds : []),
@@ -2766,6 +2942,14 @@ async function startServer() {
       ydDamageAny: nextYdDamageAny,
       ydSciByTvman: nextYdSciByTvman,
       yourDoomQuestUnlocked: nextYourDoomQuestUnlocked,
+      ighDoomCh2: nextIghDoomCh2,
+      ighDuchess: nextIghDuchess,
+      ighJuggernaut: nextIghJuggernaut,
+      iGodHereQuestUnlocked: nextIGodHereQuestUnlocked,
+      atSpeakermanDamage: nextAtSpeakermanDamage,
+      atJuggByTvman: nextAtJuggByTvman,
+      atWatchmanAny: nextAtWatchmanAny,
+      astroTechQuestUnlocked: nextAstroTechQuestUnlocked,
       playtimeSeconds: nextPlaytimeSeconds,
       charMastery: nextCharMastery,
       claimedGrantIds: mergedClaimedIds,

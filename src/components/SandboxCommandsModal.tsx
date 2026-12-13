@@ -36,7 +36,7 @@ export const SandboxCommandsModal: React.FC<SandboxCommandsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-3">
       <div className="relative w-full max-w-xl max-h-[88vh] overflow-y-auto bg-slate-900 border-2 border-cyan-400 clip-chamfer p-4 sm:p-5 text-left shadow-[8px_8px_0px_#020617]">
         <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-45" />
         <div className="relative z-10 space-y-3.5">

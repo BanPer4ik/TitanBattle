@@ -58,6 +58,16 @@ import {
   loadYdSciByTvman,
   isYourDoomQuestUnlocked,
   YOUR_DOOM_SKIP_COST,
+  loadIghDoomCh2,
+  loadIghDuchess,
+  loadIghJuggernaut,
+  isIGodHereQuestUnlocked,
+  I_GOD_HERE_SKIP_COST,
+  loadAtSpeakermanDamage,
+  loadAtJuggByTvman,
+  loadAtWatchmanAny,
+  isAstroTechQuestUnlocked,
+  ASTRO_TECH_SKIP_COST,
 } from '../utils/userProfile';
 import { MasteryModal } from './MasteryModal';
 import { PreviewCanvas } from './PreviewCanvas';
@@ -69,7 +79,7 @@ interface LobbyDioramaCanvasProps {
 }
 
 const LobbyDioramaCanvas: React.FC<LobbyDioramaCanvasProps> = ({
-  articulatedKnees = false,
+  articulatedKnees = true,
   maxFps = 0,
 }) => {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +93,7 @@ const LobbyDioramaCanvas: React.FC<LobbyDioramaCanvasProps> = ({
     const updateSize = () => {
       const rect = wrap.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = 1;
       const nextW = Math.round(rect.width * dpr);
       const nextH = Math.round(rect.height * dpr);
       if (canvas.width !== nextW || canvas.height !== nextH) {
@@ -100,11 +110,11 @@ const LobbyDioramaCanvas: React.FC<LobbyDioramaCanvasProps> = ({
     const start = performance.now();
     let lastDraw = 0;
 
-    const minInterval = maxFps > 0 ? 1000 / maxFps : 0;
-    const tolerance = minInterval > 0 ? Math.min(1.5, minInterval * 0.12) : 0;
+    const targetFps = maxFps > 0 ? Math.min(maxFps, 30) : 30;
+    const minInterval = 1000 / targetFps;
 
     const tick = (now: number) => {
-      if (canvasRef.current && (minInterval === 0 || now - lastDraw >= minInterval - tolerance)) {
+      if (canvasRef.current && now - lastDraw >= minInterval - 2) {
         lastDraw = now;
         const t = (now - start) / 1000;
         drawLobbyDiorama(canvasRef.current, t, articulatedKnees);
@@ -159,6 +169,8 @@ interface SelectionModalProps {
   onSkipNewAllianceQuest?: () => void;
   onSkipGBossQuest?: () => void;
   onSkipYourDoomQuest?: () => void;
+  onSkipIGodHereQuest?: () => void;
+  onSkipAstroTechQuest?: () => void;
   onOpenSecretCode: () => void;
   onOpenAchievements: () => void;
   onOpenLeaderboards?: () => void;
@@ -193,6 +205,8 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   onSkipNewAllianceQuest,
   onSkipGBossQuest,
   onSkipYourDoomQuest,
+  onSkipIGodHereQuest,
+  onSkipAstroTechQuest,
   onOpenSecretCode,
   onOpenAchievements,
   onOpenLeaderboards,
@@ -209,6 +223,10 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   const [stanceTab, setStanceTab] = useState<'normal' | 'battle'>('normal');
   const [showDioramaMobile, setShowDioramaMobile] = useState(false);
   const [isMasteryModalOpen, setIsMasteryModalOpen] = useState(false);
+  const [menuOptimized, setMenuOptimized] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 768 || localStorage.getItem('titan_menu_optimized') === 'true';
+  });
 
   useEffect(() => {
     return subscribeKeybinds((updated) => {
@@ -273,10 +291,10 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-40 bg-slate-950/95 bg-tactical-grid backdrop-blur-md flex flex-col p-2.5 sm:p-4 overflow-y-auto lg:overflow-hidden select-none">
+    <div className="fixed inset-0 z-40 bg-slate-950/98 bg-tactical-grid flex flex-col p-2.5 sm:p-4 overflow-y-auto lg:overflow-hidden select-none">
       {/* Background Lighting */}
-      <div className="pointer-events-none absolute -top-40 -left-40 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl" />
+      <div className="pointer-events-none absolute -top-40 -left-40 w-80 h-80 bg-cyan-500/5 rounded-full" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 w-80 h-80 bg-amber-500/5 rounded-full" />
 
       {/* TOP HEADER: Title, Profile, Coins, Global Controls */}
       <header className="relative z-20 flex items-center justify-between gap-2 pb-2.5 border-b-2 border-slate-800 flex-wrap shrink-0">
@@ -350,6 +368,25 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
             Горизонтально
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              const next = !menuOptimized;
+              setMenuOptimized(next);
+              try {
+                localStorage.setItem('titan_menu_optimized', String(next));
+              } catch {}
+            }}
+            className={`arcade-btn px-2.5 py-1 border text-xs font-bold cursor-pointer shrink-0 ${
+              menuOptimized
+                ? 'bg-amber-500 border-amber-400 text-slate-950 font-black'
+                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+            }`}
+            title="Оптимизация меню для телефонов (отключает анимацию диорамы)"
+          >
+            ⚡ Оптимизация {menuOptimized ? 'ВКЛ' : 'ВЫКЛ'}
+          </button>
+
           {/* Secret tiny dot */}
           <button
             type="button"
@@ -388,7 +425,24 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
               showDioramaMobile ? 'flex' : 'hidden'
             } lg:flex flex-1 min-h-[160px] sm:min-h-[200px] w-full rounded border border-slate-800 bg-slate-950 overflow-hidden items-center justify-center`}
           >
-            <LobbyDioramaCanvas articulatedKnees={articulatedKnees} maxFps={maxFps} />
+            {menuOptimized ? (
+              <div className="flex flex-col items-center justify-center p-4 text-center text-slate-400 text-xs gap-2">
+                <span className="text-amber-400 font-display font-bold">⚡ Меню оптимизировано</span>
+                <span>Сцена диорамы отключена для экономии батареи и ресурсов.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOptimized(false);
+                    try { localStorage.setItem('titan_menu_optimized', 'false'); } catch {}
+                  }}
+                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold clip-chamfer-sm"
+                >
+                  Включить сцену
+                </button>
+              </div>
+            ) : (
+              <LobbyDioramaCanvas articulatedKnees={articulatedKnees} maxFps={maxFps} />
+            )}
           </div>
 
           {/* Selected Matchup Display */}
@@ -959,6 +1013,190 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                         );
                       })()}
 
+                      {char.id === 'jeffrey' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const ighDoom = Math.min(10, loadIghDoomCh2(uid));
+                        const ighDuch = Math.min(50, loadIghDuchess(uid));
+                        const ighJugg = Math.min(30, loadIghJuggernaut(uid));
+                        const hasTv = Boolean(unlockedChars['tvman']);
+                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
+                        const hasWod = Boolean(unlockedChars['watchman_tvman']);
+                        const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
+                        const canSkipIgh = coins >= I_GOD_HERE_SKIP_COST;
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
+                          >
+                            <div className="text-fuchsia-300 font-bold">
+                              Квест «I GOD HERE»
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                              <span>WOD (2-я фаза): {ighDoom}/10</span>
+                              <span>Duchess: {ighDuch}/50</span>
+                              <span>Juggernaut: {ighJugg}/30</span>
+                              <span>UTTVM: {hasTv ? '1/1' : '0/1'}</span>
+                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
+                              <span>Watch Man TV: {hasWod ? '1/1' : '0/1'}</span>
+                            </div>
+                            {!ighDone && onSkipIGodHereQuest && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSkipIGodHereQuest();
+                                }}
+                                disabled={!canSkipIgh}
+                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                  canSkipIgh
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <span>Скипнуть I GOD HERE</span>
+                                <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} монет)</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {char.id === 'astro_speakerman' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const hasInjSpk = Boolean(unlockedChars['injured_speakerman']);
+                        const atDmg = Math.min(7500, loadAtSpeakermanDamage(uid));
+                        const atJugg = Math.min(5, loadAtJuggByTvman(uid));
+                        const atWod = Math.min(3, loadAtWatchmanAny(uid));
+                        const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
+                        const canSkipAt = coins >= ASTRO_TECH_SKIP_COST;
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
+                          >
+                            <div className="text-red-300 font-bold">
+                              Квест «Astro Technology»
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                              <span>Injured Spk: {hasInjSpk ? '1/1' : '0/1'}</span>
+                              <span>Урон Spk: {atDmg}/7500</span>
+                              <span>Jugg (UTTVM): {atJugg}/5</span>
+                              <span>WOD (босс): {atWod}/3</span>
+                            </div>
+                            {!atDone && onSkipAstroTechQuest && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSkipAstroTechQuest();
+                                }}
+                                disabled={!canSkipAt}
+                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                  canSkipAt
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <span>Скипнуть Astro Tech</span>
+                                <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} монет)</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {char.id === 'jeffrey' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const ighDoom = Math.min(10, loadIghDoomCh2(uid));
+                        const ighDuch = Math.min(50, loadIghDuchess(uid));
+                        const ighJugg = Math.min(30, loadIghJuggernaut(uid));
+                        const hasTv = Boolean(unlockedChars['tvman']);
+                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
+                        const hasWod = Boolean(unlockedChars['watchman_tvman']);
+                        const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
+                        const canSkipIgh = coins >= I_GOD_HERE_SKIP_COST;
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
+                          >
+                            <div className="text-fuchsia-300 font-bold">
+                              Квест «I GOD HERE»
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                              <span>WOD (2-я фаза): {ighDoom}/10</span>
+                              <span>Duchess: {ighDuch}/50</span>
+                              <span>Juggernaut: {ighJugg}/30</span>
+                              <span>UTTVM: {hasTv ? '1/1' : '0/1'}</span>
+                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
+                              <span>Watch Man TV: {hasWod ? '1/1' : '0/1'}</span>
+                            </div>
+                            {!ighDone && onSkipIGodHereQuest && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSkipIGodHereQuest();
+                                }}
+                                disabled={!canSkipIgh}
+                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                  canSkipIgh
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <span>Скипнуть I GOD HERE</span>
+                                <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} монет)</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {char.id === 'astro_speakerman' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const hasInjSpk = Boolean(unlockedChars['injured_speakerman']);
+                        const atDmg = Math.min(7500, loadAtSpeakermanDamage(uid));
+                        const atJugg = Math.min(5, loadAtJuggByTvman(uid));
+                        const atWod = Math.min(3, loadAtWatchmanAny(uid));
+                        const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
+                        const canSkipAt = coins >= ASTRO_TECH_SKIP_COST;
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
+                          >
+                            <div className="text-red-300 font-bold">
+                              Квест «Astro Technology»
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                              <span>Injured Spk: {hasInjSpk ? '1/1' : '0/1'}</span>
+                              <span>Урон Spk: {atDmg}/7500</span>
+                              <span>Jugg (UTTVM): {atJugg}/5</span>
+                              <span>WOD (босс): {atWod}/3</span>
+                            </div>
+                            {!atDone && onSkipAstroTechQuest && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSkipAstroTechQuest();
+                                }}
+                                disabled={!canSkipAt}
+                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                  canSkipAt
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <span>Скипнуть Astro Tech</span>
+                                <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} монет)</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       {/* Main Action Button */}
                       {isUnlocked ? (
                         <div className="flex items-center gap-2">
@@ -1081,6 +1319,52 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                               }`}
                             >
                               <span>{yourDoomDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
+                              <span className="font-mono-num font-bold">({price} монет)</span>
+                            </button>
+                          );
+                        })()
+                      ) : char.id === 'jeffrey' ? (
+                        (() => {
+                          const uid = userProfile?.id ?? 'guest';
+                          const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (ighDone) onUnlockChar('jeffrey');
+                              }}
+                              disabled={!ighDone || !canAfford}
+                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                                ighDone && canAfford
+                                  ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{ighDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
+                              <span className="font-mono-num font-bold">({price} монет)</span>
+                            </button>
+                          );
+                        })()
+                      ) : char.id === 'astro_speakerman' ? (
+                        (() => {
+                          const uid = userProfile?.id ?? 'guest';
+                          const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (atDone) onUnlockChar('astro_speakerman');
+                              }}
+                              disabled={!atDone || !canAfford}
+                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                                atDone && canAfford
+                                  ? 'bg-red-500 hover:bg-red-400 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{atDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
                               <span className="font-mono-num font-bold">({price} монет)</span>
                             </button>
                           );
@@ -1511,11 +1795,11 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                 {/* All Keybinds Quick Reference Matrix */}
                 <div className="mt-3 p-2 bg-slate-950/80 border border-slate-800/90 clip-chamfer-sm">
                   <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 uppercase mb-1.5">
-                    <span>Быстрая настройка биндов (Слоты 1–9)</span>
+                    <span>Быстрая настройка биндов (Слоты 1–10)</span>
                     <span className="text-slate-500">Кликните по слоту для переназначения</span>
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1">
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((s) => {
+                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-10 gap-1">
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => {
                       const isRebind = rebindingSlot === s;
                       const bindText = getKeyHintForSlot(s, keybinds);
                       return (
@@ -1541,7 +1825,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
           })()}
 
           {/* STICKY BOTTOM COMMAND STRIP */}
-          <div className="sticky bottom-0 z-30 mt-3 pt-2.5 pb-1 bg-slate-900/95 backdrop-blur-md border-t border-slate-700 flex flex-col gap-2 shrink-0">
+          <div className="sticky bottom-0 z-30 mt-3 pt-2.5 pb-1 bg-slate-900/98 border-t border-slate-700 flex flex-col gap-2 shrink-0">
             {(() => {
               const charXp = getCharacterMasteryXp(selectedChar, charMastery);
               const masteryInfo = getMasteryLevelInfo(charXp);
@@ -1577,7 +1861,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                     />
                   </div>
                   {rewards ? (
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono-num">
+                    <div className={`grid ${rewards.length > 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'} gap-1.5 text-[10px] font-mono-num`}>
                       {rewards.map((rew) => {
                         const unlocked = masteryInfo.level >= rew.threshold;
                         return (
@@ -1603,7 +1887,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                     </div>
                   )}
                   <div className="text-[10px] text-amber-300/80 group-hover:text-amber-300 font-mono text-center pt-1.5 flex items-center justify-center gap-1 border-t border-slate-900/80 mt-1.5">
-                    <span>Каждые 150 XP переход на следующий уровень · Награды дают за 25, 50, 100 УР. (нажмите)</span>
+                    <span>Каждые 150 XP переход на следующий уровень · Награды: {rewards ? rewards.map((r) => r.threshold).join(', ') : '25, 50, 100'} УР. (нажмите)</span>
                     <span className="text-amber-400 font-bold">↗</span>
                   </div>
                 </div>

@@ -22,7 +22,7 @@
         },
         "unlockedChars": {
           "type": "array",
-          "description": "Bounded allowlisted list (2 to 20) of unlocked playable CharacterId strings."
+          "description": "Bounded allowlisted list (2 to 25) of unlocked playable CharacterId strings."
         },
         "customNickname": {
           "type": "string",
@@ -154,6 +154,38 @@
           "type": "boolean",
           "description": "Whether the Your Doom quest is completed (unlocks Watch Man Of TV Man)."
         },
+        "ighDoomCh2": {
+          "type": "integer",
+          "description": "Watch Man Of Doom Phase 2 victories for I GOD HERE quest (10 target)."
+        },
+        "ighDuchess": {
+          "type": "integer",
+          "description": "Astro Duchess victories for I GOD HERE quest (50 target)."
+        },
+        "ighJuggernaut": {
+          "type": "integer",
+          "description": "Astro Juggernaut victories for I GOD HERE quest (30 target)."
+        },
+        "iGodHereQuestUnlocked": {
+          "type": "boolean",
+          "description": "Whether the I GOD HERE quest is completed or skipped (unlocks Jeffrey)."
+        },
+        "atSpeakermanDamage": {
+          "type": "integer",
+          "description": "Cumulative damage dealt as Upgrade Titan Speaker Man for Astro Technology quest (7,500 target)."
+        },
+        "atJuggByTvman": {
+          "type": "integer",
+          "description": "Astro Juggernaut victories as Upgrade Titan TV Man for Astro Technology quest (5 target)."
+        },
+        "atWatchmanAny": {
+          "type": "integer",
+          "description": "Watch Man Of Doom victories as any character for Astro Technology quest (3 target)."
+        },
+        "astroTechQuestUnlocked": {
+          "type": "boolean",
+          "description": "Whether the Astro Technology quest is completed or skipped (unlocks Astro Titan Speaker Man)."
+        },
         "playtimeSeconds": {
           "type": "integer",
           "description": "Cumulative active playtime in seconds (3600 unlocks Titan Clock Man)."
@@ -218,6 +250,14 @@
         "ydDamageAny",
         "ydSciByTvman",
         "yourDoomQuestUnlocked",
+        "ighDoomCh2",
+        "ighDuchess",
+        "ighJuggernaut",
+        "iGodHereQuestUnlocked",
+        "atSpeakermanDamage",
+        "atJuggByTvman",
+        "atWatchmanAny",
+        "astroTechQuestUnlocked",
         "playtimeSeconds",
         "charMastery",
         "claimedGrantIds",
@@ -269,7 +309,7 @@
         },
         "units": {
           "type": "array",
-          "description": "Bounded allowlisted list (max 20) of CharacterId strings to unlock."
+          "description": "Bounded allowlisted list (max 25) of CharacterId strings to unlock."
         },
         "createdBy": {
           "type": "string",
