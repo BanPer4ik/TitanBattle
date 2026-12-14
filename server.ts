@@ -95,6 +95,7 @@ const UNIT_DISPLAY_NAMES: Record<string, string> = {
   watchman_tvman: 'Watch Man Of TV Man',
   jeffrey: 'Jeffrey',
   astro_speakerman: 'Astro Titan Speaker Man',
+  gt_x18: 'G-T X18',
 };
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -301,6 +302,15 @@ const UNIT_ALIASES: Record<string, string> = {
   'астро спикер мен': 'astro_speakerman',
   'астро титан спикермен': 'astro_speakerman',
   'астро титан спикер мен': 'astro_speakerman',
+
+  gt_x18: 'gt_x18',
+  'gt x18': 'gt_x18',
+  'g t x18': 'gt_x18',
+  'g t x 18': 'gt_x18',
+  x18: 'gt_x18',
+  'х18': 'gt_x18',
+  'гт х18': 'gt_x18',
+  'джимен х18': 'gt_x18',
 };
 
 function resolveUnitId(rawName: string): string | null {

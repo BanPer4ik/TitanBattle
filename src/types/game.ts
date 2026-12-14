@@ -1,5 +1,5 @@
-export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman' | 'jeffrey' | 'astro_speakerman';
-export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman';
+export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman' | 'jeffrey' | 'astro_speakerman' | 'gt_x18';
+export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman' | 'zombie_utsm';
 export type GamePhase = 'MENU' | 'PLAYING' | 'VICTORY' | 'DEFEAT';
 
 export interface SkillDef {
@@ -120,6 +120,16 @@ export interface HudSnapshot {
   astroSpeakerExecSubtitles?: string;
   astroSpeakerExecSubtitlesTimer?: number;
   astroSpeakerRedScreenTimer?: number;
+  activeCharId?: CharacterId;
+  gtX18MechMode?: boolean;
+  gtX18LasersActive?: boolean;
+  gtX18EyeLasersActive?: boolean;
+  gtX18SprintActive?: boolean;
+  gtX18ImGManActive?: boolean;
+  canUseGtX18ImGMan?: boolean;
+  gtX18Subtitles?: string;
+  gtX18SubtitlesTimer?: number;
+  gtX18BlackFlickerTimer?: number;
   enemyAcidStacks?: number;
   isSandbox?: boolean;
   sandboxTimeStopped?: boolean;

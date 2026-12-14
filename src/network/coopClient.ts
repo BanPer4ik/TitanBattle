@@ -58,6 +58,7 @@ const VALID_CHARACTER_IDS = new Set<CharacterId>([
   'watchman_tvman',
   'jeffrey',
   'astro_speakerman',
+  'gt_x18',
 ]);
 
 const VALID_BOSS_IDS = new Set<EnemyId>([

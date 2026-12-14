@@ -5,6 +5,8 @@ import {
   EXECUTIONER_PUNCH_SKILL,
   GT5_BATTLE_SKILLS,
   GT5_NORMAL_SKILLS,
+  GT_X18_FORM1_SKILLS,
+  GT_X18_MECH_SKILLS,
   TITAN_BATTLE_SKILLS,
   TITAN_NORMAL_SKILLS,
   TVMAN_CORE_ORB_SKILL,
@@ -63,6 +65,7 @@ import {
   getGt5DetachedArmMuzzleDist,
   getGt5HeadBlasterOrigins,
   getGt5LaserOrigins,
+  getGtX18LaserOrigins,
   getHeroCoreWorldPos,
   getHeroHandWorldPositions,
   getHeroHeadClawWorldPos,
@@ -214,6 +217,16 @@ interface CoopRemotePlayer {
   wmTvCoreBeamActive: boolean;
   wmTvRedScreenActive: boolean;
   wmTvClawsOut: boolean;
+  gtX18MechMode?: boolean;
+  gtX18LasersActive?: boolean;
+  gtX18EyeLasersActive?: boolean;
+  gtX18RamActive?: boolean;
+  gtX18SprintActive?: boolean;
+  gtX18SlamPhase?: number;
+  gtX18ImGManActive?: boolean;
+  gtX18Collapsed?: boolean;
+  gtX18DestroyPhase?: number;
+  gtX18DestroyStage?: 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none';
 }
 
 interface ClockShuriken {
@@ -522,6 +535,7 @@ export class ArenaEngine {
   private camY = ARENA_H / 2;
 
   // Player state
+  private initialCharId: CharacterId = 'videotaper';
   private px = ARENA_W / 2 - 220;
   private py = ARENA_H / 2;
   private pvx = 0;
@@ -888,6 +902,45 @@ export class ArenaEngine {
   private activeBossAstroDroneTarget: AstroSpeakerDrone | null = null;
   private activeBossAstroExecTarget: AstroExecutionerAlly | null = null;
 
+  // G-T X18 state
+  private pGtX18MechMode = false;
+  private pGtX18PistolsBurstLeft = 0;
+  private pGtX18PistolsBurstTick = 0;
+  private pGtX18PistolsAngle = 0;
+  private pGtX18LasersActive = false;
+  private pGtX18LasersTimer = 0;
+  private pGtX18LasersSfx = 0;
+  private pGtX18RamTimer = 0;
+  private pGtX18RamAngle = 0;
+  private pGtX18RamHitKeys = new Set<TargetKey>();
+  private pGtX18EyeLasersActive = false;
+  private pGtX18EyeLasersSfx = 0;
+  private pGtX18SlamTimer = 0;
+  private pGtX18SlamTargetKey: TargetKey | null = null;
+  private pGtX18SlamAngle = 0;
+  private pGtX18SlamHit = false;
+  private pGtX18SprintActive = false;
+  private pGtX18SprintTimer = 0;
+  private pGtX18SprintHitCd = new Map<TargetKey, number>();
+  private pGtX18ImGManTimer = 0;
+  private pGtX18ImGManTick = 0;
+  private pGtX18ImGManTicksLeft = 0;
+  private pGtX18ImGManUsed = false;
+  private pGtX18BlackFlickerTimer = 0;
+  private pGtX18Subtitles = '';
+  private pGtX18SubtitlesTimer = 0;
+  private pGtX18CollapseCutsceneTimer = 0;
+  private pGtX18ClockX = 0;
+  private pGtX18ClockY = 0;
+  private pGtX18ClockAngle = 0;
+  private pGtX18ClockWalkPhase = 0;
+  private pGtX18DestroyTimer = 0;
+  private pGtX18DestroyTargetKey: TargetKey | null = null;
+  private pGtX18DestroyFlipHit = false;
+  private pGtX18DestroyPunchHit = false;
+  private pGtX18DestroyLaserHit = false;
+  private pGtX18DestroyKickHit = false;
+
   // Sandbox mode state
   public isSandboxMode = false;
   private sandboxEnemyKind: 'none' | 'boss' | 'dummy' | 'hero_dummy' | 'infinite_enemy' = 'none';
@@ -991,6 +1044,16 @@ export class ArenaEngine {
   private oppWmTvCoreBeamActive = false;
   private oppWmTvRedScreenActive = false;
   private oppWmTvClawsOut = false;
+  private oppGtX18MechMode = false;
+  private oppGtX18LasersActive = false;
+  private oppGtX18EyeLasersActive = false;
+  private oppGtX18RamActive = false;
+  private oppGtX18SprintActive = false;
+  private oppGtX18SlamPhase = 0;
+  private oppGtX18ImGManActive = false;
+  private oppGtX18Collapsed = false;
+  private oppGtX18DestroyPhase = 0;
+  private oppGtX18DestroyStage: 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none' = 'none';
   private oppLastDealtHitTime = 0;
 
   // Boss state
@@ -1131,6 +1194,19 @@ export class ArenaEngine {
   private eDuchessDashVy = 0;
   private eDuchessShieldCd = 5.0;
   private eDuchessTrailTimer = 0;
+
+  // Zombie Upgrade Titan Speaker Man state
+  private eZombiePunchAnim = 0;
+  private eZombiePunchCd = 2.0;
+  private eZombieScreamCd = 6.0;
+  private eZombieScreamTimer = 0;
+  private eZombieScreamTick = 0;
+  private eZombieBlasterCd = 4.0;
+  private eZombieBlasterBurstPairsLeft = 0;
+  private eZombieBlasterBurstTick = 0;
+  private eZombieLaserCd = 8.0;
+  private eZombieLaserWindup = 0;
+  private eZombieLaserTimer = 0;
 
   private allyActive = false;
   private allyEnemyId: 'detainer' | 'astroduchess' = 'detainer';
@@ -1426,6 +1502,7 @@ export class ArenaEngine {
     this.onPvpSyncState = undefined;
     this.onPvpEvent = undefined;
     this.battleMasteryEarned = 0;
+    this.initialCharId = charId;
     this.charId = charId;
     this.enemyId = enemyId;
 
@@ -1458,6 +1535,10 @@ export class ArenaEngine {
     this.pDashTimer = 0;
     this.pFlameTimer = 0;
     this.cooldowns = hero.skills.map(() => 0);
+    if (charId === 'gt_x18') {
+      const xp = getCharacterMasteryXp('gt_x18', this.charMastery);
+      this.cooldowns[5] = hasMasteryPerk('gt_x18', xp, 1000) ? 0 : 12.0;
+    }
     this.pScaleMultiplier = getEffectiveHeroScale(charId, this.charMastery);
     this.pStompTimer = 0;
     this.pStompExecuted = false;
@@ -1740,6 +1821,7 @@ export class ArenaEngine {
     this.pAstroRedScreenTimer = 0;
     this.activeBossAstroDroneTarget = null;
     this.activeBossAstroExecTarget = null;
+    this.resetGtX18State();
     this.pScreenImmunityTextCd = 0;
     this.eGeneralStunTimer = 0;
     this.allyGeneralStunTimer = 0;
@@ -1874,6 +1956,18 @@ export class ArenaEngine {
     this.eDuchessDashVy = 0;
     this.eDuchessShieldCd = 5.0;
     this.eDuchessTrailTimer = 0;
+
+    this.eZombiePunchAnim = 0;
+    this.eZombiePunchCd = 2.0;
+    this.eZombieScreamCd = 6.0;
+    this.eZombieScreamTimer = 0;
+    this.eZombieScreamTick = 0;
+    this.eZombieBlasterCd = 4.0;
+    this.eZombieBlasterBurstPairsLeft = 0;
+    this.eZombieBlasterBurstTick = 0;
+    this.eZombieLaserCd = 8.0;
+    this.eZombieLaserWindup = 0;
+    this.eZombieLaserTimer = 0;
 
     this.allyActive = false;
     this.allyEx = this.ex + 420;
@@ -2705,7 +2799,7 @@ export class ArenaEngine {
       if (!this.isSandboxMode && !this.isPvpMode) {
         const masteryReward = INFINITE_KILL_MASTERY_XP[en.type] ?? 0;
         if (masteryReward > 0) {
-          this.awardMasteryXp(this.charId, masteryReward, en.x, en.y - en.radius - 40);
+          this.awardMasteryXp(this.initialCharId, masteryReward, en.x, en.y - en.radius - 40);
           if (this.isCoopMode) {
             this.onCoopEvent?.({ kind: 'coop_earn_mastery', amount: masteryReward });
           }
@@ -3687,6 +3781,7 @@ export class ArenaEngine {
     if (!this.isSandboxMode) return;
     const hero = CHARACTERS[charId];
     if (!hero) return;
+    this.initialCharId = charId;
     this.charId = charId;
     const effMaxHp = getEffectiveHeroMaxHp(charId, hero.maxHp, this.charMastery);
     const effMaxShield = getEffectiveHeroMaxShield(charId, hero.maxShield, this.charMastery);
@@ -3868,6 +3963,7 @@ export class ArenaEngine {
     this.pAstroRedScreenTimer = 0;
     this.activeBossAstroDroneTarget = null;
     this.activeBossAstroExecTarget = null;
+    this.resetGtX18State();
     for (const p of this.projectiles) {
       if (p.uscFrozen || p.astroFrozen) {
         const ang = Math.atan2(p.vy, p.vx) || 0;
@@ -3880,6 +3976,10 @@ export class ArenaEngine {
     }
     this.beams = this.beams.filter((b) => !b.fromPlayer);
     this.cooldowns = hero.skills.map(() => 0);
+    if (charId === 'gt_x18') {
+      const xp = getCharacterMasteryXp('gt_x18', this.charMastery);
+      this.cooldowns[5] = hasMasteryPerk('gt_x18', xp, 1000) ? 0 : 12.0;
+    }
     this.titanNormalCooldowns = TITAN_NORMAL_SKILLS.map(() => 0);
     this.titanBattleCooldowns = TITAN_BATTLE_SKILLS.map(() => 0);
 
@@ -4327,6 +4427,16 @@ export class ArenaEngine {
     this.oppWmTvCoreBeamActive = false;
     this.oppWmTvRedScreenActive = false;
     this.oppWmTvClawsOut = false;
+    this.oppGtX18MechMode = false;
+    this.oppGtX18LasersActive = false;
+    this.oppGtX18EyeLasersActive = false;
+    this.oppGtX18RamActive = false;
+    this.oppGtX18SprintActive = false;
+    this.oppGtX18SlamPhase = 0;
+    this.oppGtX18ImGManActive = false;
+    this.oppGtX18Collapsed = false;
+    this.oppGtX18DestroyPhase = 0;
+    this.oppGtX18DestroyStage = 'none';
 
     this.camX = (this.px + this.ex) / 2;
     this.camY = (this.py + this.ey) / 2;
@@ -4427,6 +4537,22 @@ export class ArenaEngine {
       this.oppWmTvRedScreenActive = state.wmTvRedScreenActive;
     }
     if (typeof state.wmTvClawsOut === 'boolean') this.oppWmTvClawsOut = state.wmTvClawsOut;
+    if (typeof state.activeCharId === 'string' && state.activeCharId in CHARACTERS) {
+      this.pvpOpponentCharId = state.activeCharId as CharacterId;
+      this.eRadius = CHARACTERS[this.pvpOpponentCharId].radius;
+    }
+    if (typeof state.gtX18MechMode === 'boolean') this.oppGtX18MechMode = state.gtX18MechMode;
+    if (typeof state.gtX18LasersActive === 'boolean') this.oppGtX18LasersActive = state.gtX18LasersActive;
+    if (typeof state.gtX18EyeLasersActive === 'boolean') this.oppGtX18EyeLasersActive = state.gtX18EyeLasersActive;
+    if (typeof state.gtX18RamActive === 'boolean') this.oppGtX18RamActive = state.gtX18RamActive;
+    if (typeof state.gtX18SprintActive === 'boolean') this.oppGtX18SprintActive = state.gtX18SprintActive;
+    if (typeof state.gtX18SlamPhase === 'number') this.oppGtX18SlamPhase = state.gtX18SlamPhase;
+    if (typeof state.gtX18ImGManActive === 'boolean') this.oppGtX18ImGManActive = state.gtX18ImGManActive;
+    if (typeof state.gtX18Collapsed === 'boolean') this.oppGtX18Collapsed = state.gtX18Collapsed;
+    if (typeof state.gtX18DestroyPhase === 'number') this.oppGtX18DestroyPhase = state.gtX18DestroyPhase;
+    if (typeof state.gtX18DestroyStage === 'string') {
+      this.oppGtX18DestroyStage = state.gtX18DestroyStage as 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none';
+    }
   }
 
   public applyRemoteEvent(event: any) {
@@ -4713,6 +4839,16 @@ export class ArenaEngine {
           wmTvCoreBeamActive: false,
           wmTvRedScreenActive: false,
           wmTvClawsOut: false,
+          gtX18MechMode: false,
+          gtX18LasersActive: false,
+          gtX18EyeLasersActive: false,
+          gtX18RamActive: false,
+          gtX18SprintActive: false,
+          gtX18SlamPhase: 0,
+          gtX18ImGManActive: false,
+          gtX18Collapsed: false,
+          gtX18DestroyPhase: 0,
+          gtX18DestroyStage: 'none',
         });
       }
     });
@@ -4834,6 +4970,21 @@ export class ArenaEngine {
       peer.wmTvRedScreenActive = state.wmTvRedScreenActive;
     }
     if (typeof state.wmTvClawsOut === 'boolean') peer.wmTvClawsOut = state.wmTvClawsOut;
+    if (typeof state.activeCharId === 'string' && state.activeCharId in CHARACTERS) {
+      peer.character = state.activeCharId as CharacterId;
+    }
+    if (typeof state.gtX18MechMode === 'boolean') peer.gtX18MechMode = state.gtX18MechMode;
+    if (typeof state.gtX18LasersActive === 'boolean') peer.gtX18LasersActive = state.gtX18LasersActive;
+    if (typeof state.gtX18EyeLasersActive === 'boolean') peer.gtX18EyeLasersActive = state.gtX18EyeLasersActive;
+    if (typeof state.gtX18RamActive === 'boolean') peer.gtX18RamActive = state.gtX18RamActive;
+    if (typeof state.gtX18SprintActive === 'boolean') peer.gtX18SprintActive = state.gtX18SprintActive;
+    if (typeof state.gtX18SlamPhase === 'number') peer.gtX18SlamPhase = state.gtX18SlamPhase;
+    if (typeof state.gtX18ImGManActive === 'boolean') peer.gtX18ImGManActive = state.gtX18ImGManActive;
+    if (typeof state.gtX18Collapsed === 'boolean') peer.gtX18Collapsed = state.gtX18Collapsed;
+    if (typeof state.gtX18DestroyPhase === 'number') peer.gtX18DestroyPhase = state.gtX18DestroyPhase;
+    if (typeof state.gtX18DestroyStage === 'string') {
+      peer.gtX18DestroyStage = state.gtX18DestroyStage as 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none';
+    }
   }
 
   public applyCoopBossSync(state: any) {
@@ -5155,7 +5306,7 @@ export class ArenaEngine {
         if (this.isCoopHost) break;
         const amt = Math.max(0, Math.round(Number(event.amount || 0)));
         if (amt > 0) {
-          this.awardMasteryXp(this.charId, amt, this.px, this.py - this.pRadius - 32);
+          this.awardMasteryXp(this.initialCharId, amt, this.px, this.py - this.pRadius - 32);
         }
         break;
       }
@@ -5870,6 +6021,16 @@ export class ArenaEngine {
       wmTvCoreBeamActive: peer.character === 'watchman_tvman' && peer.wmTvCoreBeamActive,
       wmTvRedScreenActive: peer.character === 'watchman_tvman' && peer.wmTvRedScreenActive,
       wmTvClawsOut: peer.character === 'watchman_tvman' && peer.wmTvClawsOut,
+      gtX18MechMode: peer.character === 'gt_x18' && !!peer.gtX18MechMode,
+      gtX18LasersActive: peer.character === 'gt_x18' && !!peer.gtX18LasersActive,
+      gtX18EyeLasersActive: peer.character === 'gt_x18' && !!peer.gtX18EyeLasersActive,
+      gtX18RamActive: peer.character === 'gt_x18' && !!peer.gtX18RamActive,
+      gtX18SprintActive: peer.character === 'gt_x18' && !!peer.gtX18SprintActive,
+      gtX18SlamPhase: peer.character === 'gt_x18' ? (peer.gtX18SlamPhase ?? 0) : 0,
+      gtX18ImGManActive: peer.character === 'gt_x18' && !!peer.gtX18ImGManActive,
+      gtX18Collapsed: peer.character === 'gt_x18' && !!peer.gtX18Collapsed,
+      gtX18DestroyPhase: peer.character === 'gt_x18' ? (peer.gtX18DestroyPhase ?? 0) : 0,
+      gtX18DestroyStage: peer.character === 'gt_x18' ? (peer.gtX18DestroyStage ?? 'none') : 'none',
     };
   }
 
@@ -5980,6 +6141,16 @@ export class ArenaEngine {
       wmTvCoreBeamActive: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvCoreBeamActive,
       wmTvRedScreenActive: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvRedScreenActive,
       wmTvClawsOut: this.pvpOpponentCharId === 'watchman_tvman' && this.oppWmTvClawsOut,
+      gtX18MechMode: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18MechMode,
+      gtX18LasersActive: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18LasersActive,
+      gtX18EyeLasersActive: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18EyeLasersActive,
+      gtX18RamActive: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18RamActive,
+      gtX18SprintActive: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18SprintActive,
+      gtX18SlamPhase: this.pvpOpponentCharId === 'gt_x18' ? this.oppGtX18SlamPhase : 0,
+      gtX18ImGManActive: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18ImGManActive,
+      gtX18Collapsed: this.pvpOpponentCharId === 'gt_x18' && this.oppGtX18Collapsed,
+      gtX18DestroyPhase: this.pvpOpponentCharId === 'gt_x18' ? this.oppGtX18DestroyPhase : 0,
+      gtX18DestroyStage: this.pvpOpponentCharId === 'gt_x18' ? this.oppGtX18DestroyStage : 'none',
       alphaOverride: this.pvpOpponentCharId === 'gt5' && this.oppGt5Invisible ? 0 : 1,
     };
   }
@@ -6014,6 +6185,9 @@ export class ArenaEngine {
     if (this.charId === 'gt5') {
       return this.pGt5BattleMode ? GT5_BATTLE_SKILLS : GT5_NORMAL_SKILLS;
     }
+    if (this.charId === 'gt_x18') {
+      return this.pGtX18MechMode ? GT_X18_MECH_SKILLS : GT_X18_FORM1_SKILLS;
+    }
     if (this.charId === 'executioner') {
       const skills = [...hero.skills];
       if (this.pExecScytheBroken || this.pExecScytheFlightState !== 'held') {
@@ -6045,9 +6219,12 @@ export class ArenaEngine {
       (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') ||
       (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
       (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
-      this.pBruteCutsceneActive
+      this.pBruteCutsceneActive ||
+      this.pGtX18DestroyTimer > 0 ||
+      this.pGtX18CollapseCutsceneTimer > 0
     ) return;
     if (this.isDoomPlayerLocked()) return;
+    if (this.charId === 'gt_x18' && (this.pGtX18SlamTimer > 0 || this.pGtX18ImGManTimer > 0)) return;
     if (this.charId === 'brute' && slot === 4 && this.pBruteAssistUsed) return;
     const activeSkills = this.getActiveSkillsForPlayer();
     const activeCooldowns =
@@ -6350,6 +6527,21 @@ export class ArenaEngine {
       }
     }
 
+    if (this.charId === 'gt_x18') {
+      if (!this.pGtX18MechMode && slot === 2 && this.pGtX18LasersActive) {
+        this.stopGtX18Lasers(true);
+        return;
+      }
+      if (this.pGtX18MechMode && slot === 1 && this.pGtX18EyeLasersActive) {
+        this.stopGtX18EyeLasers(true);
+        return;
+      }
+      if (this.pGtX18MechMode && slot === 4 && this.pGtX18SprintActive) {
+        this.stopGtX18Sprint(true);
+        return;
+      }
+    }
+
     if (slot < 0 || slot >= activeSkills.length) return;
     if (!Number.isFinite(activeCooldowns[slot]) || activeCooldowns[slot] > 0) return;
 
@@ -6428,10 +6620,32 @@ export class ArenaEngine {
       if (this.pAstroDropKickTimer > 0 || this.pAstroAirShotTimer > 0) return;
     }
 
+    if (this.charId === 'gt_x18' && this.pGtX18MechMode) {
+      if (slot === 2) {
+        const targets = this.getLivingTargets();
+        const cand = targets.length > 0 ? this.getNearestLivingTarget() : null;
+        if (!cand || Math.hypot(cand.x - this.px, cand.y - this.py) > 440 + cand.radius) {
+          this.spawnFloatingText(this.px, this.py - 68, '📏 ПОДОЙДИТЕ БЛИЖЕ К ВРАГУ!', '#f87171', true);
+          return;
+        }
+      }
+      if (slot === 5) {
+        const hpThreshold = this.isPvpMode ? 400 * 6 : 400;
+        if (this.pGtX18ImGManUsed || this.pHp >= hpThreshold || this.damageDealt < 5000) {
+          this.spawnFloatingText(this.px, this.py - 68, '⚠️ НУЖНО <400 ХП И ≥5000 УРОНА!', '#f87171', true);
+          return;
+        }
+      }
+      if (slot === 6 && this.getLivingTargets().length === 0) {
+        this.spawnFloatingText(this.px, this.py - 68, '📏 НЕТ ЦЕЛИ ДЛЯ КАТСЦЕНЫ!', '#f87171', true);
+        return;
+      }
+    }
+
     const skill = activeSkills[slot];
-    // For Upgrade Titan Speaker Man Core Laser & Injured Titan TV Man Absorption & G-T 5.0 / Astro Titan Speaker Man toggles: cooldown starts on deactivate/throw
-    if (this.charId === 'brute' && slot === 4) {
-      activeCooldowns[4] = Infinity;
+    // For Upgrade Titan Speaker Man Core Laser & Injured Titan TV Man Absorption & G-T 5.0 / Astro Titan Speaker Man / G-T X18 toggles: cooldown starts on deactivate/throw
+    if ((this.charId === 'brute' && slot === 4) || (this.charId === 'gt_x18' && this.pGtX18MechMode && slot === 5)) {
+      activeCooldowns[slot] = Infinity;
     } else if (
       !(this.charId === 'speakerman' && slot === 2) &&
       !(this.charId === 'injured_speakerman' && slot === 2) &&
@@ -6441,7 +6655,9 @@ export class ArenaEngine {
       !(this.charId === 'upgrade_scientist' && (slot === 1 || slot === 2)) &&
       !(this.charId === 'gt5' && !this.pGt5BattleMode && (slot === 3 || slot === 5)) &&
       !(this.charId === 'gt5' && this.pGt5BattleMode && (slot === 2 || slot === 3)) &&
-      !(this.charId === 'astro_speakerman' && (slot === 4 || slot === 5 || slot === 9))
+      !(this.charId === 'astro_speakerman' && (slot === 4 || slot === 5 || slot === 9)) &&
+      !(this.charId === 'gt_x18' && !this.pGtX18MechMode && slot === 2) &&
+      !(this.charId === 'gt_x18' && this.pGtX18MechMode && (slot === 1 || slot === 4))
     ) {
       let effectiveCd = skill.cooldown;
       if (
@@ -9227,6 +9443,224 @@ export class ArenaEngine {
         this.spawnBurst(this.px, this.py, '#fda4af', 14);
         this.spawnFloatingText(this.px, this.py - 78, '🛡️ ОТРАЖЕНИЕ АКТИВНО (0/V ВЕРНУТЬ)', '#fda4af', true);
       }
+    } else if (this.charId === 'gt_x18') {
+      if (!this.pGtX18MechMode) {
+        if (slot === 0) {
+          // Удар — 400 урона (кд 1.8с)
+          this.sfx.hammerHit();
+          this.pAttackKind = 'gtx18_punch';
+          this.pSwing = 1;
+          this.spawnMeleeSlash(aimAngle, 195, '#22c55e', 400, 480, true);
+        } else if (slot === 1) {
+          // Пистолеты — 20 жёлтых орбов по 3 урона (кд 10с)
+          this.pAttackKind = 'gtx18_pistols';
+          this.pCastAnim = 1;
+          this.pGtX18PistolsAngle = aimAngle;
+          this.pGtX18PistolsBurstLeft = 19;
+          this.pGtX18PistolsBurstTick = 0.032;
+          this.fireGtX18PistolOrb(0, aimAngle, nearest);
+          this.spawnFloatingText(this.px, this.py - 84, '🔫 ПИСТОЛЕТЫ ×20!', '#fde047', true);
+        } else if (slot === 2) {
+          // Лазеры — зелёные лазеры со всех 5 точек 80 ДПС до 5с, -25% скорости, отключаются повторным нажатием (кд 12с)
+          this.pGtX18LasersActive = true;
+          this.pGtX18LasersTimer = 5.0;
+          this.pGtX18LasersSfx = 0.65;
+          this.pAttackKind = 'gtx18_lasers';
+          this.pCastAnim = 1;
+          this.sfx.laser(1.1);
+          for (const emitterIndex of [0, 1, 2, 3, 4] as const) {
+            this.spawnSustainedBeam({
+              fromPlayer: true,
+              emitterIndex,
+              getOrigin: () =>
+                getGtX18LaserOrigins(this.px, this.py, this.pRadius, this.getPlayerSpriteOpts())[emitterIndex] ??
+                this.getPlayerCorePos(),
+              angle: aimAngle,
+              length: 1200,
+              width: emitterIndex === 4 ? 16 : 11,
+              color: '#22c55e',
+              followOwnerAim: true,
+              trackRate: 0,
+              duration: 1.0,
+              ticks: 10,
+              damagePerTick: 1.6,
+              knockbackPerTick: 0,
+              infinite: true,
+              tag: 'gt_x18_lasers',
+            });
+          }
+          this.spawnFloatingText(this.px, this.py - 84, '⚡ ЗЕЛЁНЫЕ ЛАЗЕРЫ (80/с)!', '#4ade80', true);
+        } else if (slot === 3) {
+          // Таран — включает щит и таранит на 75 урона (кд 3с)
+          this.pGtX18RamTimer = 0.42;
+          this.pGtX18RamAngle = aimAngle;
+          this.pGtX18RamHitKeys.clear();
+          this.pAttackKind = 'gtx18_ram';
+          this.pCastAnim = 0.9;
+          this.sfx.dash();
+          this.sfx.shield();
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 22,
+            maxRadius: 150,
+            color: '#22c55e',
+            life: 0.3,
+            maxLife: 0.3,
+          });
+        } else if (slot === 4) {
+          // Щит — зелёный щит 200 ХП (кд 13с)
+          const shieldAmt = 200 * (this.isPvpMode ? 6 : 1);
+          this.pMaxShield = Math.max(this.pMaxShield, shieldAmt);
+          this.pShield = Math.max(this.pShield, shieldAmt);
+          this.pAttackKind = 'gtx18_shield';
+          this.pCastAnim = 0.75;
+          this.sfx.shield();
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 26,
+            maxRadius: 175,
+            color: '#22c55e',
+            life: 0.35,
+            maxLife: 0.35,
+          });
+          this.spawnBurst(this.px, this.py, '#4ade80', 16);
+          this.spawnFloatingText(this.px, this.py - 84, `🛡️ ЗЕЛЁНЫЙ ЩИТ +${shieldAmt}!`, '#4ade80', true);
+        } else if (slot === 5) {
+          // Трансформация в меха-режим (навсегда в бою, без возврата)
+          if (this.pGtX18LasersActive) this.stopGtX18Lasers(false);
+          this.pGtX18RamTimer = 0;
+          this.pGtX18PistolsBurstLeft = 0;
+          this.pGtX18MechMode = true;
+          this.pScaleMultiplier = 1.4;
+          const xp = getCharacterMasteryXp('gt_x18', this.charMastery);
+          const mechHpBase = hasMasteryPerk('gt_x18', xp, 1000) ? 1125 : 925;
+          const pvpMult = this.isPvpMode ? 6 : 1;
+          this.pMaxHp = mechHpBase * pvpMult;
+          this.pHp = this.pMaxHp;
+          this.cooldowns = GT_X18_MECH_SKILLS.map(() => 0);
+          this.pAttackKind = 'mode_switch';
+          this.pCastAnim = 0.85;
+          this.sfx.modeSwitch(true);
+          this.screenShake = Math.min(18, this.screenShake + 10);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 26,
+            maxRadius: 220,
+            color: '#22c55e',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          this.spawnBurst(this.px, this.py, '#4ade80', 22);
+          this.spawnFloatingText(this.px, this.py - 88, '🤖 МЕХА РЕЖИМ X18!', '#4ade80', true);
+        }
+      } else {
+        if (slot === 0) {
+          // Удар (Меха) — 100 урона (кд 1.9с)
+          this.sfx.hammerHit();
+          this.pAttackKind = 'gtx18_mech_punch';
+          this.pSwing = 1;
+          this.spawnMeleeSlash(aimAngle, 210, '#22c55e', 100, 460, true);
+        } else if (slot === 1) {
+          // Лазеры из глаз — 40 ДПС, бесконечно, -20% скорости (кд 5с при выкл)
+          this.pGtX18EyeLasersActive = true;
+          this.pGtX18EyeLasersSfx = 0.65;
+          this.pAttackKind = 'gtx18_mech_eye_lasers';
+          this.pCastAnim = 1;
+          this.sfx.laser(0.95);
+          for (const emitterIndex of [0, 1] as const) {
+            this.spawnSustainedBeam({
+              fromPlayer: true,
+              emitterIndex,
+              getOrigin: () =>
+                getGtX18LaserOrigins(this.px, this.py, this.pRadius, this.getPlayerSpriteOpts())[emitterIndex] ??
+                this.getPlayerCorePos(),
+              angle: aimAngle,
+              length: 1220,
+              width: 12,
+              color: '#22c55e',
+              followOwnerAim: true,
+              trackRate: 0,
+              duration: 1.0,
+              ticks: 10,
+              damagePerTick: 2.0,
+              knockbackPerTick: 0,
+              infinite: true,
+              tag: 'gt_x18_eye_lasers',
+            });
+          }
+          this.spawnFloatingText(this.px, this.py - 88, '👁️ ЛАЗЕРЫ ИЗ ГЛАЗ (40/с)!', '#4ade80', true);
+        } else if (slot === 2) {
+          // Удар об пол — захват за голову и бросок об пол, 225 урона (кд 9с)
+          if (this.pGtX18SprintActive) this.stopGtX18Sprint(true);
+          this.pGtX18SlamTimer = 1.1;
+          this.pGtX18SlamTargetKey = nearest.key;
+          this.pGtX18SlamAngle = Math.atan2(nearest.y - this.py, nearest.x - this.px);
+          this.pGtX18SlamHit = false;
+          this.pAngle = this.pGtX18SlamAngle;
+          this.pAttackKind = 'gtx18_mech_slam';
+          this.pCastAnim = 1;
+          this.sfx.punch();
+        } else if (slot === 3) {
+          // Щит — зелёный щит 200 ХП (кд 13с)
+          const shieldAmt = 200 * (this.isPvpMode ? 6 : 1);
+          this.pMaxShield = Math.max(this.pMaxShield, shieldAmt);
+          this.pShield = Math.max(this.pShield, shieldAmt);
+          this.pAttackKind = 'gtx18_shield';
+          this.pCastAnim = 0.75;
+          this.sfx.shield();
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 26,
+            maxRadius: 180,
+            color: '#22c55e',
+            life: 0.35,
+            maxLife: 0.35,
+          });
+          this.spawnBurst(this.px, this.py, '#4ade80', 16);
+          this.spawnFloatingText(this.px, this.py - 88, `🛡️ ЗЕЛЁНЫЙ ЩИТ +${shieldAmt}!`, '#4ade80', true);
+        } else if (slot === 4) {
+          // Бег — +50% скорости, 45 урона при столкновении, 4с (7с на M50), кд 6с
+          const xp = getCharacterMasteryXp('gt_x18', this.charMastery);
+          this.pGtX18SprintActive = true;
+          this.pGtX18SprintTimer = hasMasteryPerk('gt_x18', xp, 50) ? 7.0 : 4.0;
+          this.pGtX18SprintHitCd.clear();
+          this.pAttackKind = 'gtx18_mech_sprint';
+          this.sfx.dash();
+          this.spawnFloatingText(this.px, this.py - 88, '🏃 БЕГ +50%!', '#4ade80', true);
+        } else if (slot === 5) {
+          // IM G MAN — "Im G Man", серый + мерцающий чёрный экран, 300 ДПС 10с -> катсцена падения и смена на Titan Clock Man
+          if (this.pGtX18EyeLasersActive) this.stopGtX18EyeLasers(false);
+          if (this.pGtX18SprintActive) this.stopGtX18Sprint(false);
+          this.pGtX18ImGManUsed = true;
+          this.pGtX18ImGManTimer = 10.0;
+          this.pGtX18ImGManTick = 0;
+          this.pGtX18ImGManTicksLeft = 50;
+          this.pGtX18BlackFlickerTimer = 10.0;
+          this.pGtX18Subtitles = 'Im G Man';
+          this.pGtX18SubtitlesTimer = 10.0;
+          this.pAttackKind = 'gtx18_im_g_man';
+          this.pCastAnim = 1;
+          this.sfx.explosion(0.45);
+          this.screenShake = Math.min(22, this.screenShake + 14);
+          this.shockwaves.push({
+            x: this.px,
+            y: this.py,
+            radius: 30,
+            maxRadius: 340,
+            color: '#22c55e',
+            life: 0.5,
+            maxLife: 0.5,
+          });
+          this.spawnFloatingText(this.px, this.py - 92, '👁️ Im G Man!', '#f8fafc', true);
+        } else if (slot === 6) {
+          // Уничтожить — катсцена захват сзади + сальто + удары + лазеры + пинок (600 суммарного урона, кд 25с)
+          this.startGtX18DestroyCutscene(nearest);
+        }
+      }
     }
 
     this.emitHud();
@@ -10210,6 +10644,342 @@ export class ArenaEngine {
     this.emitHud();
   }
 
+  private resetGtX18State() {
+    this.pGtX18MechMode = false;
+    this.pGtX18PistolsBurstLeft = 0;
+    this.pGtX18PistolsBurstTick = 0;
+    this.pGtX18PistolsAngle = 0;
+    this.pGtX18LasersActive = false;
+    this.pGtX18LasersTimer = 0;
+    this.pGtX18LasersSfx = 0;
+    this.pGtX18RamTimer = 0;
+    this.pGtX18RamAngle = 0;
+    this.pGtX18RamHitKeys.clear();
+    this.pGtX18EyeLasersActive = false;
+    this.pGtX18EyeLasersSfx = 0;
+    this.pGtX18SlamTimer = 0;
+    this.pGtX18SlamTargetKey = null;
+    this.pGtX18SlamAngle = 0;
+    this.pGtX18SlamHit = false;
+    this.pGtX18SprintActive = false;
+    this.pGtX18SprintTimer = 0;
+    this.pGtX18SprintHitCd.clear();
+    this.pGtX18ImGManTimer = 0;
+    this.pGtX18ImGManTick = 0;
+    this.pGtX18ImGManTicksLeft = 0;
+    this.pGtX18ImGManUsed = false;
+    this.pGtX18BlackFlickerTimer = 0;
+    this.pGtX18Subtitles = '';
+    this.pGtX18SubtitlesTimer = 0;
+    this.pGtX18CollapseCutsceneTimer = 0;
+    this.pGtX18ClockX = 0;
+    this.pGtX18ClockY = 0;
+    this.pGtX18ClockAngle = 0;
+    this.pGtX18ClockWalkPhase = 0;
+    this.pGtX18DestroyTimer = 0;
+    this.pGtX18DestroyTargetKey = null;
+    this.pGtX18DestroyFlipHit = false;
+    this.pGtX18DestroyPunchHit = false;
+    this.pGtX18DestroyLaserHit = false;
+    this.pGtX18DestroyKickHit = false;
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      if (this.beams[i].tag === 'gt_x18_lasers' || this.beams[i].tag === 'gt_x18_eye_lasers') {
+        this.beams.splice(i, 1);
+      }
+    }
+  }
+
+  private fireGtX18PistolOrb(handIdx: number, aimAngle: number, nearest: { x: number; y: number }) {
+    const hands = getHeroHandWorldPositions('gt_x18', this.px, this.py, this.pRadius, this.getPlayerSpriteOpts());
+    const origin = hands[handIdx % hands.length] ?? this.getPlayerCorePos();
+    const baseAng = this.autoAim ? Math.atan2(nearest.y - origin.y, nearest.x - origin.x) : aimAngle;
+    const shotAng = baseAng + (Math.random() - 0.5) * 0.14;
+    this.sfx.orb();
+    this.pushPlayerProjectile({
+      fromPlayer: true,
+      x: origin.x + Math.cos(shotAng) * 14,
+      y: origin.y + Math.sin(shotAng) * 14,
+      vx: Math.cos(shotAng) * 860,
+      vy: Math.sin(shotAng) * 860,
+      radius: 9,
+      damage: 3,
+      knockback: 24,
+      color: '#fde047',
+      coreColor: '#fef9c3',
+      life: 1.8,
+      kind: 'orb',
+    });
+  }
+
+  private stopGtX18Lasers(startCooldown: boolean) {
+    if (!this.pGtX18LasersActive && this.pGtX18LasersTimer <= 0) return;
+    this.pGtX18LasersActive = false;
+    this.pGtX18LasersTimer = 0;
+    this.pGtX18LasersSfx = 0;
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      if (this.beams[i].tag === 'gt_x18_lasers') {
+        this.beams.splice(i, 1);
+      }
+    }
+    if (startCooldown && this.charId === 'gt_x18' && !this.pGtX18MechMode) {
+      this.cooldowns[2] = 12.0;
+      this.spawnFloatingText(this.px, this.py - 84, '⚡ ЛАЗЕРЫ ВЫКЛ', '#4ade80');
+    }
+    this.emitHud();
+  }
+
+  private stopGtX18EyeLasers(startCooldown: boolean) {
+    if (!this.pGtX18EyeLasersActive) return;
+    this.pGtX18EyeLasersActive = false;
+    this.pGtX18EyeLasersSfx = 0;
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      if (this.beams[i].tag === 'gt_x18_eye_lasers') {
+        this.beams.splice(i, 1);
+      }
+    }
+    if (startCooldown && this.charId === 'gt_x18' && this.pGtX18MechMode) {
+      this.cooldowns[1] = 5.0;
+      this.spawnFloatingText(this.px, this.py - 84, '👁️ ЛАЗЕРЫ ИЗ ГЛАЗ ВЫКЛ', '#4ade80');
+    }
+    this.emitHud();
+  }
+
+  private stopGtX18Sprint(startCooldown: boolean) {
+    if (!this.pGtX18SprintActive && this.pGtX18SprintTimer <= 0) return;
+    this.pGtX18SprintActive = false;
+    this.pGtX18SprintTimer = 0;
+    this.pGtX18SprintHitCd.clear();
+    if (startCooldown && this.charId === 'gt_x18' && this.pGtX18MechMode) {
+      this.cooldowns[4] = 6.0;
+      this.spawnFloatingText(this.px, this.py - 84, '🏃 БЕГ ОСТАНОВЛЕН', '#4ade80');
+    }
+    this.emitHud();
+  }
+
+  private startGtX18CollapseCutscene() {
+    this.pGtX18ImGManTimer = 0;
+    this.pGtX18ImGManTicksLeft = 0;
+    this.pGtX18BlackFlickerTimer = 0;
+    this.pGtX18Subtitles = '';
+    this.pGtX18SubtitlesTimer = 0;
+    this.pGtX18CollapseCutsceneTimer = 0.001;
+    const dir = this.px < ARENA_W / 2 ? 1 : -1;
+    this.pGtX18ClockX = Math.max(80, Math.min(ARENA_W - 80, this.px + dir * 290));
+    this.pGtX18ClockY = Math.max(80, Math.min(ARENA_H - 80, this.py + 12));
+    this.pGtX18ClockAngle = Math.atan2(this.py - this.pGtX18ClockY, this.px - this.pGtX18ClockX);
+    this.pGtX18ClockWalkPhase = 0;
+    this.pAttackKind = 'none';
+    this.pSwing = 0;
+    this.pCastAnim = 0;
+    this.pvx = 0;
+    this.pvy = 0;
+    this.sfx.explosion(0.32);
+    this.screenShake = Math.min(18, this.screenShake + 9);
+    this.shockwaves.push({
+      x: this.px,
+      y: this.py,
+      radius: 20,
+      maxRadius: 170,
+      color: '#94a3b8',
+      life: 0.36,
+      maxLife: 0.36,
+    });
+    this.emitHud();
+  }
+
+  private updateGtX18CollapseCutscene(dt: number) {
+    this.pGtX18CollapseCutsceneTimer += dt;
+    const t = this.pGtX18CollapseCutsceneTimer;
+    const targetX = this.px + (this.pGtX18ClockX >= this.px ? 76 : -76);
+    const targetY = this.py;
+    const progress = Math.max(0, Math.min(1, (t - 0.55) / 1.95));
+    if (t >= 0.55 && progress < 1) {
+      const dx = targetX - this.pGtX18ClockX;
+      const dy = targetY - this.pGtX18ClockY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 4) {
+        const step = Math.min(dist, 165 * dt);
+        this.pGtX18ClockX += (dx / dist) * step;
+        this.pGtX18ClockY += (dy / dist) * step;
+        this.pGtX18ClockAngle = Math.atan2(dy, dx);
+        this.pGtX18ClockWalkPhase += dt * 11;
+      }
+    } else {
+      this.pGtX18ClockAngle = Math.atan2(this.py - this.pGtX18ClockY, this.px - this.pGtX18ClockX);
+    }
+    if (t >= 2.8) {
+      this.finishGtX18TransformToClockman();
+    }
+  }
+
+  private finishGtX18TransformToClockman() {
+    const clockHero = CHARACTERS.clockman;
+    const pvpMult = this.isPvpMode ? 6 : 1;
+    const effMaxHp = getEffectiveHeroMaxHp('clockman', clockHero.maxHp, this.charMastery) * pvpMult;
+    const effMaxShield = getEffectiveHeroMaxShield('clockman', clockHero.maxShield, this.charMastery) * pvpMult;
+    const effScale = getEffectiveHeroScale('clockman', this.charMastery);
+    this.resetGtX18State();
+    this.charId = 'clockman';
+    this.pHp = effMaxHp;
+    this.pMaxHp = effMaxHp;
+    this.pShield = effMaxShield;
+    this.pMaxShield = effMaxShield;
+    this.pRadius = clockHero.radius;
+    this.pScaleMultiplier = effScale;
+    this.cooldowns = clockHero.skills.map(() => 0);
+    this.pAttackKind = 'none';
+    this.pCastAnim = 0;
+    this.pSwing = 0;
+    this.sfx.clockmanSfx();
+    this.sfx.shield();
+    this.spawnBurst(this.px, this.py, clockHero.accentHex, 24);
+    this.shockwaves.push({
+      x: this.px,
+      y: this.py,
+      radius: 24,
+      maxRadius: 230,
+      color: '#facc15',
+      life: 0.45,
+      maxLife: 0.45,
+    });
+    this.spawnFloatingText(this.px, this.py - 84, '⏰ ВЫ ИГРАЕТЕ ЗА TITAN CLOCK MAN!', '#facc15', true);
+    this.emitHud(true);
+  }
+
+  private startGtX18DestroyCutscene(target: EnemyTarget) {
+    if (this.pGtX18EyeLasersActive) this.stopGtX18EyeLasers(true);
+    if (this.pGtX18SprintActive) this.stopGtX18Sprint(true);
+    this.pGtX18DestroyTimer = 3.4;
+    this.pGtX18DestroyTargetKey = target.key;
+    this.pGtX18DestroyFlipHit = false;
+    this.pGtX18DestroyPunchHit = false;
+    this.pGtX18DestroyLaserHit = false;
+    this.pGtX18DestroyKickHit = false;
+
+    const targetFacing = target.key === 'ally' ? this.allyAngle : this.eAngle;
+    const behindAng = targetFacing + Math.PI;
+    const distBehind = target.radius + this.getPlayerHitRadius() + 34;
+    const pad = this.getPlayerHitRadius() + 28;
+    this.px = Math.max(pad, Math.min(ARENA_W - pad, target.x + Math.cos(behindAng) * distBehind));
+    this.py = Math.max(pad, Math.min(ARENA_H - pad, target.y + Math.sin(behindAng) * distBehind));
+    this.pAngle = Math.atan2(target.y - this.py, target.x - this.px);
+    this.pvx = 0;
+    this.pvy = 0;
+    this.pDashTimer = 0;
+
+    if (!this.isPvpMode) {
+      if (target.key === 'ally') this.allyGeneralStunTimer = Math.max(this.allyGeneralStunTimer, 3.4);
+      else if (target.key === 'main') this.eGeneralStunTimer = Math.max(this.eGeneralStunTimer, 3.4);
+      else if (target.key.startsWith('inf:')) {
+        const infId = target.key.slice(4);
+        const en = this.infiniteEnemies.find((e) => e.id === infId);
+        if (en) en.stunTimer = Math.max(en.stunTimer ?? 0, 3.4);
+      }
+    } else {
+      this.onPvpEvent?.({
+        kind: 'pvp_slow',
+        factor: 0,
+        duration: 3.4,
+      });
+    }
+
+    this.sfx.teleport();
+    this.screenShake = Math.min(18, this.screenShake + 9);
+    this.spawnBurst(this.px, this.py, '#4ade80', 18);
+    this.shockwaves.push({
+      x: this.px,
+      y: this.py,
+      radius: 24,
+      maxRadius: 195,
+      color: '#22c55e',
+      life: 0.38,
+      maxLife: 0.38,
+    });
+    this.emitHud();
+  }
+
+  private updateGtX18DestroyCutscene(dt: number) {
+    this.pGtX18DestroyTimer = Math.max(0, this.pGtX18DestroyTimer - dt);
+    const elapsed = 3.4 - this.pGtX18DestroyTimer;
+    const targets = this.getLivingTargets();
+    const target =
+      (this.pGtX18DestroyTargetKey ? targets.find((t) => t.key === this.pGtX18DestroyTargetKey) : undefined) ?? targets[0];
+
+    if (target) {
+      this.pAngle = Math.atan2(target.y - this.py, target.x - this.px);
+      if (!this.isPvpMode) {
+        const stunKeep = Math.max(0.25, this.pGtX18DestroyTimer);
+        if (target.key === 'ally') this.allyGeneralStunTimer = Math.max(this.allyGeneralStunTimer, stunKeep);
+        else if (target.key === 'main') this.eGeneralStunTimer = Math.max(this.eGeneralStunTimer, stunKeep);
+        else if (target.key.startsWith('inf:')) {
+          const en = this.infiniteEnemies.find((e) => e.id === target.key.slice(4));
+          if (en) en.stunTimer = Math.max(en.stunTimer ?? 0, stunKeep);
+        }
+      }
+
+      if (elapsed >= 1.56 && !this.pGtX18DestroyFlipHit) {
+        this.pGtX18DestroyFlipHit = true;
+        this.sfx.hammerHit();
+        this.sfx.explosion(0.32);
+        this.screenShake = Math.min(20, this.screenShake + 13);
+        this.shockwaves.push({
+          x: target.x,
+          y: target.y,
+          radius: 22,
+          maxRadius: 210,
+          color: '#22c55e',
+          life: 0.38,
+          maxLife: 0.38,
+        });
+        this.spawnBurst(target.x, target.y, '#4ade80', 22);
+        this.damageTarget(target.key, 225, 0, 0, '#4ade80');
+        this.spawnFloatingText(target.x, target.y - target.radius - 24, '🌀 САЛЬТО В ПОЛ -225!', '#4ade80', true);
+      }
+
+      if (elapsed >= 1.85 && !this.pGtX18DestroyPunchHit) {
+        this.pGtX18DestroyPunchHit = true;
+        this.sfx.hammerHit();
+        this.screenShake = Math.min(18, this.screenShake + 10);
+        this.spawnBurst(target.x, target.y, '#86efac', 18);
+        this.damageTarget(target.key, 150, 0, 0, '#86efac');
+        this.spawnFloatingText(target.x, target.y - target.radius - 28, '🥊 ДВОЙНОЙ УДАР -150!', '#86efac', true);
+      }
+
+      if (elapsed >= 2.25 && !this.pGtX18DestroyLaserHit) {
+        this.pGtX18DestroyLaserHit = true;
+        this.sfx.laser(1.2);
+        this.screenShake = Math.min(18, this.screenShake + 10);
+        this.spawnBurst(target.x, target.y, '#22c55e', 20);
+        this.damageTarget(target.key, 150, 0, 0, '#22c55e');
+        this.spawnFloatingText(target.x, target.y - target.radius - 30, '⚡ ЛАЗЕРНЫЙ ЗАЛП -150!', '#22c55e', true);
+      }
+
+      if (elapsed >= 2.95 && !this.pGtX18DestroyKickHit) {
+        this.pGtX18DestroyKickHit = true;
+        const kickAng = Math.atan2(target.y - this.py, target.x - this.px);
+        this.sfx.hammerHit();
+        this.sfx.explosion(0.36);
+        this.screenShake = Math.min(22, this.screenShake + 15);
+        this.shockwaves.push({
+          x: target.x,
+          y: target.y,
+          radius: 24,
+          maxRadius: 240,
+          color: '#fde047',
+          life: 0.42,
+          maxLife: 0.42,
+        });
+        this.spawnBurst(target.x, target.y, '#fde047', 24);
+        this.damageTarget(target.key, 75, Math.cos(kickAng) * 960, Math.sin(kickAng) * 960, '#fde047');
+        this.spawnFloatingText(target.x, target.y - target.radius - 32, '🦵 ПИНОК -75!', '#fde047', true);
+      }
+    }
+
+    if (this.pGtX18DestroyTimer <= 0) {
+      this.pGtX18DestroyTargetKey = null;
+    }
+  }
+
   private isPlayerMoving(): boolean {
     if (this.pSoundScreenTimer > 0) return false;
     if (this.charId === 'upgrade_scientist' && (this.pUscSoundBlastTimer > 0 || this.pUscGrabTimer > 0)) {
@@ -10222,6 +10992,12 @@ export class ArenaEngine {
       return false;
     }
     if (
+      this.charId === 'gt_x18' &&
+      (this.pGtX18SlamTimer > 0 || this.pGtX18DestroyTimer > 0 || this.pGtX18CollapseCutsceneTimer > 0)
+    ) {
+      return false;
+    }
+    if (
       (this.charId === 'tvman' || this.charId === 'injured_tvman') &&
       (this.pTvmanCoreLaserTimer > 0 || (this.pTvmanScreenTimer > 0 && this.pTvmanActiveScreenMode === 'red'))
     ) {
@@ -10230,6 +11006,7 @@ export class ArenaEngine {
     return (
       this.pDashTimer > 0 ||
       this.pGt5ShieldRushTimer > 0 ||
+      this.pGtX18RamTimer > 0 ||
       Math.abs(this.joystickVec.x) > 0.1 ||
       Math.abs(this.joystickVec.y) > 0.1 ||
       this.keys.has('KeyW') ||
@@ -10248,6 +11025,20 @@ export class ArenaEngine {
       this.pTitanModeSwitchTimer > 0
         ? 1 - this.pTitanModeSwitchTimer / Math.max(0.1, this.pTitanModeSwitchDuration)
         : 0;
+    const gtX18DestroyPhase =
+      this.charId === 'gt_x18' && this.pGtX18DestroyTimer > 0
+        ? Math.max(0.01, Math.min(1, (3.4 - this.pGtX18DestroyTimer) / 3.4))
+        : 0;
+    const gtX18DestroyStage: 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none' =
+      gtX18DestroyPhase <= 0
+        ? 'none'
+        : gtX18DestroyPhase < 0.2
+          ? 'grab'
+          : gtX18DestroyPhase < 0.48
+            ? 'flip'
+            : gtX18DestroyPhase < 0.82
+              ? 'punch_lasers'
+              : 'kick';
     return {
       angle: this.pAngle,
       time: this.time,
@@ -10405,6 +11196,19 @@ export class ArenaEngine {
           : 0,
       astroReflectActive: this.charId === 'astro_speakerman' && this.pAstroReflectActive,
       astroBlasterAnim: this.charId === 'astro_speakerman' ? this.pAstroBlasterAnim : 0,
+      gtX18MechMode: this.charId === 'gt_x18' && this.pGtX18MechMode,
+      gtX18LasersActive: this.charId === 'gt_x18' && !this.pGtX18MechMode && this.pGtX18LasersActive,
+      gtX18EyeLasersActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18EyeLasersActive,
+      gtX18RamActive: this.charId === 'gt_x18' && !this.pGtX18MechMode && this.pGtX18RamTimer > 0,
+      gtX18SprintActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18SprintActive,
+      gtX18SlamPhase:
+        this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18SlamTimer > 0
+          ? Math.max(0.01, Math.min(1, (1.1 - this.pGtX18SlamTimer) / 1.1))
+          : 0,
+      gtX18ImGManActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18ImGManTimer > 0,
+      gtX18Collapsed: this.charId === 'gt_x18' && this.pGtX18CollapseCutsceneTimer > 0,
+      gtX18DestroyPhase,
+      gtX18DestroyStage,
     };
   }
 
@@ -10588,6 +11392,7 @@ export class ArenaEngine {
         !(this.enemyId === 'astroufo' && (this.eAstroPhase === 'cutscene' || this.eAstroComboWindup > 0 || this.eAstroRedLaserWindup > 0)) &&
         !(this.enemyId === 'infected_speakerman' && (this.eInfectedLaserWindup > 0 || this.eInfectedRamWindup > 0 || (this.eInfectedPhase === 'cutscene' && this.eInfectedCutsceneTimer < 0.65))) &&
         !(this.enemyId === 'astroduchess' && (this.eDuchessPhase === 'cutscene' || this.eDuchessRingState === 'windup')) &&
+        !(this.enemyId === 'zombie_utsm' && (this.eZombieLaserWindup > 0 || this.eZombieScreamTimer > 0)) &&
         !(this.enemyId === 'watchman' && (this.eDoomPhase !== 'combat' || this.eDoomSlamTimer > 0)),
       hitFlash: this.eHitFlash,
       shieldRatio:
@@ -10597,8 +11402,10 @@ export class ArenaEngine {
             ? Math.max(0, Math.min(1, this.eShieldHp / (200 * Math.max(1, this.coopBossHpMult))))
             : 0,
       attackSwing:
-        this.enemyId === 'detainer'
-          ? this.eDetainerPunchAnim
+        this.enemyId === 'zombie_utsm'
+          ? this.eZombiePunchAnim
+          : this.enemyId === 'detainer'
+            ? this.eDetainerPunchAnim
           : this.enemyId === 'astrojuggernaut'
             ? this.eJuggPunchAnim
             : this.enemyId === 'astroufo'
@@ -10641,11 +11448,13 @@ export class ArenaEngine {
                     ? Math.max(0, Math.min(1, 1 - this.eDuchessRingTimer / 3.0))
                     : 0,
       laserWindup:
-        this.enemyId === 'infected_speakerman' && this.eInfectedLaserWindup > 0
-          ? Math.max(0, Math.min(1, 1 - this.eInfectedLaserWindup / 0.6))
-          : this.enemyId === 'astroufo' && this.eAstroRedLaserWindup > 0
-            ? Math.max(0, Math.min(1, 1 - this.eAstroRedLaserWindup / 1.7))
-            : Math.max(gmanWindup, scientistLaserWindup),
+        this.enemyId === 'zombie_utsm' && this.eZombieLaserWindup > 0
+          ? Math.max(0, Math.min(1, 1 - this.eZombieLaserWindup / 0.45))
+          : this.enemyId === 'infected_speakerman' && this.eInfectedLaserWindup > 0
+            ? Math.max(0, Math.min(1, 1 - this.eInfectedLaserWindup / 0.6))
+            : this.enemyId === 'astroufo' && this.eAstroRedLaserWindup > 0
+              ? Math.max(0, Math.min(1, 1 - this.eAstroRedLaserWindup / 1.7))
+              : Math.max(gmanWindup, scientistLaserWindup),
       detainerHeldOrbs: this.enemyId === 'detainer' && !this.eDetainerArmless ? this.eHeldOrbs : undefined,
       detainerLaserActive: this.enemyId === 'detainer' && !this.eDetainerArmless && this.eDetainerLaserTimer > 0,
       detainerArmless: this.enemyId === 'detainer' && this.eDetainerArmless,
@@ -10682,9 +11491,11 @@ export class ArenaEngine {
         (this.eDoomPhase === 'red_lock' || this.eDoomPhase === 'red_doom'),
       doomIntroSmoke: this.enemyId === 'watchman' ? this.eDoomIntroSmoke : 0,
       speakerSoundBlastProgress:
-        this.enemyId === 'infected_speakerman' && this.eInfectedScreamTimer > 0
-          ? Math.max(0, Math.min(1, 1 - this.eInfectedScreamTimer / 2.0))
-          : 0,
+        this.enemyId === 'zombie_utsm' && this.eZombieScreamTimer > 0
+          ? Math.max(0, Math.min(1, 1 - this.eZombieScreamTimer / 3.0))
+          : this.enemyId === 'infected_speakerman' && this.eInfectedScreamTimer > 0
+            ? Math.max(0, Math.min(1, 1 - this.eInfectedScreamTimer / 2.0))
+            : 0,
       infectedGt3Phase: infectedGt3Active,
       infectedLaserActive:
         this.enemyId === 'infected_speakerman' &&
@@ -10704,6 +11515,11 @@ export class ArenaEngine {
       duchessEyeLasersActive:
         this.enemyId === 'astroduchess' && this.eDuchessCutsceneLaserTimer > 0,
       duchessFallProgress: this.enemyId === 'astroduchess' ? this.eDuchessFallProgress : 0,
+      zombieLaserActive:
+        this.enemyId === 'zombie_utsm' &&
+        (this.eZombieLaserTimer > 0 || this.eZombieLaserWindup > 0),
+      zombieBlasterAnim:
+        this.enemyId === 'zombie_utsm' ? (this.eZombieBlasterBurstPairsLeft > 0 ? 1 : 0) : 0,
     };
   }
 
@@ -11536,7 +12352,7 @@ export class ArenaEngine {
     this.eInfectedCutsceneTimer = 0;
     this.eInfectedGt3Spawned = false;
     if (!this.isSandboxMode && !this.isPvpMode) {
-      this.awardMasteryXp(this.charId, INFECTED_UTSM_KILL_MASTERY_XP, this.ex, this.ey - this.eRadius - 38);
+      this.awardMasteryXp(this.initialCharId, INFECTED_UTSM_KILL_MASTERY_XP, this.ex, this.ey - this.eRadius - 38);
     }
     const dx = this.ex - this.px;
     const dy = this.ey - this.py;
@@ -12097,6 +12913,11 @@ export class ArenaEngine {
     this.pGt5SlamTimer = 0;
     this.pClockTimeStopTimer = 0;
     this.eClockFreezeTimer = 0;
+    this.pGtX18LasersActive = false;
+    this.pGtX18EyeLasersActive = false;
+    this.pGtX18SprintActive = false;
+    this.pGtX18RamTimer = 0;
+    this.pGtX18SlamTimer = 0;
     this.emitHud();
   }
 
@@ -12430,7 +13251,7 @@ export class ArenaEngine {
       if (!this.isSandboxMode && !this.isPvpMode && !this.isInfiniteMode) {
         const bossXp = isSecretVictory ? 1500 : (BOSS_KILL_MASTERY_XP[this.enemyId] ?? 150);
         if (bossXp > 0) {
-          this.awardMasteryXp(this.charId, bossXp, this.ex, this.ey - this.eRadius - 44);
+          this.awardMasteryXp(this.initialCharId, bossXp, this.ex, this.ey - this.eRadius - 44);
         }
       }
     } else {
@@ -12540,6 +13361,8 @@ export class ArenaEngine {
       (this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') ||
       (this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
       this.pBruteCutsceneActive ||
+      this.pGtX18DestroyTimer > 0 ||
+      this.pGtX18CollapseCutsceneTimer > 0 ||
       doomCutscene;
     if (!inCutscene) {
       this.elapsedSeconds += dt;
@@ -12643,6 +13466,26 @@ export class ArenaEngine {
       else if (this.pAstroSoundBlastTimer > 0) this.pAttackKind = 'astro_speakers';
       else if (this.pAstroCoreBeamTimer > 0) this.pAttackKind = 'astro_core';
       else if (this.pAstroReflectActive) this.pAttackKind = 'astro_reflect';
+    } else if (
+      this.charId === 'gt_x18' &&
+      (this.pGtX18LasersActive ||
+        this.pGtX18EyeLasersActive ||
+        this.pGtX18RamTimer > 0 ||
+        this.pGtX18SlamTimer > 0 ||
+        this.pGtX18SprintActive ||
+        this.pGtX18ImGManTimer > 0 ||
+        this.pGtX18DestroyTimer > 0 ||
+        this.pGtX18PistolsBurstLeft > 0)
+    ) {
+      this.pCastAnim = Math.max(this.pCastAnim, 0.58);
+      if (this.pGtX18DestroyTimer > 0) this.pAttackKind = 'gtx18_destroy';
+      else if (this.pGtX18ImGManTimer > 0) this.pAttackKind = 'gtx18_im_g_man';
+      else if (this.pGtX18SlamTimer > 0) this.pAttackKind = 'gtx18_mech_slam';
+      else if (this.pGtX18RamTimer > 0) this.pAttackKind = 'gtx18_ram';
+      else if (this.pGtX18EyeLasersActive) this.pAttackKind = 'gtx18_mech_eye_lasers';
+      else if (this.pGtX18LasersActive) this.pAttackKind = 'gtx18_lasers';
+      else if (this.pGtX18SprintActive) this.pAttackKind = 'gtx18_mech_sprint';
+      else if (this.pGtX18PistolsBurstLeft > 0) this.pAttackKind = 'gtx18_pistols';
     } else if (this.pStompTimer > 0) {
       if (this.pSwing <= 0) this.pAttackKind = 'keyboard';
     } else if (this.pSwing <= 0 && this.pCastAnim <= 0) {
@@ -12673,6 +13516,8 @@ export class ArenaEngine {
     this.pJeffreyClawExplosionSfx = Math.max(0, this.pJeffreyClawExplosionSfx - dt);
     this.pAstroRedScreenTimer = Math.max(0, this.pAstroRedScreenTimer - dt);
     this.pAstroExecSubtitlesTimer = Math.max(0, this.pAstroExecSubtitlesTimer - dt);
+    this.pGtX18BlackFlickerTimer = Math.max(0, this.pGtX18BlackFlickerTimer - dt);
+    this.pGtX18SubtitlesTimer = Math.max(0, this.pGtX18SubtitlesTimer - dt);
     this.pTitanModeSwitchTimer = Math.max(0, this.pTitanModeSwitchTimer - dt);
     this.pTitanHammerThrownTimer = Math.max(0, this.pTitanHammerThrownTimer - dt);
     this.pBackHitTextCd = Math.max(0, this.pBackHitTextCd - dt);
@@ -12884,6 +13729,10 @@ export class ArenaEngine {
 
     if (this.pBruteCutsceneActive) {
       this.updateBruteCutscene(dt);
+    } else if (this.pGtX18DestroyTimer > 0) {
+      this.updateGtX18DestroyCutscene(dt);
+    } else if (this.pGtX18CollapseCutsceneTimer > 0) {
+      this.updateGtX18CollapseCutscene(dt);
     } else if (this.isInfiniteMode || this.isSandboxInfiniteActive()) {
       if (this.isCoopMode && !this.isCoopHost) {
         const eLerp = 1 - Math.pow(0.00008, dt);
@@ -13291,6 +14140,17 @@ export class ArenaEngine {
           wmTvCoreBeamActive: myOpts.wmTvCoreBeamActive,
           wmTvRedScreenActive: myOpts.wmTvRedScreenActive,
           wmTvClawsOut: myOpts.wmTvClawsOut,
+          activeCharId: this.charId,
+          gtX18MechMode: myOpts.gtX18MechMode,
+          gtX18LasersActive: myOpts.gtX18LasersActive,
+          gtX18EyeLasersActive: myOpts.gtX18EyeLasersActive,
+          gtX18RamActive: myOpts.gtX18RamActive,
+          gtX18SprintActive: myOpts.gtX18SprintActive,
+          gtX18SlamPhase: myOpts.gtX18SlamPhase,
+          gtX18ImGManActive: myOpts.gtX18ImGManActive,
+          gtX18Collapsed: myOpts.gtX18Collapsed,
+          gtX18DestroyPhase: myOpts.gtX18DestroyPhase,
+          gtX18DestroyStage: myOpts.gtX18DestroyStage,
         });
       }
 
@@ -13570,6 +14430,17 @@ export class ArenaEngine {
           wmTvCoreBeamActive: myOpts.wmTvCoreBeamActive,
           wmTvRedScreenActive: myOpts.wmTvRedScreenActive,
           wmTvClawsOut: myOpts.wmTvClawsOut,
+          activeCharId: this.charId,
+          gtX18MechMode: myOpts.gtX18MechMode,
+          gtX18LasersActive: myOpts.gtX18LasersActive,
+          gtX18EyeLasersActive: myOpts.gtX18EyeLasersActive,
+          gtX18RamActive: myOpts.gtX18RamActive,
+          gtX18SprintActive: myOpts.gtX18SprintActive,
+          gtX18SlamPhase: myOpts.gtX18SlamPhase,
+          gtX18ImGManActive: myOpts.gtX18ImGManActive,
+          gtX18Collapsed: myOpts.gtX18Collapsed,
+          gtX18DestroyPhase: myOpts.gtX18DestroyPhase,
+          gtX18DestroyStage: myOpts.gtX18DestroyStage,
         });
       }
     }
@@ -13579,6 +14450,20 @@ export class ArenaEngine {
       const tTarget = targets.find((x) => x.key === this.pBruteVtTargetKey) ?? targets[0];
       const focusX = tTarget ? (tTarget.x + this.pBruteVtX) * 0.5 : this.pBruteVtX;
       const focusY = tTarget ? (tTarget.y + this.pBruteVtY) * 0.5 : this.pBruteVtY;
+      const camLerp = 1 - Math.pow(0.002, dt);
+      this.camX += (focusX - this.camX) * camLerp;
+      this.camY += (focusY - this.camY) * camLerp;
+    } else if (this.pGtX18DestroyTimer > 0) {
+      const targets = this.getLivingTargets();
+      const tTarget = (this.pGtX18DestroyTargetKey ? targets.find((x) => x.key === this.pGtX18DestroyTargetKey) : undefined) ?? targets[0];
+      const focusX = tTarget ? (tTarget.x + this.px) * 0.5 : this.px;
+      const focusY = tTarget ? (tTarget.y + this.py) * 0.5 : this.py;
+      const camLerp = 1 - Math.pow(0.002, dt);
+      this.camX += (focusX - this.camX) * camLerp;
+      this.camY += (focusY - this.camY) * camLerp;
+    } else if (this.pGtX18CollapseCutsceneTimer > 0) {
+      const focusX = (this.px + this.pGtX18ClockX) * 0.5;
+      const focusY = (this.py + this.pGtX18ClockY) * 0.5;
       const camLerp = 1 - Math.pow(0.002, dt);
       this.camX += (focusX - this.camX) * camLerp;
       this.camY += (focusY - this.camY) * camLerp;
@@ -16885,6 +17770,248 @@ export class ArenaEngine {
       }
     }
 
+    if (this.charId === 'gt_x18') {
+      // Pistols 20 yellow orbs burst
+      if (this.pGtX18PistolsBurstLeft > 0) {
+        this.pGtX18PistolsBurstTick -= dt;
+        while (this.pGtX18PistolsBurstLeft > 0 && this.pGtX18PistolsBurstTick <= 0) {
+          this.pGtX18PistolsBurstTick += 0.032;
+          const handIdx = (19 - this.pGtX18PistolsBurstLeft) % 2;
+          this.pGtX18PistolsBurstLeft--;
+          this.fireGtX18PistolOrb(handIdx, this.pGtX18PistolsAngle, nearest);
+        }
+      }
+
+      // Form 1 Green Lasers (-25% speed, up to 5s)
+      if (this.pGtX18LasersActive) {
+        this.pGtX18LasersTimer -= dt;
+        this.pGtX18LasersSfx -= dt;
+        currentSpeed *= 0.75;
+        if (this.pGtX18LasersSfx <= 0) {
+          this.pGtX18LasersSfx = 0.65;
+          this.sfx.laser(0.95);
+        }
+        if (this.pGtX18LasersTimer <= 0) {
+          this.stopGtX18Lasers(true);
+        }
+      }
+
+      // Form 1 Ram (980 px/s, 75 damage)
+      if (this.pGtX18RamTimer > 0) {
+        this.pGtX18RamTimer = Math.max(0, this.pGtX18RamTimer - dt);
+        this.pAngle = this.pGtX18RamAngle;
+        this.px += Math.cos(this.pGtX18RamAngle) * 980 * dt;
+        this.py += Math.sin(this.pGtX18RamAngle) * 980 * dt;
+        mx = 0;
+        my = 0;
+        currentSpeed = 0;
+        if (Math.random() < 0.8) {
+          this.afterimages.push({
+            kind: 'hero',
+            x: this.px,
+            y: this.py,
+            angle: this.pAngle,
+            life: 0.16,
+            maxLife: 0.16,
+          });
+        }
+        for (const t of this.getLivingTargets()) {
+          if (
+            !this.pGtX18RamHitKeys.has(t.key) &&
+            Math.hypot(t.x - this.px, t.y - this.py) <= this.getPlayerHitRadius() + t.radius + 36
+          ) {
+            this.pGtX18RamHitKeys.add(t.key);
+            this.sfx.hammerHit();
+            this.screenShake = Math.min(16, this.screenShake + 8);
+            this.shockwaves.push({
+              x: t.x,
+              y: t.y,
+              radius: 18,
+              maxRadius: 145,
+              color: '#22c55e',
+              life: 0.28,
+              maxLife: 0.28,
+            });
+            this.spawnBurst(t.x, t.y, '#4ade80', 16);
+            this.damageTarget(
+              t.key,
+              75,
+              Math.cos(this.pGtX18RamAngle) * 520,
+              Math.sin(this.pGtX18RamAngle) * 520,
+              '#4ade80'
+            );
+            this.spawnFloatingText(t.x, t.y - t.radius - 20, '🛡️ ТАРАН -75!', '#4ade80', true);
+          }
+        }
+      }
+
+      // Form 2 Mech Eye Lasers (-20% speed, infinite until toggled)
+      if (this.pGtX18EyeLasersActive) {
+        currentSpeed *= 0.8;
+        this.pGtX18EyeLasersSfx -= dt;
+        if (this.pGtX18EyeLasersSfx <= 0) {
+          this.pGtX18EyeLasersSfx = 0.65;
+          this.sfx.laser(0.85);
+        }
+      }
+
+      // Form 2 Mech Floor Slam (head-grab + floor slam, 225 dmg)
+      if (this.pGtX18SlamTimer > 0) {
+        this.pGtX18SlamTimer = Math.max(0, this.pGtX18SlamTimer - dt);
+        const elapsed = 1.1 - this.pGtX18SlamTimer;
+        mx = 0;
+        my = 0;
+        currentSpeed = 0;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.pAttackKind = 'gtx18_mech_slam';
+        this.pCastAnim = 0.85;
+        const targets = this.getLivingTargets();
+        const target =
+          (this.pGtX18SlamTargetKey ? targets.find((t) => t.key === this.pGtX18SlamTargetKey) : undefined) ?? targets[0];
+        if (target) {
+          const grabDist = target.radius + this.getPlayerHitRadius() + 24;
+          const tx = Math.max(
+            target.radius + 28,
+            Math.min(ARENA_W - target.radius - 28, this.px + Math.cos(this.pGtX18SlamAngle) * grabDist)
+          );
+          const ty = Math.max(
+            target.radius + 28,
+            Math.min(ARENA_H - target.radius - 28, this.py + Math.sin(this.pGtX18SlamAngle) * grabDist)
+          );
+          if (!this.isPvpMode) {
+            if (target.key === 'ally') {
+              this.allyEx = tx;
+              this.allyEy = ty;
+              this.allyVx = 0;
+              this.allyVy = 0;
+              this.allyGeneralStunTimer = Math.max(this.allyGeneralStunTimer, 0.25);
+            } else if (target.key === 'main') {
+              this.ex = tx;
+              this.ey = ty;
+              this.evx = 0;
+              this.evy = 0;
+              this.eGeneralStunTimer = Math.max(this.eGeneralStunTimer, 0.25);
+            } else if (target.key.startsWith('inf:')) {
+              const en = this.infiniteEnemies.find((e) => e.id === target.key.slice(4));
+              if (en) {
+                en.x = tx;
+                en.y = ty;
+                en.vx = 0;
+                en.vy = 0;
+                en.stunTimer = Math.max(en.stunTimer ?? 0, 0.25);
+              }
+            }
+          }
+          this.pAngle = Math.atan2(target.y - this.py, target.x - this.px);
+          if (elapsed >= 0.85 && !this.pGtX18SlamHit) {
+            this.pGtX18SlamHit = true;
+            this.sfx.hammerHit();
+            this.sfx.explosion(0.32);
+            this.screenShake = Math.min(18, this.screenShake + 12);
+            this.shockwaves.push({
+              x: target.x,
+              y: target.y,
+              radius: 20,
+              maxRadius: 210,
+              color: '#22c55e',
+              life: 0.38,
+              maxLife: 0.38,
+            });
+            this.spawnBurst(target.x, target.y, '#4ade80', 22);
+            this.damageTarget(
+              target.key,
+              225,
+              Math.cos(this.pGtX18SlamAngle) * 460,
+              Math.sin(this.pGtX18SlamAngle) * 460,
+              '#4ade80'
+            );
+            this.spawnFloatingText(target.x, target.y - target.radius - 26, '💥 ОБ ПОЛ -225!', '#4ade80', true);
+          }
+        }
+        if (this.pGtX18SlamTimer <= 0) {
+          this.pGtX18SlamTargetKey = null;
+        }
+      }
+
+      // Form 2 Mech Sprint (+50% speed, 45 contact damage)
+      if (this.pGtX18SprintActive) {
+        this.pGtX18SprintTimer -= dt;
+        currentSpeed *= 1.5;
+        for (const [k, cdLeft] of this.pGtX18SprintHitCd.entries()) {
+          if (cdLeft - dt <= 0) this.pGtX18SprintHitCd.delete(k);
+          else this.pGtX18SprintHitCd.set(k, cdLeft - dt);
+        }
+        if (mag > 0.1) {
+          if (Math.random() < 0.7) {
+            this.afterimages.push({
+              kind: 'hero',
+              x: this.px,
+              y: this.py,
+              angle: this.pAngle,
+              life: 0.14,
+              maxLife: 0.14,
+            });
+          }
+          for (const t of this.getLivingTargets()) {
+            if (
+              !this.pGtX18SprintHitCd.has(t.key) &&
+              Math.hypot(t.x - this.px, t.y - this.py) <= this.getPlayerHitRadius() + t.radius + 28
+            ) {
+              this.pGtX18SprintHitCd.set(t.key, 0.45);
+              const ang = Math.atan2(t.y - this.py, t.x - this.px);
+              this.sfx.punch();
+              this.spawnBurst(t.x, t.y, '#4ade80', 10);
+              this.damageTarget(t.key, 45, Math.cos(ang) * 320, Math.sin(ang) * 320, '#4ade80');
+              this.spawnFloatingText(t.x, t.y - t.radius - 16, '🏃 СТОЛКНОВЕНИЕ -45!', '#4ade80', true);
+            }
+          }
+        }
+        if (this.pGtX18SprintTimer <= 0) {
+          this.stopGtX18Sprint(true);
+        }
+      }
+
+      // Form 2 Mech IM G MAN (300 DPS for 10s -> collapse cutscene & Titan Clock Man)
+      if (this.pGtX18ImGManTimer > 0) {
+        this.pGtX18ImGManTimer = Math.max(0, this.pGtX18ImGManTimer - dt);
+        mx = 0;
+        my = 0;
+        currentSpeed = 0;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.pAttackKind = 'gtx18_im_g_man';
+        this.pCastAnim = 1;
+        this.pGtX18ImGManTick -= dt;
+        while (this.pGtX18ImGManTicksLeft > 0 && this.pGtX18ImGManTick <= 0) {
+          this.pGtX18ImGManTick += 0.2;
+          this.pGtX18ImGManTicksLeft--;
+          for (const t of this.getLivingTargets()) {
+            if (Math.hypot(t.x - this.px, t.y - this.py) <= 920 + t.radius) {
+              this.damageTarget(t.key, 60, 0, 0, '#e2e8f0', true);
+            }
+          }
+          this.damageBuildingsInRadius(this.px, this.py, 920, 60);
+        }
+        if (Math.random() < 0.65) {
+          const ang = Math.random() * Math.PI * 2;
+          this.addParticle({
+            x: this.px + Math.cos(ang) * (40 + Math.random() * 80),
+            y: this.py + Math.sin(ang) * (40 + Math.random() * 80),
+            vx: Math.cos(ang) * 90,
+            vy: Math.sin(ang) * 90 - 40,
+            size: 5,
+            color: Math.random() > 0.4 ? '#4ade80' : '#f8fafc',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+        if (this.pGtX18ImGManTimer <= 0) {
+          this.startGtX18CollapseCutscene();
+        }
+      }
+    }
+
     if (this.isDoomPlayerLocked() || (this.charId === 'watchman_tvman' && this.pWmTvRedScreenTimer > 0)) {
       mx = 0;
       my = 0;
@@ -19422,6 +20549,237 @@ export class ArenaEngine {
               life: 0.28,
               maxLife: 0.28,
             });
+          }
+        }
+      }
+    } else if (this.enemyId === 'zombie_utsm') {
+      if (this.eHp > 0 && dt > 0) {
+        const playerRadius = this.pRadius * this.pScaleMultiplier;
+
+        // Animations & cooldown timers
+        this.eZombiePunchAnim = Math.max(0, this.eZombiePunchAnim - dt * 3.8);
+        this.eZombiePunchCd = Math.max(0, this.eZombiePunchCd - dt);
+        this.eZombieScreamCd = Math.max(0, this.eZombieScreamCd - dt);
+        this.eZombieBlasterCd = Math.max(0, this.eZombieBlasterCd - dt);
+        this.eZombieLaserCd = Math.max(0, this.eZombieLaserCd - dt);
+
+        // 1. Крик (Scream): 20 DPS over 3 seconds (cooldown 8s)
+        if (this.eZombieScreamTimer > 0) {
+          this.eZombieScreamTimer = Math.max(0, this.eZombieScreamTimer - dt);
+          this.eZombieScreamTick -= dt;
+          this.eCastAnim = 0.9;
+          this.screenShake = Math.max(this.screenShake, 3.2);
+          if (this.eZombieScreamTick <= 0) {
+            this.eZombieScreamTick = 0.2;
+            this.shockwaves.push({
+              x: this.ex,
+              y: this.ey,
+              radius: this.eRadius * 0.75,
+              maxRadius: 380,
+              color: '#ef4444',
+              life: 0.28,
+              maxLife: 0.28,
+            });
+            if (dist <= 380 + playerRadius) {
+              // 20 DPS over 3s = 4 damage per 0.2s tick
+              this.damagePlayer(
+                4,
+                Math.cos(angleToPlayer) * 140,
+                Math.sin(angleToPlayer) * 140,
+                this.ex,
+                this.ey
+              );
+              this.pSpeakerSoundBlastEnemySlowMain = Math.max(this.pSpeakerSoundBlastEnemySlowMain, 0.45);
+            }
+          }
+        }
+
+        // 2. Бластеры (Blasters): 10 orbs total (5 from each shoulder, 12 dmg each, cooldown 8s)
+        if (this.eZombieBlasterBurstPairsLeft > 0) {
+          this.eZombieBlasterBurstTick -= dt;
+          this.eCastAnim = 0.85;
+          if (this.eZombieBlasterBurstTick <= 0) {
+            this.eZombieBlasterBurstTick = 0.14;
+            this.eZombieBlasterBurstPairsLeft--;
+            this.sfx.orb();
+
+            // Shoulders: left and right
+            const shoulderLeft = {
+              x: this.ex + Math.cos(this.eAngle - Math.PI / 2) * (this.eRadius * 0.52),
+              y: this.ey + Math.sin(this.eAngle - Math.PI / 2) * (this.eRadius * 0.52),
+            };
+            const shoulderRight = {
+              x: this.ex + Math.cos(this.eAngle + Math.PI / 2) * (this.eRadius * 0.52),
+              y: this.ey + Math.sin(this.eAngle + Math.PI / 2) * (this.eRadius * 0.52),
+            };
+
+            for (const muzzle of [shoulderLeft, shoulderRight]) {
+              const spread = (Math.random() - 0.5) * 0.12;
+              const sAng = Math.atan2(this.py - muzzle.y, this.px - muzzle.x) + spread;
+              this.projectiles.push({
+                fromPlayer: false,
+                x: muzzle.x + Math.cos(sAng) * 12,
+                y: muzzle.y + Math.sin(sAng) * 12,
+                vx: Math.cos(sAng) * 720,
+                vy: Math.sin(sAng) * 720,
+                radius: 13,
+                damage: 12,
+                knockback: 110,
+                color: '#dc2626',
+                coreColor: '#fee2e2',
+                life: 2.2,
+                splashRadius: 36,
+                kind: 'orb',
+              });
+            }
+          }
+        }
+
+        // 3. Ядро (Core Beam): 70 DPS over 2 seconds (cooldown 10s)
+        if (this.eZombieLaserWindup > 0) {
+          this.eZombieLaserWindup = Math.max(0, this.eZombieLaserWindup - dt);
+          this.eAngle = angleToPlayer;
+          if (this.eZombieLaserWindup <= 0) {
+            this.eZombieLaserTimer = 2.0;
+            this.sfx.laser(2.0);
+            this.spawnSustainedBeam({
+              fromPlayer: false,
+              emitterIndex: 0,
+              getOrigin: () =>
+                getInfiniteEnemyEmitterOrigins(
+                  'zombie_utsm',
+                  this.ex,
+                  this.ey,
+                  this.eRadius,
+                  this.getEnemySpriteOpts()
+                ).core,
+              angle: angleToPlayer,
+              length: 1000,
+              width: 24,
+              color: '#dc2626',
+              followOwnerAim: false,
+              trackRate: 1.85,
+              duration: 2.0,
+              ticks: 10,
+              damagePerTick: 14, // 14 dmg per 0.2s tick = 70 DPS
+              knockbackPerTick: 14,
+            });
+          }
+        } else {
+          if (this.eZombieLaserTimer > 0) {
+            this.eZombieLaserTimer = Math.max(0, this.eZombieLaserTimer - dt);
+            const diff = Math.atan2(Math.sin(angleToPlayer - this.eAngle), Math.cos(angleToPlayer - this.eAngle));
+            this.eAngle += Math.sign(diff) * Math.min(Math.abs(diff), dt * 1.85);
+            this.eCastAnim = 0.9;
+          } else {
+            this.eAngle = angleToPlayer;
+          }
+
+          // Movement toward player (slowed down when firing laser or screaming)
+          if (dist > this.eRadius + playerRadius + 14) {
+            const moveMult = (this.eZombieLaserTimer > 0 || this.eZombieScreamTimer > 0) ? 0.35 : 1;
+            this.ex += Math.cos(angleToPlayer) * bossMoveSpeed * moveMult * dt;
+            this.ey += Math.sin(angleToPlayer) * bossMoveSpeed * moveMult * dt;
+          }
+
+          // Attack Action triggers:
+          // 1. Удар (Punch): Melee 40 dmg, cooldown 4s
+          if (dist <= this.eRadius + playerRadius + 28 && this.eZombiePunchCd <= 0) {
+            this.eZombiePunchCd = 4.0;
+            this.eZombiePunchAnim = 1.0;
+            this.sfx.punch();
+            this.slashes.push({
+              x: this.ex + Math.cos(angleToPlayer) * 36,
+              y: this.ey + Math.sin(angleToPlayer) * 36,
+              angle: angleToPlayer,
+              radius: 105,
+              color: '#dc2626',
+              isSmash: false,
+              life: 0.22,
+              maxLife: 0.22,
+            });
+            this.damagePlayer(
+              40,
+              Math.cos(angleToPlayer) * 230,
+              Math.sin(angleToPlayer) * 230,
+              this.ex,
+              this.ey
+            );
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '💥 УДАР! -40',
+              '#ef4444',
+              true
+            );
+          }
+          // 2. Бластеры (Blasters): 10 orbs (5 from each shoulder, 12 dmg each, cooldown 8s)
+          else if (
+            this.eZombieBlasterCd <= 0 &&
+            dist <= 850 &&
+            this.eZombieLaserTimer <= 0 &&
+            this.eZombieLaserWindup <= 0 &&
+            this.eZombieScreamTimer <= 0
+          ) {
+            this.eZombieBlasterCd = 8.0;
+            this.eZombieBlasterBurstPairsLeft = 5;
+            this.eZombieBlasterBurstTick = 0;
+            this.eCastAnim = 1.0;
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '💥 БЛАСТЕРЫ ПЛЕЧ!',
+              '#ef4444',
+              true
+            );
+          }
+          // 3. Ядро (Core Beam): 70 DPS for 2s (cooldown 10s)
+          else if (
+            this.eZombieLaserCd <= 0 &&
+            dist <= 880 &&
+            this.eZombieLaserTimer <= 0 &&
+            this.eZombieLaserWindup <= 0 &&
+            this.eZombieScreamTimer <= 0
+          ) {
+            this.eZombieLaserCd = 10.0;
+            this.eZombieLaserWindup = 0.45;
+            this.telegraphs.push({
+              x1: this.ex,
+              y1: this.ey,
+              x2: this.ex + Math.cos(angleToPlayer) * 950,
+              y2: this.ey + Math.sin(angleToPlayer) * 950,
+              color: '#dc2626',
+              life: 0.45,
+              maxLife: 0.45,
+            });
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '🔴 ЛАЗЕР ЯДРА (70 ДПС)',
+              '#ef4444',
+              true
+            );
+          }
+          // 4. Крик (Scream): 20 DPS for 3s (cooldown 8s)
+          else if (
+            this.eZombieScreamCd <= 0 &&
+            dist <= 480 &&
+            this.eZombieLaserTimer <= 0 &&
+            this.eZombieLaserWindup <= 0 &&
+            this.eZombieScreamTimer <= 0
+          ) {
+            this.eZombieScreamCd = 8.0;
+            this.eZombieScreamTimer = 3.0;
+            this.eZombieScreamTick = 0;
+            this.eCastAnim = 1.0;
+            this.sfx.speakerWave();
+            this.spawnFloatingText(
+              this.ex,
+              this.ey - this.eRadius - 20,
+              '🗣 ЗОМБИ КРИК (20 ДПС)',
+              '#ef4444',
+              true
+            );
           }
         }
       }
@@ -24345,6 +25703,138 @@ export class ArenaEngine {
       }
     }
 
+    // G-T X18 Destroy cutscene Stage 3 Mech green lasers
+    if (this.charId === 'gt_x18' && this.pGtX18DestroyTimer > 0) {
+      const elapsed = 3.4 - this.pGtX18DestroyTimer;
+      if (elapsed >= 1.63 && elapsed < 2.79) {
+        const targets = this.getLivingTargets();
+        const target =
+          (this.pGtX18DestroyTargetKey ? targets.find((t) => t.key === this.pGtX18DestroyTargetKey) : undefined) ?? targets[0];
+        if (target) {
+          const origins = getGtX18LaserOrigins(this.px, this.py, this.pRadius, this.getPlayerSpriteOpts());
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          for (const org of origins) {
+            ctx.globalAlpha = 0.28;
+            ctx.strokeStyle = '#16a34a';
+            ctx.lineWidth = 22;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(target.x, target.y);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.92;
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(target.x, target.y);
+            ctx.stroke();
+
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(target.x, target.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // G-T X18 IM G MAN ending collapse cutscene: Titan Clock Man approaches fallen G-T X18
+    if (this.charId === 'gt_x18' && this.pGtX18CollapseCutsceneTimer > 0) {
+      const clockScale = getEffectiveHeroScale('clockman', this.charMastery);
+      drawHeroSprite(ctx, 'clockman', this.pGtX18ClockX, this.pGtX18ClockY, CHARACTERS.clockman.radius, {
+        angle: this.pGtX18ClockAngle,
+        time: this.time,
+        walkPhase: this.pGtX18ClockWalkPhase,
+        isMoving: true,
+        scaleMultiplier: clockScale,
+      });
+    }
+
+    // PvP / Co-op remote G-T X18 green lasers & eye lasers
+    if (this.isPvpMode && this.pvpOpponentCharId === 'gt_x18' && (this.oppGtX18LasersActive || this.oppGtX18EyeLasersActive) && this.eHp > 0) {
+      const oppOpts = this.getOpponentHeroSpriteOpts();
+      const origins = getGtX18LaserOrigins(this.ex, this.ey, this.eRadius, oppOpts);
+      const idxs = oppOpts.gtX18MechMode ? [0, 1] : [0, 1, 2, 3, 4];
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const idx of idxs) {
+        const org = origins[idx];
+        if (!org) continue;
+        const endX = org.x + Math.cos(this.eAngle) * 1150;
+        const endY = org.y + Math.sin(this.eAngle) * 1150;
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(org.x, org.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(org.x, org.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(org.x, org.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (this.isCoopMode) {
+      for (const peer of this.coopPeers.values()) {
+        if (peer.alive && peer.character === 'gt_x18' && (peer.gtX18LasersActive || peer.gtX18EyeLasersActive)) {
+          const peerOpts = this.getCoopPeerSpriteOpts(peer);
+          const origins = getGtX18LaserOrigins(peer.x, peer.y, CHARACTERS.gt_x18.radius, peerOpts);
+          const idxs = peerOpts.gtX18MechMode ? [0, 1] : [0, 1, 2, 3, 4];
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          for (const idx of idxs) {
+            const org = origins[idx];
+            if (!org) continue;
+            const endX = org.x + Math.cos(peer.angle) * 1150;
+            const endY = org.y + Math.sin(peer.angle) * 1150;
+            ctx.globalAlpha = 0.28;
+            ctx.strokeStyle = '#16a34a';
+            ctx.lineWidth = 22;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.globalAlpha = 0.9;
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(org.x, org.y);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
     // Stacking Acid DoT overhead badge on poisoned targets
     if (this.acidDotStacks.size > 0) {
       for (const t of this.getLivingTargets()) {
@@ -25239,6 +26729,43 @@ export class ArenaEngine {
       return;
     }
 
+    // Cinematic letterbox bars & captions during G-T X18 Destroy & Collapse-to-Clockman cutscenes
+    if (this.charId === 'gt_x18' && (this.pGtX18DestroyTimer > 0 || this.pGtX18CollapseCutsceneTimer > 0)) {
+      const barH = Math.round(h * 0.13);
+      ctx.save();
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, barH);
+      ctx.fillRect(0, h - barH, w, barH);
+
+      let caption = '';
+      let capColor = '#4ade80';
+      if (this.pGtX18DestroyTimer > 0) {
+        const el = 3.4 - this.pGtX18DestroyTimer;
+        caption =
+          el < 0.68
+            ? '🔥 G-T X18 ХВАТАЕТ ВРАГА СЗАДИ!'
+            : el < 1.63
+              ? '🌀 САЛЬТО И БРОСОК В ПОЛ!'
+              : el < 2.79
+                ? '⚡ ДВОЙНОЙ УДАР И ЗЕЛЁНЫЕ ЛАЗЕРЫ!'
+                : '🦵 СОКРУШИТЕЛЬНЫЙ ПИНОК!';
+      } else {
+        const t = this.pGtX18CollapseCutsceneTimer;
+        caption =
+          t < 1.0
+            ? '⚠️ G-T X18 РУХНУЛ БЕЗ СИЛ...'
+            : '⏰ ПРИБЫВАЕТ TITAN CLOCK MAN...';
+        capColor = '#facc15';
+      }
+      ctx.font = `900 ${Math.max(14, Math.round(w * 0.022))}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = capColor;
+      ctx.fillText(caption, w / 2, h - barH / 2);
+      ctx.restore();
+      return;
+    }
+
     // Cinematic letterbox bars & captions during Astro UFO cutscene
     if (this.enemyId === 'astroufo' && this.eAstroPhase === 'cutscene') {
       const barH = Math.round(h * 0.13);
@@ -25805,6 +27332,21 @@ export class ArenaEngine {
         this.charId === 'astro_speakerman' && this.pAstroExecSubtitlesTimer > 0 ? this.pAstroExecSubtitles : '',
       astroSpeakerExecSubtitlesTimer: this.charId === 'astro_speakerman' ? this.pAstroExecSubtitlesTimer : 0,
       astroSpeakerRedScreenTimer: this.charId === 'astro_speakerman' ? this.pAstroRedScreenTimer : 0,
+      activeCharId: this.charId,
+      gtX18MechMode: this.charId === 'gt_x18' && this.pGtX18MechMode,
+      gtX18LasersActive: this.charId === 'gt_x18' && !this.pGtX18MechMode && this.pGtX18LasersActive,
+      gtX18EyeLasersActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18EyeLasersActive,
+      gtX18SprintActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18SprintActive,
+      gtX18ImGManActive: this.charId === 'gt_x18' && this.pGtX18MechMode && this.pGtX18ImGManTimer > 0,
+      canUseGtX18ImGMan:
+        this.charId === 'gt_x18' &&
+        this.pGtX18MechMode &&
+        !this.pGtX18ImGManUsed &&
+        this.pHp < (this.isPvpMode ? 400 * 6 : 400) &&
+        this.damageDealt >= 5000,
+      gtX18Subtitles: this.pGtX18SubtitlesTimer > 0 ? this.pGtX18Subtitles : '',
+      gtX18SubtitlesTimer: this.pGtX18SubtitlesTimer,
+      gtX18BlackFlickerTimer: this.pGtX18BlackFlickerTimer,
       enemyAcidStacks: this.acidDotStacks.get('main')?.length ?? 0,
       isSandbox: this.isSandboxMode,
       sandboxTimeStopped: this.isSandboxMode && this.sandboxTimeStopped,
@@ -25822,6 +27364,8 @@ export class ArenaEngine {
         (!this.isPvpMode && (!this.isSandboxMode || isSandboxBoss) && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') ||
         this.isDoomFullCutscene() ||
         this.pBruteCutsceneActive ||
+        this.pGtX18DestroyTimer > 0 ||
+        this.pGtX18CollapseCutsceneTimer > 0 ||
         (this.charId === 'gt5' && this.pGt5MissMeTimer > 0) ||
         (!this.isPvpMode && this.enemyId === 'detainer' && this.eDetainerCutsceneTimer > 0),
       ...(this.isCoopMode

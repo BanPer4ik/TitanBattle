@@ -234,6 +234,15 @@ const CHARACTER_ALIASES: Record<string, CharacterId> = {
   'астро спикер мен': 'astro_speakerman',
   'астро титан спикермен': 'astro_speakerman',
   'астро титан спикер мен': 'astro_speakerman',
+
+  gt_x18: 'gt_x18',
+  'gt x18': 'gt_x18',
+  'g t x18': 'gt_x18',
+  'g t x 18': 'gt_x18',
+  x18: 'gt_x18',
+  'х18': 'gt_x18',
+  'гт х18': 'gt_x18',
+  'джимен х18': 'gt_x18',
 };
 
 const ENEMY_ALIASES: Record<string, EnemyId> = {
@@ -357,9 +366,14 @@ export const INFINITE_ENEMY_LABELS: Record<InfiniteEnemyRenderType, string> = {
   astroufo: 'Astro UFO (Infinite)',
   detainer: 'Astro Detainer (Infinite)',
   watchman: 'Watch Man Of Doom (Infinite)',
+  zombie_utsm: 'Zombie UTSM (Infinite)',
 };
 
 const INFINITE_ENEMY_ALIASES: Record<string, InfiniteEnemyRenderType> = {
+  zombie_utsm: 'zombie_utsm',
+  zombie: 'zombie_utsm',
+  'зомби': 'zombie_utsm',
+  'зомби спикермен': 'zombie_utsm',
   astroduchess: 'astroduchess',
   duchess: 'astroduchess',
   'герцогиня': 'astroduchess',

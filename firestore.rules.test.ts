@@ -28,6 +28,7 @@ const VALID_CHARS = new Set([
   'watchman_tvman',
   'jeffrey',
   'astro_speakerman',
+  'gt_x18',
 ]);
 
 const PROFILE_KEYS = [
@@ -333,6 +334,13 @@ const assertions: Array<[string, boolean]> = [
     '21. I GOD HERE & Astro Technology quest counter rollback denied for owner',
     canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, ighDuchess: 2 }) === false &&
       canUpdateUser(alice, 'uid_alice', validDoc, { ...validDoc, atSpeakermanDamage: 500 }) === false,
+  ],
+  [
+    '22. gt_x18 character allowlisted on update',
+    canUpdateUser(alice, 'uid_alice', validDoc, {
+      ...validDoc,
+      unlockedChars: ['videotaper', 'brute', 'titan', 'gt_x18'],
+    }) === true,
   ],
 ];
 

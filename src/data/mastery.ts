@@ -19,6 +19,7 @@ export const ALL_CHARACTER_IDS: readonly CharacterId[] = [
   'watchman_tvman',
   'jeffrey',
   'astro_speakerman',
+  'gt_x18',
 ] as const;
 
 export const MASTERY_XP_PER_LEVEL = 150;
@@ -225,6 +226,29 @@ export const HERO_MASTERY_REWARDS: Partial<Record<CharacterId, readonly MasteryR
       description: 'Способность «Палач» призывает сразу 2 Палачей, каждый из которых имеет 350 ХП.',
     },
   ],
+  gt_x18: [
+    {
+      threshold: 25,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 50,
+      label: 'Можно бежать 7 секунд',
+      description: 'Максимальная длительность способности «Бег» в меха-режиме увеличена с 4 до 7 секунд.',
+    },
+    {
+      threshold: 100,
+      label: 'В 1 форме +100 ХП',
+      description: 'Максимальное здоровье в 1 форме увеличено на +100 ХП (станет 600 ХП).',
+    },
+    {
+      threshold: 1000,
+      label: 'Во 2 форме +200 ХП / без КД превращения',
+      description: 'Меха-форма получает +200 ХП (1125 ХП) и доступна для превращения сразу без ожидания 12 секунд.',
+    },
+  ],
 };
 
 export interface MasteryKillSource {
@@ -264,6 +288,7 @@ export const BOSS_KILL_MASTERY_XP: Record<EnemyId, number> = {
   astrojuggernaut: 750,
   astroduchess: 600,
   watchman: 1300,
+  zombie_utsm: 850,
 };
 
 export const INFECTED_UTSM_KILL_MASTERY_XP = 325;
@@ -358,6 +383,7 @@ export function getEffectiveHeroMaxHp(
   if (charId === 'titan' && hasMasteryPerk('titan', xp, 100)) bonus += 200;
   if (charId === 'clockman' && hasMasteryPerk('clockman', xp, 100)) bonus += 100;
   if (charId === 'astro_speakerman' && hasMasteryPerk('astro_speakerman', xp, 200)) bonus += 50;
+  if (charId === 'gt_x18' && hasMasteryPerk('gt_x18', xp, 100)) bonus += 100;
   return baseMaxHp + bonus;
 }
 
@@ -404,6 +430,7 @@ export function getEffectiveHeroScale(
   if (charId === 'jeffrey') return 2.7;
   if (charId === 'upgrade_scientist') return 1.3;
   if (charId === 'watchman_tvman') return 1.4;
+  if (charId === 'gt_x18') return 1.1;
   if (charId === 'clockman') {
     const xp = getCharacterMasteryXp('clockman', masteryMap);
     if (hasMasteryPerk('clockman', xp, 100)) return 1.2;

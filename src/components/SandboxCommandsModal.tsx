@@ -26,6 +26,9 @@ const ALL_CHARACTER_IDS: CharacterId[] = [
   'gt5',
   'drillman',
   'watchman_tvman',
+  'jeffrey',
+  'astro_speakerman',
+  'gt_x18',
 ];
 
 export const SandboxCommandsModal: React.FC<SandboxCommandsModalProps> = ({

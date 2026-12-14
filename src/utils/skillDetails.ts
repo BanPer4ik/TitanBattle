@@ -177,6 +177,21 @@ export const SKILL_DETAILS: Record<string, SkillMeta> = {
   astro_drop_kick: { englishName: 'Drop Kick', damage: '150 DMG + 2s Stun' },
   astro_executioner: { englishName: 'Summon Executioner', damage: 'Ally 250 HP + 10 HP/s' },
   astro_reflect: { englishName: 'Energy Reflect', damage: 'Reflect Attacks' },
+
+  // G-T X18 (Form 1 & Mech)
+  gtx18_punch: { englishName: 'Heavy Punch', damage: '400 DMG' },
+  gtx18_pistols: { englishName: 'Dual Pistols', damage: '20 × 3 DMG' },
+  gtx18_lasers: { englishName: 'Green Laser Barrage', damage: '80 DPS (5s)' },
+  gtx18_ram: { englishName: 'Shield Ram', damage: '75 DMG' },
+  gtx18_shield: { englishName: 'Green Energy Shield', damage: '200 HP Shield' },
+  gtx18_transform: { englishName: 'Mech Transformation', damage: '925 HP Form' },
+  gtx18_mech_punch: { englishName: 'Mech Punch', damage: '100 DMG' },
+  gtx18_mech_eye_lasers: { englishName: 'Eye Lasers', damage: '40 DPS (∞)' },
+  gtx18_mech_slam: { englishName: 'Head Slam', damage: '225 DMG' },
+  gtx18_mech_shield: { englishName: 'Green Energy Shield', damage: '200 HP Shield' },
+  gtx18_mech_sprint: { englishName: 'Combat Sprint', damage: '+50% SPD / 45 DMG' },
+  gtx18_im_g_man: { englishName: 'IM G MAN', damage: '300 DPS (10s) → Clockman' },
+  gtx18_destroy: { englishName: 'Destroy', damage: '600 DMG Cutscene' },
 };
 
 export function getSkillEnglishName(skillId: string, fallbackName: string): string {

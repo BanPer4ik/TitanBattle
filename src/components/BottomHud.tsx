@@ -495,6 +495,40 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               )}
             </div>
           )}
+        {charId === 'gt_x18' &&
+          (hud.gtX18MechMode ||
+            hud.gtX18LasersActive ||
+            hud.gtX18EyeLasersActive ||
+            hud.gtX18SprintActive ||
+            hud.gtX18ImGManActive) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {hud.gtX18MechMode && (
+                <div className="px-2 py-0.5 bg-emerald-950/90 border border-emerald-400/85 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
+                  Меха режим
+                </div>
+              )}
+              {hud.gtX18LasersActive && (
+                <div className="px-2 py-0.5 bg-green-600/30 border border-green-400/90 text-[10px] font-display font-bold text-green-100 tracking-wide uppercase">
+                  Лазеры ВКЛ (80/с · -25% скор.)
+                </div>
+              )}
+              {hud.gtX18EyeLasersActive && (
+                <div className="px-2 py-0.5 bg-green-600/30 border border-green-400/90 text-[10px] font-display font-bold text-green-100 tracking-wide uppercase">
+                  Глазные лазеры ВКЛ (40/с · -20% скор.)
+                </div>
+              )}
+              {hud.gtX18SprintActive && (
+                <div className="px-2 py-0.5 bg-emerald-600/35 border border-emerald-300/90 text-[10px] font-display font-bold text-emerald-100 tracking-wide uppercase">
+                  Бег ВКЛ (+50% скор.)
+                </div>
+              )}
+              {hud.gtX18ImGManActive && (
+                <div className="px-2 py-0.5 bg-zinc-900/95 border border-slate-200/90 text-[10px] font-display font-bold text-white tracking-wide uppercase animate-pulse">
+                  IM G MAN (300/с)
+                </div>
+              )}
+            </div>
+          )}
         <div className="flex flex-wrap justify-end gap-1 sm:gap-1.5">
           {skills.map((skill, idx) => {
             const cd = hud.cooldowns[idx] ?? 0;
@@ -594,6 +628,28 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                   skill.id === 'gt5_sword' ||
                   skill.id === 'gt5_ground_slam')) ||
                 (!Boolean(hud.gt5ArmsDetached) && skill.id === 'gt5_miss_me'));
+            const isGtX18LasersToggleOn =
+              charId === 'gt_x18' &&
+              skill.id === 'gtx18_lasers' &&
+              Boolean(hud.gtX18LasersActive);
+            const isGtX18EyeLasersToggleOn =
+              charId === 'gt_x18' &&
+              skill.id === 'gtx18_mech_eye_lasers' &&
+              Boolean(hud.gtX18EyeLasersActive);
+            const isGtX18SprintToggleOn =
+              charId === 'gt_x18' &&
+              skill.id === 'gtx18_mech_sprint' &&
+              Boolean(hud.gtX18SprintActive);
+            const isGtX18ImGManActive =
+              charId === 'gt_x18' &&
+              skill.id === 'gtx18_im_g_man' &&
+              Boolean(hud.gtX18ImGManActive);
+            const isGtX18ImGManLocked =
+              charId === 'gt_x18' &&
+              skill.id === 'gtx18_im_g_man' &&
+              !isInfinite &&
+              !hud.gtX18ImGManActive &&
+              !hud.canUseGtX18ImGMan;
             const isToggleActive =
               isSpeakerCoreToggleOn ||
               isSpeakerJetpackToggleOn ||
@@ -611,7 +667,10 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               isDrillBurrowActive ||
               isAstroSpeakersDetachedToggle ||
               isAstroCoreToggleOn ||
-              isAstroReflectToggleOn;
+              isAstroReflectToggleOn ||
+              isGtX18LasersToggleOn ||
+              isGtX18EyeLasersToggleOn ||
+              isGtX18SprintToggleOn;
             const isJetpackRestricted =
               (charId === 'speakerman' &&
                 Boolean(hud.speakermanJetpackActive) &&
@@ -628,7 +687,7 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               isAstroSpearMissing ||
               isAstroSpeakersBlocked;
             const onCooldown = isBruteAssistUsed || isInfinite || (cd > 0.05 && !isToggleActive);
-            const isDisabled = onCooldown || isJetpackRestricted || isGt5Disabled;
+            const isDisabled = onCooldown || isJetpackRestricted || isGt5Disabled || isGtX18ImGManLocked;
             const pct = isBruteAssistUsed || isInfinite
               ? 100
               : onCooldown
@@ -785,7 +844,8 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                       isWmTvClawsActive ||
                       isJeffreyClawActive ||
                       isJeffreyVoidActive ||
-                      isAstroAirShotActive
+                      isAstroAirShotActive ||
+                      isGtX18ImGManActive
                     }
                   />
                 </div>
@@ -801,44 +861,50 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                 >
                   {isBruteAssistUsed
                     ? 'Исп.'
-                    : isInfinite
-                      ? 'Сломана'
-                      : isInjuredHasOrb
-                        ? 'БРОСИТЬ'
-                        : isUscReflectToggleOn ||
-                            (isAstroReflectToggleOn && (hud.astroSpeakerReflectCount ?? 0) > 0)
-                          ? 'ВЕРНУТЬ'
-                          : isMafiaSprayToggleOn || isMafiaLasersToggleOn
-                            ? 'ВКЛ'
-                            : isGt5ArmsDetachedActive || isAstroSpeakersDetachedToggle
-                              ? 'ВЕРНУТЬ'
-                              : isDrillBurrowActive
-                                ? `${(hud.drillBurrowRemaining ?? 0).toFixed(1)}с`
-                                : isToggleActive
-                                  ? 'ВЫКЛ'
-                                  : isMafiaSpinActive
-                                    ? `${(hud.mafiaSpinRemaining ?? 0).toFixed(1)}с`
-                                    : isTvmanAbsorbActive ||
-                                        isInjuredSpeakerChannelActive ||
-                                        isUscSoundActive ||
-                                        isJeffreyClawActive ||
-                                        isAstroAirShotActive
-                                      ? 'АКТИВ'
-                                      : onCooldown
-                                        ? `${cd.toFixed(1)}с`
-                                        : isDrillBurrowRestricted
-                                          ? 'Под землёй'
-                                          : isAstroSpearMissing
-                                            ? 'Нет копья'
-                                            : isAstroSpeakersBlocked
-                                              ? 'Отсоед.'
-                                              : isGt5Disabled
-                                                ? skill.id === 'gt5_miss_me'
-                                                  ? 'Нужны руки'
-                                                  : 'Без рук'
-                                                : isJetpackRestricted
-                                                  ? 'Блок'
-                                                  : skill.shortLabel}
+                    : isGtX18ImGManActive
+                      ? 'АКТИВ'
+                      : isInfinite
+                        ? skill.id === 'gtx18_im_g_man'
+                          ? 'Исп.'
+                          : 'Сломана'
+                        : isInjuredHasOrb
+                          ? 'БРОСИТЬ'
+                          : isUscReflectToggleOn ||
+                              (isAstroReflectToggleOn && (hud.astroSpeakerReflectCount ?? 0) > 0)
+                            ? 'ВЕРНУТЬ'
+                            : isMafiaSprayToggleOn || isMafiaLasersToggleOn
+                              ? 'ВКЛ'
+                              : isGt5ArmsDetachedActive || isAstroSpeakersDetachedToggle
+                                ? 'ВЕРНУТЬ'
+                                : isDrillBurrowActive
+                                  ? `${(hud.drillBurrowRemaining ?? 0).toFixed(1)}с`
+                                  : isToggleActive
+                                    ? 'ВЫКЛ'
+                                    : isMafiaSpinActive
+                                      ? `${(hud.mafiaSpinRemaining ?? 0).toFixed(1)}с`
+                                      : isTvmanAbsorbActive ||
+                                          isInjuredSpeakerChannelActive ||
+                                          isUscSoundActive ||
+                                          isJeffreyClawActive ||
+                                          isAstroAirShotActive
+                                        ? 'АКТИВ'
+                                        : onCooldown
+                                          ? `${cd.toFixed(1)}с`
+                                          : isGtX18ImGManLocked
+                                            ? '<400/5k'
+                                            : isDrillBurrowRestricted
+                                              ? 'Под землёй'
+                                              : isAstroSpearMissing
+                                                ? 'Нет копья'
+                                                : isAstroSpeakersBlocked
+                                                  ? 'Отсоед.'
+                                                  : isGt5Disabled
+                                                    ? skill.id === 'gt5_miss_me'
+                                                      ? 'Нужны руки'
+                                                      : 'Без рук'
+                                                    : isJetpackRestricted
+                                                      ? 'Блок'
+                                                      : skill.shortLabel}
                 </span>
               </button>
             );

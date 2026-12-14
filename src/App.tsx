@@ -23,6 +23,7 @@ import { TopHud } from './components/TopHud';
 import { FpsCounter } from './components/FpsCounter';
 import { SecretCodeModal } from './components/SecretCodeModal';
 import { AchievementsModal } from './components/AchievementsModal';
+import { InventoryModal } from './components/InventoryModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { SandboxCommandsModal } from './components/SandboxCommandsModal';
 import { SandboxConsole } from './components/SandboxConsole';
@@ -121,6 +122,9 @@ import {
   UserProfile,
   loadCharMastery,
   addCharMasteryXp,
+  addX18Fragments,
+  loadX18Fragments,
+  saveX18Fragments,
 } from './utils/userProfile';
 import { CharMasteryMap, buildCompactCharMastery } from './data/mastery';
 
@@ -227,6 +231,7 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<UserProfile>(() => getUserProfile());
   const [customNickname, setCustomNicknameState] = useState<string>(() => getCustomNickname());
   const [coins, setCoins] = useState<number>(() => loadLocalCoins(getUserProfile().id));
+  const [x18Fragments, setX18Fragments] = useState<number>(() => loadX18Fragments(getUserProfile().id));
   const [playtimeSeconds, setPlaytimeSeconds] = useState<number>(() => loadPlaytimeSeconds(getUserProfile().id));
   const [charMastery, setCharMastery] = useState<CharMasteryMap>(() => loadCharMastery(getUserProfile().id));
   const [unlockedChars, setUnlockedChars] = useState<Record<string, boolean>>(() => {
@@ -250,6 +255,7 @@ export default function App() {
   const phaseRef = useRef<GamePhase>('MENU');
   const [secretCodeModalOpen, setSecretCodeModalOpen] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const [sandboxChar, setSandboxChar] = useState<CharacterId>('videotaper');
@@ -275,6 +281,7 @@ export default function App() {
   const [hud, setHud] = useState<HudSnapshot>(() => buildInitialHud('videotaper', 'gman4'));
 
   const activeChar: CharacterId = isSandbox ? sandboxChar : selectedChar;
+  const effectiveActiveChar: CharacterId = phase === 'PLAYING' && hud.activeCharId ? hud.activeCharId : activeChar;
 
   useEffect(() => {
     unlockedCharsRef.current = unlockedChars;
@@ -551,8 +558,18 @@ export default function App() {
     ) {
       return;
     }
+    const requiredFrags = charId === 'gt_x18' ? 404 : 0;
+    const currentFrags = requiredFrags > 0 ? loadX18Fragments(userProfile.id) : 0;
+    if (requiredFrags > 0 && currentFrags < requiredFrags) {
+      return;
+    }
     const price = charDef.coinPrice ?? 0;
     if (coins >= price) {
+      if (requiredFrags > 0) {
+        const nextFrags = Math.max(0, currentFrags - requiredFrags);
+        saveX18Fragments(userProfile.id, nextFrags);
+        setX18Fragments(nextFrags);
+      }
       if (charId === 'clockman') {
         sfxRef.current.init();
         sfxRef.current.clockmanSfx();
@@ -634,6 +651,7 @@ export default function App() {
           saveProfileEverywhere(userProfile.id, {
             ...snapshot,
             coins: next,
+            x18Fragments: requiredFrags > 0 ? Math.max(0, currentFrags - requiredFrags) : snapshot.x18Fragments,
             unlockedChars: nextUnlocked,
             mafiaAchievementUnlocked: Boolean(snapshot.mafiaAchievementUnlocked) || mafiaAchieved,
             yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked) || yourDoomAchieved,
@@ -837,6 +855,7 @@ export default function App() {
     syncFullProfile(userProfile.id, userProfile.username, fbUid).then((synced) => {
       hasInitialSyncCompletedRef.current = true;
       setCoins(synced.coins);
+      setX18Fragments(loadX18Fragments(userProfile.id));
       setPlaytimeSeconds(synced.playtimeSeconds || 0);
       setCharMastery(synced.charMastery || {});
       setUnlockedChars(synced.unlockedChars);
@@ -981,7 +1000,7 @@ export default function App() {
           ? (hud.infiniteWave ?? 1) >= 16
             ? 'infinite_2'
             : 'infinite_1'
-          : activeChar === 'clockman'
+          : effectiveActiveChar === 'clockman'
             ? 'clockman_battle'
             : 'battle'
         : 'none';
@@ -1098,6 +1117,20 @@ export default function App() {
                 setTimeout(() => setGrantBanner(null), 6500);
               }
             }
+            const updatedSnapshot = buildLocalProfileSnapshot(userProfile.id);
+            saveProfileEverywhere(userProfile.id, {
+              ...updatedSnapshot,
+              updatedAt: Date.now(),
+            });
+            setHasUnsavedChanges(true);
+          }
+
+          if (result.enemyId === 'zombie_utsm' && result.outcome === 'VICTORY') {
+            const fragWon = Math.floor(Math.random() * 11) + 10;
+            const nextTotalFrags = addX18Fragments(userProfile.id, fragWon);
+            setX18Fragments(nextTotalFrags);
+            setGrantBanner(`💎 Получено ${fragWon} осколков X18 в инвентарь!`);
+            setTimeout(() => setGrantBanner(null), 6000);
             const updatedSnapshot = buildLocalProfileSnapshot(userProfile.id);
             saveProfileEverywhere(userProfile.id, {
               ...updatedSnapshot,
@@ -2087,6 +2120,7 @@ export default function App() {
 
     await saveProfileEverywhere(userProfile.id, mergedProfile, true);
     setCoins(mergedProfile.coins);
+    setX18Fragments(loadX18Fragments(userProfile.id));
     setCharMastery(mergedProfile.charMastery || {});
     setUnlockedChars(mergedProfile.unlockedChars);
     if (mergedProfile.customNickname) {
@@ -2484,7 +2518,9 @@ export default function App() {
           onContextMenu={(e) => e.preventDefault()}
           className={`block w-full h-full ${autoAim ? 'cursor-default' : 'cursor-crosshair'} ${
             phase === 'PLAYING' &&
-            ((hud.clockmanTimeStopRemaining ?? 0) > 0 || Boolean(hud.sandboxTimeStopped))
+            ((hud.clockmanTimeStopRemaining ?? 0) > 0 ||
+              Boolean(hud.sandboxTimeStopped) ||
+              Boolean(hud.gtX18ImGManActive))
               ? 'grayscale contrast-105'
               : ''
           }`}
@@ -2598,8 +2634,28 @@ export default function App() {
           </div>
         )}
 
+        {phase === 'PLAYING' && (hud.gtX18BlackFlickerTimer ?? 0) > 0 && (
+          <div
+            className={`pointer-events-none absolute inset-0 z-30 transition-opacity duration-75 ${
+              Math.floor((hud.gtX18BlackFlickerTimer ?? 0) * 14) % 2 === 0
+                ? 'bg-black/80'
+                : 'bg-black/15'
+            }`}
+          />
+        )}
+
+        {phase === 'PLAYING' && (hud.gtX18SubtitlesTimer ?? 0) > 0 && hud.gtX18Subtitles && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-28 sm:bottom-32 z-30 flex justify-center px-4">
+            <div className="max-w-2xl bg-slate-950/95 border-2 border-slate-300/90 clip-chamfer px-5 py-2 text-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
+              <div className="font-display text-sm sm:text-base font-black tracking-widest text-white">
+                {hud.gtX18Subtitles}
+              </div>
+            </div>
+          </div>
+        )}
+
         <BottomHud
-          charId={activeChar}
+          charId={effectiveActiveChar}
           hud={hud}
           forceLandscape={forceLandscape}
           onJoystickMove={(x, y) => engineRef.current?.setJoystick(x, y)}
@@ -2628,6 +2684,7 @@ export default function App() {
         articulatedKnees={articulatedKnees}
         maxFps={maxFps}
         playtimeSeconds={playtimeSeconds}
+        x18Fragments={x18Fragments}
         unlockedChars={unlockedChars}
         charMastery={charMastery}
         onSelectChar={(charId) => {
@@ -2653,6 +2710,7 @@ export default function App() {
         onSkipAstroTechQuest={handleSkipAstroTechQuest}
         onOpenSecretCode={() => setSecretCodeModalOpen(true)}
         onOpenAchievements={() => setAchievementsOpen(true)}
+        onOpenInventory={() => setInventoryOpen(true)}
         onOpenLeaderboards={() => setLeaderboardOpen(true)}
         onOpenSettings={handleOpenSettings}
         onOpenCoop={() => {
@@ -2721,6 +2779,12 @@ export default function App() {
         userProfile={userProfile}
         coins={coins}
         onClose={() => setLeaderboardOpen(false)}
+      />
+
+      <InventoryModal
+        isOpen={inventoryOpen}
+        userId={userProfile.id}
+        onClose={() => setInventoryOpen(false)}
       />
 
       <ResultModal

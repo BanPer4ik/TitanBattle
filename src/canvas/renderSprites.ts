@@ -155,7 +155,20 @@ export type AttackAnimKind =
   | 'astro_spear_throw'
   | 'astro_drop_kick'
   | 'astro_executioner'
-  | 'astro_reflect';
+  | 'astro_reflect'
+  | 'gtx18_punch'
+  | 'gtx18_pistols'
+  | 'gtx18_lasers'
+  | 'gtx18_ram'
+  | 'gtx18_shield'
+  | 'gtx18_transform'
+  | 'gtx18_mech_punch'
+  | 'gtx18_mech_eye_lasers'
+  | 'gtx18_mech_slam'
+  | 'gtx18_mech_shield'
+  | 'gtx18_mech_sprint'
+  | 'gtx18_im_g_man'
+  | 'gtx18_destroy';
 
 export type InfiniteEnemyRenderType =
   | 'gman4'
@@ -164,6 +177,7 @@ export type InfiniteEnemyRenderType =
   | 'detainer'
   | 'astroufo'
   | 'infected_speakerman'
+  | 'zombie_utsm'
   | 'astrojuggernaut'
   | 'astroduchess'
   | 'watchman'
@@ -202,6 +216,16 @@ export interface SpriteRenderOptions {
   astroSoundBlastProgress?: number;
   astroReflectActive?: boolean;
   astroBlasterAnim?: number;
+  gtX18MechMode?: boolean;
+  gtX18LasersActive?: boolean;
+  gtX18EyeLasersActive?: boolean;
+  gtX18RamActive?: boolean;
+  gtX18SprintActive?: boolean;
+  gtX18SlamPhase?: number;
+  gtX18ImGManActive?: boolean;
+  gtX18Collapsed?: boolean;
+  gtX18DestroyPhase?: number;
+  gtX18DestroyStage?: 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none';
   [key: string]: any;
 }
 
@@ -314,12 +338,38 @@ interface PoseTransform {
   chargeRatio: number;
 }
 
+interface GtX18Rig {
+  isMech: boolean;
+  baseW: number;
+  baseH: number;
+  originX: number;
+  originY: number;
+  backShoulderX: number;
+  frontShoulderX: number;
+  shoulderY: number;
+  backElbowDx: number;
+  frontElbowDx: number;
+  upperArmLen: number;
+  foreArmLen: number;
+  head: PartCanvas;
+  torso: PartCanvas;
+  backUpperArm: PartCanvas;
+  backForeArm: PartCanvas;
+  frontUpperArm: PartCanvas;
+  frontForeArm: PartCanvas;
+  backThigh: PartCanvas;
+  backShin: PartCanvas;
+  frontThigh: PartCanvas;
+  frontShin: PartCanvas;
+}
+
 // ONLY the legless side-facing toilet sprite uses hover_head.
 // Every other hero, boss, dummy, and infinite wave unit is a full R6 humanoid.
 const HOVER_HEAD_SPRITES = new Set<string>(['gman4_old']);
 
 const spriteRigCache = new WeakMap<HTMLCanvasElement, SpriteRig>();
 const jeffreyRigCache = new WeakMap<HTMLCanvasElement, JeffreyRig>();
+const gtX18RigCache = new WeakMap<HTMLCanvasElement, GtX18Rig>();
 const watchmanClawsCache = new WeakMap<HTMLCanvasElement, WatchmanClawsRig>();
 const astroSpeakersCache = new WeakMap<HTMLCanvasElement, AstroSpeakersRig>();
 
@@ -584,8 +634,8 @@ function getWatchmanClawsRig(sprite: LoadedSprite): WatchmanClawsRig | null {
 
   const data = ctx.getImageData(0, 0, w, h).data;
   const midX = Math.round(w * 0.5);
-  const leftClaw = sliceByMask(data, w, h, w * 0.34, h * 0.72, (x) => x <= midX);
-  const rightClaw = sliceByMask(data, w, h, w * 0.66, h * 0.72, (x) => x > midX);
+  const leftClaw = sliceByMask(data, w, h, w * 0.34, h * 0.90, (x) => x <= midX);
+  const rightClaw = sliceByMask(data, w, h, w * 0.66, h * 0.90, (x) => x > midX);
   const rig: WatchmanClawsRig = {
     leftClaw,
     rightClaw,
@@ -1228,6 +1278,7 @@ function solvePose(
     !!opts.astroCoreBeamActive ||
     !!opts.drillCoreBeamActive ||
     !!opts.wmTvCoreBeamActive ||
+    !!opts.zombieLaserActive ||
     (!!opts.infectedLaserActive && !opts.infectedGt3Phase) ||
     (opts.doomCoreShotAnim ?? 0) > 0.08 ||
     kind === 'core_laser' ||
@@ -2601,6 +2652,581 @@ export const drawDoomGodSprite = (
 };
 
 // ============================================================
+// G-T X18 (Form 1 & Mech Form) 2-Bone Elbow-Articulated Rig
+// ============================================================
+
+function getGtX18Rig(sprite: LoadedSprite, isMech: boolean): GtX18Rig | null {
+  const cached = gtX18RigCache.get(sprite.canvas);
+  if (cached && cached.isMech === isMech) return cached;
+
+  const w = Math.max(128, sprite.origWidth || 128);
+  const h = Math.max(128, sprite.origHeight || 128);
+  const tmp = document.createElement('canvas');
+  tmp.width = w;
+  tmp.height = h;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  if (!tctx) return null;
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(sprite.canvas, sprite.trimX, sprite.trimY);
+  const data = tctx.getImageData(0, 0, w, h).data;
+
+  const drawJointDisc = (cx: number, cy: number, rx: number, ry: number, fill: string, stroke: string) =>
+    (pctx: CanvasRenderingContext2D, minX: number, minY: number) => {
+      pctx.save();
+      pctx.globalCompositeOperation = 'destination-over';
+      pctx.fillStyle = fill;
+      pctx.strokeStyle = stroke;
+      pctx.lineWidth = 1.6;
+      pctx.beginPath();
+      pctx.ellipse(cx - minX, cy - minY, rx, ry, 0, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.stroke();
+      pctx.restore();
+    };
+
+  if (!isMech) {
+    const rig: GtX18Rig = {
+      isMech: false,
+      baseW: sprite.width || 91,
+      baseH: sprite.height || 113,
+      originX: 66,
+      originY: 12 + (sprite.height || 113) * 0.56,
+      backShoulderX: 36.5,
+      frontShoulderX: 95.5,
+      shoulderY: 49,
+      backElbowDx: -3,
+      frontElbowDx: 3,
+      upperArmLen: 15,
+      foreArmLen: 36,
+      head: sliceRegion(data, w, h, 47, 8, 85, 39, 66, 39),
+      torso: sliceRegion(data, w, h, 28, 24, 104, 83, 66, 62, (x, y, r, g, b, a) => {
+        if (a <= 20) return null;
+        if (y <= 39 && x >= 48 && x <= 84) return null;
+        if (y >= 46 && (x < 49 || x > 83)) return null;
+        return [r, g, b, a];
+      }),
+      backUpperArm: sliceRegion(data, w, h, 20, 44, 49, 68, 36.5, 49, undefined, drawJointDisc(33.5, 64, 6.2, 5.2, '#7d7d7d', '#4d4d4d')),
+      backForeArm: sliceRegion(data, w, h, 20, 60, 49, 108, 33.5, 64, undefined, drawJointDisc(33.5, 64, 6.2, 5.2, '#7d7d7d', '#4d4f4f')),
+      frontUpperArm: sliceRegion(data, w, h, 83, 44, 112, 68, 95.5, 49, undefined, drawJointDisc(98.5, 64, 6.2, 5.2, '#7d7d7d', '#4d4d4d')),
+      frontForeArm: sliceRegion(data, w, h, 83, 60, 112, 108, 98.5, 64, undefined, drawJointDisc(98.5, 64, 6.2, 5.2, '#7d7d7d', '#4d4f4f')),
+      backThigh: sliceRegion(data, w, h, 47, 83, 66, 105, 58, 84, undefined, drawJointDisc(58, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+      backShin: sliceRegion(data, w, h, 47, 100, 66, 125, 58, 103, undefined, drawJointDisc(58, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+      frontThigh: sliceRegion(data, w, h, 66, 83, 85, 105, 74, 84, undefined, drawJointDisc(74, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+      frontShin: sliceRegion(data, w, h, 66, 100, 85, 125, 74, 103, undefined, drawJointDisc(74, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+    };
+    gtX18RigCache.set(sprite.canvas, rig);
+    return rig;
+  }
+
+  const rig: GtX18Rig = {
+    isMech: true,
+    baseW: sprite.width || 84,
+    baseH: sprite.height || 113,
+    originX: 66,
+    originY: 12 + (sprite.height || 113) * 0.56,
+    backShoulderX: 37,
+    frontShoulderX: 95,
+    shoulderY: 47,
+    backElbowDx: 0,
+    frontElbowDx: 0,
+    upperArmLen: 17,
+    foreArmLen: 30,
+    head: sliceRegion(data, w, h, 45, 8, 87, 39, 66, 39),
+    torso: sliceRegion(data, w, h, 48, 40, 84, 83, 66, 62),
+    backUpperArm: sliceRegion(data, w, h, 23, 37, 48, 67, 37, 47, undefined, drawJointDisc(37, 64, 7.5, 5.2, '#7d7d7d', '#4a4a4a')),
+    backForeArm: sliceRegion(data, w, h, 23, 60, 48, 97, 37, 64, undefined, drawJointDisc(37, 64, 7.5, 5.2, '#7d7d7d', '#4a4a4a')),
+    frontUpperArm: sliceRegion(data, w, h, 84, 37, 109, 67, 95, 47, undefined, drawJointDisc(95, 64, 7.5, 5.2, '#7d7d7d', '#4a4a4a')),
+    frontForeArm: sliceRegion(data, w, h, 84, 60, 109, 97, 95, 64, undefined, drawJointDisc(95, 64, 7.5, 5.2, '#7d7d7d', '#4a4a4a')),
+    backThigh: sliceRegion(data, w, h, 40, 83, 66, 105, 58, 84, undefined, drawJointDisc(58, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+    backShin: sliceRegion(data, w, h, 40, 100, 66, 125, 58, 103, undefined, drawJointDisc(58, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+    frontThigh: sliceRegion(data, w, h, 66, 83, 92, 105, 74, 84, undefined, drawJointDisc(74, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+    frontShin: sliceRegion(data, w, h, 66, 100, 92, 125, 74, 103, undefined, drawJointDisc(74, 103, 6.8, 4.0, '#9a9a9a', '#6e6e6e')),
+  };
+  gtX18RigCache.set(sprite.canvas, rig);
+  return rig;
+}
+
+function solveGtX18Pose(y: number, radius: number, opts: SpriteRenderOptions) {
+  const angle = opts.angle ?? 0;
+  const t = opts.time ?? 0;
+  const dir = Math.cos(angle) < 0 ? -1 : 1;
+  const rawPitch = Math.atan2(Math.sin(angle), Math.max(0.18, Math.abs(Math.cos(angle))));
+  const aimPitch = Math.max(-0.82, Math.min(0.82, rawPitch));
+  const aimArmAngle = -Math.PI * 0.5 + aimPitch;
+
+  const isMoving = !!opts.isMoving;
+  const walkPhase = opts.walkPhase ?? t * 10;
+  const swing = opts.attackSwing ?? 0;
+  const cast = opts.castAnim ?? 0;
+  const kind = String(opts.attackKind ?? 'none');
+  const isMech = !!opts.gtX18MechMode;
+
+  const breath = Math.sin(t * 2.6);
+  const stride = isMoving ? Math.sin(walkPhase) : 0;
+  const backLift = isMoving ? Math.max(0, Math.cos(walkPhase)) : 0;
+  const frontLift = isMoving ? Math.max(0, -Math.cos(walkPhase)) : 0;
+
+  let liftY = isMoving ? Math.abs(Math.sin(walkPhase)) * radius * (opts.gtX18SprintActive ? 0.16 : 0.11) : 0;
+  let drawY = y + radius * 0.02 * breath - liftY;
+  let bodyTilt = isMoving ? (opts.gtX18SprintActive ? 0.24 : 0.08) : breath * 0.018;
+  let spinAngle: number | null = null;
+  let headBobY = breath * 0.9;
+  let headTilt = bodyTilt * 0.35;
+
+  let backHipAng = isMoving ? stride * (opts.gtX18SprintActive ? 0.55 : 0.36) : 0.04;
+  let backKneeBend = isMoving ? backLift * (opts.gtX18SprintActive ? 0.85 : 0.52) : 0.04;
+  let frontHipAng = isMoving ? -stride * (opts.gtX18SprintActive ? 0.55 : 0.36) : -0.04;
+  let frontKneeBend = isMoving ? frontLift * (opts.gtX18SprintActive ? 0.85 : 0.52) : 0.04;
+
+  // Articulated 2-bone elbow stance (same long-arm elbow silhouette as G-T 5.0 / Jeffrey)
+  let backArmUpper = 0.06 + Math.sin(t * 2.3) * 0.04;
+  let backElbowBend = -0.18 - Math.sin(t * 2.3 + 0.5) * 0.04;
+  let frontArmUpper = -0.06 - Math.sin(t * 2.3) * 0.04;
+  let frontElbowBend = -0.22 - Math.cos(t * 2.3) * 0.04;
+
+  if (isMoving) {
+    const sprintMult = opts.gtX18SprintActive ? 1.32 : 1;
+    backArmUpper = stride * 0.48 * sprintMult;
+    backElbowBend = -0.24 - Math.max(0, -stride) * 0.65;
+    frontArmUpper = -stride * 0.48 * sprintMult;
+    frontElbowBend = -0.24 - Math.max(0, stride) * 0.65;
+  }
+
+  let pistolActive = kind === 'gtx18_pistols' && cast > 0.04;
+  let lasersActive = !!opts.gtX18LasersActive || kind === 'gtx18_lasers';
+  let eyeLasersActive = !!opts.gtX18EyeLasersActive || kind === 'gtx18_mech_eye_lasers';
+  let ramActive = !!opts.gtX18RamActive || kind === 'gtx18_ram';
+
+  if (pistolActive || lasersActive) {
+    const recoil = Math.sin(t * 36) * 0.07;
+    bodyTilt = -0.06;
+    headTilt = aimPitch * 0.35;
+    frontArmUpper = aimArmAngle + 0.25 + recoil;
+    frontElbowBend = -0.35 - Math.abs(recoil);
+    backArmUpper = aimArmAngle - 0.15 - recoil;
+    backElbowBend = -0.32 - Math.abs(recoil);
+  }
+
+  if (eyeLasersActive) {
+    bodyTilt = -0.07;
+    headTilt = aimPitch * 0.62 + Math.sin(t * 34) * 0.04;
+  }
+
+  if (ramActive) {
+    bodyTilt = 0.28;
+    headTilt = -0.15;
+    frontArmUpper = -1.05;
+    frontElbowBend = -0.75;
+    backArmUpper = -0.92;
+    backElbowBend = -0.75;
+    backHipAng = -0.42;
+    frontHipAng = 0.28;
+    backKneeBend = 0.55;
+    frontKneeBend = 0.35;
+  }
+
+  if (swing > 0) {
+    const p = Math.max(0, Math.min(1, 1 - swing));
+    if (p < 0.26) {
+      const w = p / 0.26;
+      frontArmUpper = 0.72 * w;
+      frontElbowBend = -1.32 * w;
+      backArmUpper = -0.25 * w;
+      backElbowBend = -0.42 * w;
+      bodyTilt = -0.15 * w;
+    } else {
+      const s = Math.sin(((p - 0.26) / 0.74) * Math.PI);
+      frontArmUpper = 0.72 * (1 - s) + (aimArmAngle + 0.12) * s;
+      frontElbowBend = -1.32 * (1 - s) - 0.12 * s;
+      backArmUpper = 0.45 * s;
+      backElbowBend = -0.35 * s;
+      bodyTilt = 0.24 * s;
+    }
+  }
+
+  // Form 2: Head-Grab Floor Slam (gtX18SlamPhase 0..1)
+  const slamP = opts.gtX18SlamPhase ?? 0;
+  if (slamP > 0) {
+    if (slamP < 0.35) {
+      const u = slamP / 0.35;
+      frontArmUpper = -1.65 * u;
+      frontElbowBend = -0.65 * u;
+      backArmUpper = -1.45 * u;
+      backElbowBend = -0.65 * u;
+      bodyTilt = 0.18 * u;
+    } else if (slamP < 0.68) {
+      const u = (slamP - 0.35) / 0.33;
+      frontArmUpper = -1.65 - 0.8 * u;
+      frontElbowBend = -0.65 + 0.3 * u;
+      backArmUpper = -1.45 - 0.85 * u;
+      backElbowBend = -0.65 + 0.3 * u;
+      bodyTilt = 0.18 - 0.38 * u;
+      drawY -= Math.sin(u * Math.PI) * radius * 0.22;
+    } else {
+      const u = Math.min(1, (slamP - 0.68) / 0.32);
+      frontArmUpper = -2.45 + u * 2.95;
+      frontElbowBend = -0.35 - u * 0.25;
+      backArmUpper = -2.3 + u * 2.8;
+      backElbowBend = -0.35 - u * 0.25;
+      bodyTilt = -0.2 + u * 0.62;
+      backKneeBend = 0.42 * u;
+      frontKneeBend = 0.42 * u;
+    }
+  }
+
+  // Form 2: IM G MAN (arms raised overhead)
+  if (opts.gtX18ImGManActive) {
+    const tremor = Math.sin(t * 24) * 0.04;
+    bodyTilt = -0.14 + tremor * 0.4;
+    headTilt = -0.22;
+    backArmUpper = -2.45 + tremor;
+    backElbowBend = -0.32;
+    frontArmUpper = -2.55 - tremor;
+    frontElbowBend = -0.32;
+    backHipAng = -0.12;
+    frontHipAng = 0.12;
+  }
+
+  // Form 2: Destroy combo cutscene (grab -> flip -> dual punch + lasers -> kick)
+  const destroyP = opts.gtX18DestroyPhase ?? 0;
+  const destroyStage = opts.gtX18DestroyStage ?? 'none';
+  if (destroyP > 0 && destroyStage !== 'none') {
+    if (destroyStage === 'grab') {
+      const u = Math.min(1, destroyP / 0.2);
+      bodyTilt = 0.22 * u;
+      frontArmUpper = -1.35 * u;
+      frontElbowBend = -0.78 * u;
+      backArmUpper = -1.25 * u;
+      backElbowBend = -0.78 * u;
+    } else if (destroyStage === 'flip') {
+      const u = Math.max(0, Math.min(1, (destroyP - 0.2) / 0.28));
+      drawY -= Math.sin(u * Math.PI) * radius * 0.78;
+      spinAngle = dir * (-u * Math.PI * 2);
+      frontArmUpper = -1.85;
+      frontElbowBend = -0.55;
+      backArmUpper = -1.85;
+      backElbowBend = -0.55;
+      backHipAng = -0.45;
+      frontHipAng = -0.45;
+      backKneeBend = 0.75;
+      frontKneeBend = 0.75;
+    } else if (destroyStage === 'punch_lasers') {
+      const jab = Math.sin(t * 38);
+      bodyTilt = 0.16;
+      headTilt = aimPitch * 0.45;
+      frontArmUpper = aimArmAngle + jab * 0.45;
+      frontElbowBend = -0.25 - Math.max(0, -jab) * 0.75;
+      backArmUpper = aimArmAngle - jab * 0.45;
+      backElbowBend = -0.25 - Math.max(0, jab) * 0.75;
+      lasersActive = true;
+      eyeLasersActive = true;
+    } else if (destroyStage === 'kick') {
+      const u = Math.max(0, Math.min(1, (destroyP - 0.82) / 0.18));
+      const snap = Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5);
+      bodyTilt = -0.36 * snap;
+      headTilt = 0.18 * snap;
+      frontHipAng = -1.25 * snap;
+      frontKneeBend = 0.08;
+      backHipAng = 0.24 * snap;
+      backKneeBend = 0.22 * snap;
+      frontArmUpper = 0.55 * snap;
+      frontElbowBend = -0.55;
+      backArmUpper = -0.65 * snap;
+      backElbowBend = -0.45;
+    }
+  }
+
+  // Post IM G MAN collapsed pose
+  if (opts.gtX18Collapsed) {
+    bodyTilt = Math.PI * 0.48;
+    drawY = y + radius * 0.46;
+    headTilt = 0.35;
+    backArmUpper = 0.35;
+    backElbowBend = -0.45;
+    frontArmUpper = 0.55;
+    frontElbowBend = -0.35;
+    backHipAng = 0.18;
+    backKneeBend = 0.32;
+    frontHipAng = -0.1;
+    frontKneeBend = 0.24;
+  }
+
+  return {
+    dir,
+    drawY,
+    bodyTilt,
+    spinAngle,
+    headBobY,
+    headTilt,
+    backArmUpper,
+    backElbowBend,
+    frontArmUpper,
+    frontElbowBend,
+    backHipAng,
+    backKneeBend,
+    frontHipAng,
+    frontKneeBend,
+    pistolActive,
+    lasersActive,
+    eyeLasersActive,
+    ramActive,
+    isMech,
+  };
+}
+
+function getGtX18LocalAnchors(radius: number, opts: SpriteRenderOptions) {
+  const isMech = !!opts.gtX18MechMode;
+  const pose = solveGtX18Pose(0, radius, opts);
+  const baseH = 113;
+  const scale = (radius * 2.52) / baseH;
+  const ox = 66;
+  const oy = 12 + baseH * 0.56;
+  const shoulderY = isMech ? 47 : 49;
+  const backSx = isMech ? 37 : 36.5;
+  const frontSx = isMech ? 95 : 95.5;
+  const elbowDxB = isMech ? 0 : -3;
+  const elbowDxF = isMech ? 0 : 3;
+  const upperLen = isMech ? 17 : 15;
+  const foreLen = isMech ? 30 : 36;
+
+  const evalHand = (sx: number, upper: number, edx: number, elbow: number) => {
+    const cu = Math.cos(upper);
+    const su = Math.sin(upper);
+    const ex = sx + edx * cu - upperLen * su;
+    const ey = shoulderY + edx * su + upperLen * cu;
+    const total = upper + elbow;
+    const ct = Math.cos(total);
+    const st = Math.sin(total);
+    return {
+      lx: (ex - foreLen * st - ox) * scale,
+      ly: (ey + foreLen * ct - oy) * scale,
+    };
+  };
+
+  const evalTorsoPt = (px: number, py: number) => ({
+    lx: (px - ox) * scale,
+    ly: (py - oy) * scale,
+  });
+
+  const evalHeadPt = (px: number, py: number) => {
+    const dx = px - 66;
+    const dy = py - 39;
+    const c = Math.cos(pose.headTilt * 0.55);
+    const s = Math.sin(pose.headTilt * 0.55);
+    return {
+      lx: (66 - ox + dx * c - dy * s) * scale,
+      ly: (39 - oy + pose.headBobY + dx * s + dy * c) * scale,
+    };
+  };
+
+  return {
+    pose,
+    scale,
+    backHand: evalHand(backSx, pose.backArmUpper, elbowDxB, pose.backElbowBend),
+    frontHand: evalHand(frontSx, pose.frontArmUpper, elbowDxF, pose.frontElbowBend),
+    leftShoulder: evalTorsoPt(39, 34),
+    rightShoulder: evalTorsoPt(93, 34),
+    core: evalTorsoPt(66, 52),
+    leftEye: evalHeadPt(48, 21),
+    rightEye: evalHeadPt(84, 21),
+  };
+}
+
+function renderGtX18(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+) {
+  const alpha = opts.alphaOverride ?? opts.alpha ?? 1;
+  if (alpha <= 0.01) return;
+
+  const t = opts.time ?? 0;
+  const isMech = !!opts.gtX18MechMode;
+  const flash = (opts.hitFlash ?? 0) > 0.05;
+  const pose = solveGtX18Pose(y, radius, opts);
+  const spriteKey: SpriteKey = isMech ? 'gt_x18_mech' : 'gt_x18';
+  const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite('gt_x18');
+  const rig = sprite ? getGtX18Rig(sprite, isMech) : null;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  if (opts.gtX18ImGManActive) {
+    const auraR = radius * 1.75;
+    const g = ctx.createRadialGradient(x, pose.drawY, radius * 0.2, x, pose.drawY, auraR);
+    g.addColorStop(0, 'rgba(34, 197, 94, 0.36)');
+    g.addColorStop(0.6, 'rgba(22, 163, 74, 0.16)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, pose.drawY, auraR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (opts.gtX18SprintActive) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.beginPath();
+    ctx.arc(x, pose.drawY, radius * 1.15 + Math.sin(t * 22) * 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawGroundShadow(ctx, x, opts.gtX18Collapsed ? y + radius * 0.25 : y + radius * 0.06, radius * 0.96);
+
+  ctx.save();
+  ctx.translate(x, pose.drawY);
+  if (pose.spinAngle !== null) {
+    ctx.rotate(pose.spinAngle);
+    ctx.scale(pose.dir, 1);
+  } else {
+    ctx.scale(pose.dir, 1);
+    ctx.rotate(pose.bodyTilt);
+  }
+
+  if (rig) {
+    const scale = (radius * 2.52) / Math.max(1, rig.baseH);
+    const ox = rig.originX;
+    const oy = rig.originY;
+
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = false;
+
+    // Back arm (2-bone shoulder -> elbow -> forearm)
+    ctx.save();
+    ctx.translate(rig.backShoulderX - ox, rig.shoulderY - oy);
+    ctx.rotate(pose.backArmUpper);
+    drawJeffreyPart(ctx, rig.backUpperArm, flash);
+    ctx.translate(rig.backElbowDx, rig.upperArmLen);
+    ctx.rotate(pose.backElbowBend);
+    drawJeffreyPart(ctx, rig.backForeArm, flash);
+    ctx.restore();
+
+    // Back leg
+    ctx.save();
+    ctx.translate(58 - ox, 84 - oy);
+    ctx.rotate(pose.backHipAng);
+    drawJeffreyPart(ctx, rig.backThigh, flash);
+    ctx.translate(0, 19);
+    ctx.rotate(pose.backKneeBend);
+    drawJeffreyPart(ctx, rig.backShin, flash);
+    ctx.restore();
+
+    // Front leg
+    ctx.save();
+    ctx.translate(74 - ox, 84 - oy);
+    ctx.rotate(pose.frontHipAng);
+    drawJeffreyPart(ctx, rig.frontThigh, flash);
+    ctx.translate(0, 19);
+    ctx.rotate(pose.frontKneeBend);
+    drawJeffreyPart(ctx, rig.frontShin, flash);
+    ctx.restore();
+
+    // Torso
+    ctx.save();
+    ctx.translate(66 - ox, 62 - oy);
+    drawJeffreyPart(ctx, rig.torso, flash);
+    ctx.restore();
+
+    // Head
+    ctx.save();
+    ctx.translate(66 - ox, 39 - oy + pose.headBobY);
+    ctx.rotate(pose.headTilt * 0.55);
+    drawJeffreyPart(ctx, rig.head, flash);
+    ctx.restore();
+
+    // Front arm (2-bone shoulder -> elbow -> forearm)
+    ctx.save();
+    ctx.translate(rig.frontShoulderX - ox, rig.shoulderY - oy);
+    ctx.rotate(pose.frontArmUpper);
+    drawJeffreyPart(ctx, rig.frontUpperArm, flash);
+    ctx.translate(rig.frontElbowDx, rig.upperArmLen);
+    ctx.rotate(pose.frontElbowBend);
+    drawJeffreyPart(ctx, rig.frontForeArm, flash);
+    ctx.restore();
+
+    ctx.restore();
+  } else {
+    ctx.fillStyle = flash ? '#ffffff' : '#9ca3af';
+    ctx.fillRect(-radius * 0.35, -radius * 0.52, radius * 0.7, radius * 0.85);
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(0, -radius * 0.16, radius * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Energy glows on emitters (green for lasers/eyes/core, yellow for pistols)
+  const anchors = getGtX18LocalAnchors(radius, opts);
+  const drawGtFlare = (pt: LocalPoint, rr: number, col: string) => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.78;
+    ctx.beginPath();
+    ctx.arc(pt.lx, pt.ly, radius * rr * (1 + Math.sin(t * 30) * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(pt.lx, pt.ly, radius * rr * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (pose.pistolActive) {
+    drawGtFlare(anchors.backHand, 0.18, '#facc15');
+    drawGtFlare(anchors.frontHand, 0.18, '#facc15');
+  }
+  if (pose.lasersActive) {
+    if (isMech) {
+      drawGtFlare(anchors.backHand, 0.2, '#22c55e');
+      drawGtFlare(anchors.frontHand, 0.2, '#22c55e');
+    } else {
+      drawGtFlare(anchors.leftShoulder, 0.18, '#22c55e');
+      drawGtFlare(anchors.rightShoulder, 0.18, '#22c55e');
+      drawGtFlare(anchors.backHand, 0.17, '#22c55e');
+      drawGtFlare(anchors.frontHand, 0.17, '#22c55e');
+      drawGtFlare(anchors.core, 0.2, '#22c55e');
+    }
+  }
+  if (pose.eyeLasersActive) {
+    drawGtFlare(anchors.leftEye, 0.14, '#22c55e');
+    drawGtFlare(anchors.rightEye, 0.14, '#22c55e');
+  }
+  if (opts.gtX18ImGManActive) {
+    drawGtFlare(anchors.core, 0.28, '#4ade80');
+    drawGtFlare(anchors.leftEye, 0.16, '#4ade80');
+    drawGtFlare(anchors.rightEye, 0.16, '#4ade80');
+  }
+
+  // Green Ram front shield arc
+  if (pose.ramActive) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#22c55e';
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.24)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(radius * 0.35, -radius * 0.1, radius * 1.12, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  if ((opts.shieldRatio ?? 0) > 0) {
+    drawShieldRing(ctx, x, pose.drawY, radius, opts.shieldRatio ?? 0, '#22c55e', t);
+  }
+  ctx.restore();
+}
+
+// ============================================================
 // Articulated Hero Renderer
 // ============================================================
 
@@ -2631,6 +3257,11 @@ export const drawHeroSprite = (
       voidActive: opts.jeffreyVoidActive,
       alpha,
     });
+    return;
+  }
+
+  if (charId === 'gt_x18') {
+    renderGtX18(ctx, x, y, r, opts);
     return;
   }
 
@@ -2734,18 +3365,21 @@ export const drawHeroSprite = (
     ctx.save();
     ctx.scale(scale, scale);
 
-    // 0. Watchman TVMan raised purple dorsal claws overlay (drawn behind shoulders/torso)
-    if (charId === 'watchman_tvman' && opts.wmTvClawsOut) {
+    // 0. Watchman TVMan raised purple dorsal claws overlay (visible immediately at normal proportional size, hidden while out/on cooldown)
+    if (charId === 'watchman_tvman' && !opts.wmTvClawsOut) {
       const clawsSprite = getLoadedSprite('watchman_tvman_claws');
       const clawsRig = clawsSprite ? getWatchmanClawsRig(clawsSprite) : null;
       if (clawsSprite && clawsRig) {
-        const clawS = rig.baseH / Math.max(1, clawsRig.baseH);
+        const clawS =
+          sprite.origHeight && clawsSprite.origHeight
+            ? sprite.origHeight / clawsSprite.origHeight
+            : 1;
         const clawSwing =
           pose.armsFiring
             ? 0.25 + Math.sin(t * 28) * 0.08
             : Math.sin(t * 5.2) * 0.09 + ((opts.attackSwing ?? 0) > 0 ? 0.28 : 0);
         ctx.save();
-        ctx.translate(rig.torsoLeftX - ox - 4 * bodyUnit, rig.shoulderY - oy - 4 * bodyUnit);
+        ctx.translate(rig.torsoLeftX - ox - 2 * bodyUnit, rig.shoulderY - oy - 2 * bodyUnit);
         ctx.rotate(-0.18 - clawSwing);
         ctx.scale(clawS, clawS);
         ctx.drawImage(
@@ -2756,7 +3390,7 @@ export const drawHeroSprite = (
         ctx.restore();
 
         ctx.save();
-        ctx.translate(rig.torsoRightX - ox + 4 * bodyUnit, rig.shoulderY - oy - 4 * bodyUnit);
+        ctx.translate(rig.torsoRightX - ox + 2 * bodyUnit, rig.shoulderY - oy - 2 * bodyUnit);
         ctx.rotate(0.18 + clawSwing);
         ctx.scale(clawS, clawS);
         ctx.drawImage(
@@ -3312,11 +3946,13 @@ export const drawEnemySprite = (
           ? '#a3e635'
           : enemyId === 'watchman'
             ? '#f97316'
-            : enemyId === 'infected_speakerman'
-              ? opts.infectedGt3Phase
-                ? '#fb923c'
-                : '#eab308'
-              : '#ef4444';
+            : enemyId === 'zombie_utsm'
+              ? '#dc2626'
+              : enemyId === 'infected_speakerman'
+                ? opts.infectedGt3Phase
+                  ? '#fb923c'
+                  : '#eab308'
+                : '#ef4444';
 
   drawPoseMuzzleAndCoreGlow(ctx, radius, t, accent, pose, opts, enemyGlowCol, spriteKey, enemyId);
 
@@ -3331,6 +3967,44 @@ export const drawEnemySprite = (
     ctx.beginPath();
     ctx.arc(mouthPt.lx, mouthPt.ly, radius * 0.24, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  // Zombie UTSM core & shoulder blasters dynamic glows
+  if (enemyId === 'zombie_utsm') {
+    const zombieAnchors = getRigAnchorContext(spriteKey, radius, pose);
+    const corePt = zombieAnchors.torsoPt(0.04, -0.40);
+    const isFiringLaser = !!opts.zombieLaserActive || (opts.laserWindup ?? 0) > 0;
+    const isFiringBlasters = (opts.zombieBlasterAnim ?? 0) > 0;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const coreR = radius * (isFiringLaser ? 0.34 : 0.22) * (1 + Math.sin(t * 18) * 0.12);
+    ctx.fillStyle = '#dc2626';
+    ctx.globalAlpha = isFiringLaser ? 0.95 : 0.7;
+    ctx.beginPath();
+    ctx.arc(corePt.lx, corePt.ly, coreR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fee2e2';
+    ctx.beginPath();
+    ctx.arc(corePt.lx, corePt.ly, coreR * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isFiringBlasters) {
+      const leftSho = zombieAnchors.torsoPt(-0.48, -0.72);
+      const rightSho = zombieAnchors.torsoPt(0.48, -0.72);
+      for (const sho of [leftSho, rightSho]) {
+        ctx.fillStyle = '#ef4444';
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(sho.lx, sho.ly, radius * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sho.lx, sho.ly, radius * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -3361,16 +4035,24 @@ export const drawEnemySprite = (
 
   ctx.restore();
 
-  // Boss world-space scream ring for Infected UTSM
+  // Boss world-space scream ring for Infected UTSM & Zombie UTSM
   if ((opts.speakerSoundBlastProgress ?? 0) > 0) {
     const p = opts.speakerSoundBlastProgress ?? 0;
+    const isZombie = enemyId === 'zombie_utsm';
     ctx.save();
-    ctx.strokeStyle = '#eab308';
-    ctx.globalAlpha = Math.max(0.15, 0.8 * (1 - p * 0.5));
-    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = isZombie ? '#dc2626' : '#eab308';
+    ctx.globalAlpha = Math.max(0.15, 0.85 * (1 - p * 0.45));
+    ctx.lineWidth = isZombie ? 5.5 : 4.5;
     ctx.beginPath();
-    ctx.arc(x, y, radius * (0.85 + p * 2.1), 0, Math.PI * 2);
+    ctx.arc(x, y, radius * (0.85 + p * 2.2), 0, Math.PI * 2);
     ctx.stroke();
+    if (isZombie) {
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * (0.65 + p * 1.6), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -4232,7 +4914,8 @@ export const drawPreviewSprite = (
   kind: 'char' | 'enemy',
   id: CharacterId | EnemyId,
   time: number,
-  oldGt4Model = false
+  oldGt4Model = false,
+  gtX18MechMode = false
 ) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -4251,6 +4934,7 @@ export const drawPreviewSprite = (
       isMoving: false,
       scaleMultiplier: 1,
       titanBattleMode: false,
+      gtX18MechMode,
     });
   } else {
     drawEnemySprite(ctx, id as EnemyId, cx, cy, r, {
@@ -4352,6 +5036,15 @@ function getEnemySpriteKey(enemyId: EnemyId, opts: SpriteRenderOptions): SpriteK
   return enemyId;
 }
 
+function toWorldFromGtX18(
+  x: number,
+  pose: ReturnType<typeof solveGtX18Pose>,
+  pt: LocalPoint
+): { x: number; y: number } {
+  const ang = pose.spinAngle !== null ? pose.spinAngle : pose.bodyTilt;
+  return rotateAround(x, pose.drawY, pt.lx, pt.ly, pose.dir, ang);
+}
+
 export const getHeroCoreWorldPos = (
   charId: CharacterId,
   x: number,
@@ -4363,6 +5056,11 @@ export const getHeroCoreWorldPos = (
   if (charId === 'jeffrey') {
     const jp = solveJeffreyPose(y, r, opts);
     return rotateAround(x, jp.drawY, r * 0.04, -r * 0.38, jp.dir, jp.bodyTilt);
+  }
+  if (charId === 'gt_x18') {
+    const gx = getGtX18LocalAnchors(r, opts);
+    gx.pose.drawY += y;
+    return toWorldFromGtX18(x, gx.pose, gx.core);
   }
   const pose = solvePose(y, r, opts, false);
   const anchors = getRigAnchorContext(getHeroSpriteKey(charId, opts), r, pose);
@@ -4393,6 +5091,14 @@ export const getHeroHandWorldPositions = (
     return [
       evalArm(36.5, 48, jp.backArmUpper, jp.backElbowBend),
       evalArm(94.5, 48, jp.frontArmUpper, jp.frontElbowBend),
+    ];
+  }
+  if (charId === 'gt_x18') {
+    const gx = getGtX18LocalAnchors(r, opts);
+    gx.pose.drawY += y;
+    return [
+      toWorldFromGtX18(x, gx.pose, gx.backHand),
+      toWorldFromGtX18(x, gx.pose, gx.frontHand),
     ];
   }
 
@@ -4454,6 +5160,21 @@ export const getHeroLaserWorldOrigins = (
     ];
   }
 
+  if (charId === 'gt_x18') {
+    const gx = getGtX18LocalAnchors(r, opts);
+    gx.pose.drawY += y;
+    if (opts.gtX18MechMode) {
+      return [
+        toWorldFromGtX18(x, gx.pose, gx.leftEye),
+        toWorldFromGtX18(x, gx.pose, gx.rightEye),
+      ];
+    }
+    return [
+      toWorldFromGtX18(x, gx.pose, gx.leftShoulder),
+      toWorldFromGtX18(x, gx.pose, gx.rightShoulder),
+    ];
+  }
+
   const pose = solvePose(y, r, opts, false);
   const anchors = getRigAnchorContext(getHeroSpriteKey(charId, opts), r, pose);
   if (charId === 'mafia') {
@@ -4488,6 +5209,32 @@ export const getHeroLaserWorldOrigins = (
   return [
     toWorldFromPose(x, pose, anchors.backHand),
     toWorldFromPose(x, pose, anchors.frontHand),
+  ];
+};
+
+export const getGtX18LaserOrigins = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): { x: number; y: number }[] => {
+  const r = radius * (opts.scaleMultiplier ?? 1);
+  const gx = getGtX18LocalAnchors(r, opts);
+  gx.pose.drawY += y;
+  if (opts.gtX18MechMode) {
+    return [
+      toWorldFromGtX18(x, gx.pose, gx.leftEye),
+      toWorldFromGtX18(x, gx.pose, gx.rightEye),
+      toWorldFromGtX18(x, gx.pose, gx.backHand),
+      toWorldFromGtX18(x, gx.pose, gx.frontHand),
+    ];
+  }
+  return [
+    toWorldFromGtX18(x, gx.pose, gx.leftShoulder),
+    toWorldFromGtX18(x, gx.pose, gx.rightShoulder),
+    toWorldFromGtX18(x, gx.pose, gx.backHand),
+    toWorldFromGtX18(x, gx.pose, gx.frontHand),
+    toWorldFromGtX18(x, gx.pose, gx.core),
   ];
 };
 
@@ -4726,6 +5473,7 @@ export const getInfiniteEnemyEmitterOrigins = (
   hands: [{ x: number; y: number }, { x: number; y: number }];
   pods: { x: number; y: number }[];
   cannon: { x: number; y: number };
+  shoulders?: [{ x: number; y: number }, { x: number; y: number }];
 } => {
   if (type === 'gman4') {
     const em = getGman4EmitterWorldPositions(x, y, radius, opts);
@@ -4770,6 +5518,7 @@ export const getInfiniteEnemyEmitterOrigins = (
   else if (type === 'g_t_3') spriteKey = 'inf_gt3';
   else if (type === 'skull') spriteKey = 'skull';
   else if (type === 'infected_speakerman') spriteKey = opts.infectedGt3Phase ? 'inf_gt3' : 'infected_speakerman';
+  else if (type === 'zombie_utsm') spriteKey = 'zombie_utsm';
 
   const pose = solvePose(y, radius, opts, true);
   const anchors = getRigAnchorContext(spriteKey, radius, pose);
@@ -4786,6 +5535,11 @@ export const getInfiniteEnemyEmitterOrigins = (
           toWorldFromPose(x, pose, anchors.headPt(0.34, -0.56)),
         ]
       : [toWorldFromPose(x, pose, anchors.headPt(0.20, -0.86))];
+
+  const shoulders: [{ x: number; y: number }, { x: number; y: number }] = [
+    toWorldFromPose(x, pose, anchors.torsoPt(-0.48, -0.72)),
+    toWorldFromPose(x, pose, anchors.torsoPt(0.48, -0.72)),
+  ];
 
   const pods =
     type === 'g_t_3' || (type === 'infected_speakerman' && opts.infectedGt3Phase)
@@ -4808,6 +5562,7 @@ export const getInfiniteEnemyEmitterOrigins = (
     hands: [backHand, frontHand],
     pods,
     cannon: backHand,
+    shoulders,
   };
 };
 

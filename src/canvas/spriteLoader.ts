@@ -50,7 +50,8 @@ export type SpriteKey =
   | 'doom_god'
   | 'astro_speakerman_spear'
   | 'astro_speakerman_coil'
-  | 'astro_speakerman_speakers';
+  | 'astro_speakerman_speakers'
+  | 'gt_x18_mech';
 
 const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   videotaper: './assets/aistudio/IMG_20261201_213351_489_6f940939.jpg',
@@ -93,6 +94,7 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   inf_gt3: './assets/aistudio/____________337_20261207111221_e6ce4194.png',
   inf_infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
   infected_speakerman: './assets/aistudio/____________338_20261207111747_9ba49719.png',
+  zombie_utsm: './assets/aistudio/____________353_20261213133100_de025461.png',
   watchman_tvman: './assets/aistudio/____________339_20261209152751_92cf30c9.png?v=2',
   watchman_tvman_claws: './assets/aistudio/____________339_20261209152804_e638b5b8.png?v=2',
   astroduchess: './assets/aistudio/____________340_20261210091032_9b34f556.png',
@@ -102,6 +104,8 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   astro_speakerman_spear: './assets/aistudio/____________350_20261212134348_bcccb051.png',
   astro_speakerman_coil: './assets/aistudio/____________317_20261212005157_a4ade352.png',
   astro_speakerman_speakers: './assets/aistudio/____________317_20261212010122_c84dc400.png',
+  gt_x18: './assets/aistudio/____________342_20261214112523_ca1141ce.png',
+  gt_x18_mech: './assets/aistudio/____________355_20261214112617_fcd71050.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([

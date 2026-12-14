@@ -68,6 +68,7 @@ export interface CloudPlayerProfile {
   charMastery?: Record<string, number>;
   claimedGrantIds?: string[];
   wins?: number;
+  x18Fragments?: number;
   updatedAt: number;
 }
 
@@ -97,6 +98,7 @@ const VALID_CHARACTER_IDS = new Set([
   'watchman_tvman',
   'jeffrey',
   'astro_speakerman',
+  'gt_x18',
 ]);
 
 const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-gtaltw4xkg2qdwh5rvhnkl-514645942015.europe-west1.run.app';
@@ -472,6 +474,41 @@ export function addTvmanDamage(userId: string, amount: number): number {
     const current = loadTvmanDamage(userId);
     const next = current + Math.max(0, amount);
     localStorage.setItem(getTvmanDamageStorageKey(userId), String(next));
+    return next;
+  } catch {
+    return 0;
+  }
+}
+
+export function getX18FragmentsStorageKey(userId: string): string {
+  return `titan_x18_fragments_${userId}`;
+}
+
+export function loadX18Fragments(userId: string): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = localStorage.getItem(getX18FragmentsStorageKey(userId));
+    if (raw) {
+      const parsed = parseInt(raw, 10);
+      if (!isNaN(parsed)) return Math.max(0, parsed);
+    }
+  } catch {}
+  return 0;
+}
+
+export function saveX18Fragments(userId: string, amount: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getX18FragmentsStorageKey(userId), String(Math.max(0, Math.round(amount))));
+  } catch {}
+}
+
+export function addX18Fragments(userId: string, amount: number): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const current = loadX18Fragments(userId);
+    const next = current + Math.max(0, Math.round(amount));
+    localStorage.setItem(getX18FragmentsStorageKey(userId), String(next));
     return next;
   } catch {
     return 0;
@@ -1387,12 +1424,16 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
     charMastery,
     claimedGrantIds: loadClaimedGrantIds(userId),
     wins: loadLocalWins(userId),
+    x18Fragments: loadX18Fragments(userId),
     updatedAt: loadLocalUpdatedAt(userId) || Date.now(),
   };
 }
 
 export function applyProfileLocally(userId: string, profile: CloudPlayerProfile): void {
   saveLocalCoins(userId, profile.coins);
+  if (typeof profile.x18Fragments === 'number') {
+    saveX18Fragments(userId, profile.x18Fragments);
+  }
   const playtime = Math.max(0, Math.floor(profile.playtimeSeconds || 0));
   const unlocked = { ...profile.unlockedChars };
   if (playtime >= CLOCKMAN_UNLOCK_PLAYTIME_SECONDS) {

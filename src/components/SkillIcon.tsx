@@ -1377,6 +1377,107 @@ export const SkillIcon: React.FC<SkillIconProps> = ({
           </svg>
         );
 
+      case 'gtx18_punch':
+      case 'gtx18_mech_punch':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M7 18l4-7h10l4 5-2 7H10l-3-5z" fill="#3f3f46" stroke="#4ade80" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M11 11v5M16 11v5M21 11v5" stroke="#86efac" strokeWidth="1.4" />
+            <path d="M24 9l5-3M26 16h5M24 23l5 3" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'gtx18_pistols':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 13h15l2 3H11l-2 6H5l2-6H4v-3z" fill="#3f3f46" stroke="#facc15" strokeWidth="1.6" strokeLinejoin="round" />
+            <circle cx="24" cy="10" r="2.3" fill="#fde047" />
+            <circle cx="28" cy="15" r="2.1" fill="#facc15" />
+            <circle cx="24" cy="21" r="2" fill="#fde047" />
+          </svg>
+        );
+
+      case 'gtx18_lasers':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="7" cy="16" r="4" fill="#166534" stroke="#4ade80" strokeWidth="1.6" />
+            <path d="M11 10l17-4M11 16h18M11 22l17 4" stroke="#22c55e" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M11 10l17-4M11 16h18M11 22l17 4" stroke="#bbf7d0" strokeWidth="1.1" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'gtx18_ram':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 11h10M2 16h12M4 21h10" stroke="#86efac" strokeWidth="2" strokeLinecap="round" />
+            <path d="M17 6c6 2 10 6 10 10s-4 8-10 10V6z" fill="#14532d" fillOpacity="0.65" stroke="#4ade80" strokeWidth="2" />
+          </svg>
+        );
+
+      case 'gtx18_shield':
+      case 'gtx18_mech_shield':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M16 4l10 4v7c0 6.8-4.4 11.3-10 13-5.6-1.7-10-6.2-10-13V8l10-4z" fill="#14532d" fillOpacity="0.7" stroke="#4ade80" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="16" cy="15" r="3.5" fill="#22c55e" stroke="#dcfce7" strokeWidth="1.2" />
+          </svg>
+        );
+
+      case 'gtx18_transform':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="9" y="8" width="14" height="16" rx="2" fill="#27272a" stroke="#10b981" strokeWidth="1.8" />
+            <circle cx="16" cy="16" r="3.5" fill="#22c55e" stroke="#bbf7d0" strokeWidth="1.2" />
+            <path d="M4 12v8M28 12v8M12 4h8M12 28h8" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'gtx18_mech_eye_lasers':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <ellipse cx="10" cy="13" rx="3" ry="2.2" fill="#4ade80" />
+            <ellipse cx="10" cy="19" rx="3" ry="2.2" fill="#4ade80" />
+            <path d="M13 13l16-3M13 19l16 3" stroke="#22c55e" strokeWidth="3" strokeLinecap="round" />
+            <path d="M13 13l16-3M13 19l16 3" stroke="#dcfce7" strokeWidth="1.1" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'gtx18_mech_slam':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="11" r="4" fill="#3f3f46" stroke="#4ade80" strokeWidth="1.7" />
+            <path d="M9 12l4-4M23 12l-4-4M16 15v9" stroke="#22c55e" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M5 26h22M8 22l3 4M24 22l-3 4" stroke="#86efac" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'gtx18_mech_sprint':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M3 10h9M2 16h11M5 22h8" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" />
+            <path d="M15 8l7 5-5 5 6 7M22 13l6-1" stroke="#22c55e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'gtx18_im_g_man':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="11" fill="#09090b" stroke="#e2e8f0" strokeWidth="2" />
+            <circle cx="16" cy="16" r="6" stroke="#facc15" strokeWidth="1.5" strokeDasharray="2 2" />
+            <path d="M16 10v6l4 2" stroke="#f8fafc" strokeWidth="2" strokeLinecap="round" />
+            <path d="M6 6l20 20" stroke="#94a3b8" strokeWidth="1.3" opacity="0.7" />
+          </svg>
+        );
+
+      case 'gtx18_destroy':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M5 5l22 22M27 5L5 27" stroke="#ef4444" strokeWidth="2.8" strokeLinecap="round" />
+            <circle cx="16" cy="16" r="6" fill="#09090b" stroke="#22c55e" strokeWidth="2" />
+            <circle cx="16" cy="16" r="2.2" fill="#ef4444" />
+          </svg>
+        );
+
       default:
         // Graceful fallback: high-contrast emoji if no SVG match
         return <span className="text-base sm:text-lg leading-none">{fallbackEmoji ?? '⚔️'}</span>;

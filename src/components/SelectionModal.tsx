@@ -8,6 +8,7 @@ import {
   ENEMY_LIST,
   TITAN_BATTLE_SKILLS,
   GT5_BATTLE_SKILLS,
+  GT_X18_MECH_SKILLS,
 } from '../data/roster';
 import { BattleResult, CharacterId, EnemyId, GamePhase } from '../types/game';
 import {
@@ -68,6 +69,7 @@ import {
   loadAtWatchmanAny,
   isAstroTechQuestUnlocked,
   ASTRO_TECH_SKIP_COST,
+  loadX18Fragments,
 } from '../utils/userProfile';
 import { MasteryModal } from './MasteryModal';
 import { PreviewCanvas } from './PreviewCanvas';
@@ -156,6 +158,7 @@ interface SelectionModalProps {
   articulatedKnees?: boolean;
   maxFps?: number;
   playtimeSeconds?: number;
+  x18Fragments?: number;
   unlockedChars: Record<string, boolean>;
   charMastery?: CharMasteryMap;
   onSelectChar?: (charId: CharacterId) => void;
@@ -179,6 +182,7 @@ interface SelectionModalProps {
   onOpenPvp?: () => void;
   onOpenSandbox?: () => void;
   onOpenSandboxCommands?: () => void;
+  onOpenInventory?: () => void;
 }
 
 export const SelectionModal: React.FC<SelectionModalProps> = ({
@@ -192,6 +196,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   articulatedKnees = false,
   maxFps = 0,
   playtimeSeconds = 0,
+  x18Fragments,
   unlockedChars,
   charMastery,
   onSelectChar,
@@ -215,6 +220,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   onOpenPvp,
   onOpenSandbox,
   onOpenSandboxCommands,
+  onOpenInventory,
 }) => {
   const [activeTab, setActiveTab] = useState<'heroes' | 'bosses' | 'modes' | 'skills'>('heroes');
   const [heroFilter, setHeroFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
@@ -353,6 +359,16 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
               className="arcade-btn px-2.5 py-1 bg-amber-950/60 hover:bg-amber-900/80 border border-amber-500/60 text-amber-200 text-xs font-bold cursor-pointer shrink-0"
             >
               Лидерборды
+            </button>
+          )}
+
+          {onOpenInventory && (
+            <button
+              type="button"
+              onClick={onOpenInventory}
+              className="arcade-btn px-2.5 py-1 bg-red-950/60 hover:bg-red-900/80 border border-red-500/60 text-red-200 text-xs font-bold cursor-pointer shrink-0"
+            >
+              📦 Инвентарь
             </button>
           )}
 
@@ -1197,6 +1213,31 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                         );
                       })()}
 
+                      {char.id === 'gt_x18' && !isUnlocked && (() => {
+                        const uid = userProfile?.id ?? 'guest';
+                        const frags = x18Fragments ?? loadX18Fragments(uid);
+                        const hasFrags = frags >= 404;
+                        return (
+                          <div className="bg-slate-900/90 border border-emerald-500/50 clip-chamfer-sm p-2 text-[10px] space-y-1">
+                            <div className="font-display font-bold text-emerald-300 uppercase">
+                              ТРЕБОВАНИЯ ДЛЯ ПОКУПКИ
+                            </div>
+                            <div className="flex justify-between font-mono-num">
+                              <span className="text-slate-300">Осколки X18 (с Zombie UTSM)</span>
+                              <span className={hasFrags ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                                {Math.min(404, frags)}/404 💎
+                              </span>
+                            </div>
+                            <div className="flex justify-between font-mono-num">
+                              <span className="text-slate-300">Монеты</span>
+                              <span className={canAfford ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                                {Math.min(8000, coins)}/8000 🪙
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
                       {/* Main Action Button */}
                       {isUnlocked ? (
                         <div className="flex items-center gap-2">
@@ -1366,6 +1407,31 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                             >
                               <span>{atDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
                               <span className="font-mono-num font-bold">({price} монет)</span>
+                            </button>
+                          );
+                        })()
+                      ) : char.id === 'gt_x18' ? (
+                        (() => {
+                          const uid = userProfile?.id ?? 'guest';
+                          const frags = x18Fragments ?? loadX18Fragments(uid);
+                          const hasEnoughFrags = frags >= 404;
+                          const canBuyGtX18 = canAfford && hasEnoughFrags;
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (canBuyGtX18) onUnlockChar('gt_x18');
+                              }}
+                              disabled={!canBuyGtX18}
+                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                                canBuyGtX18
+                                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>КУПИТЬ</span>
+                              <span className="font-mono-num font-bold">(8000 🪙 · 404 X18)</span>
                             </button>
                           );
                         })()
@@ -1618,14 +1684,22 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                 ? TITAN_BATTLE_SKILLS
                 : stanceTab === 'battle' && currentHero.id === 'gt5'
                   ? GT5_BATTLE_SKILLS
-                  : currentHero.skills;
+                  : stanceTab === 'battle' && currentHero.id === 'gt_x18'
+                    ? GT_X18_MECH_SKILLS
+                    : currentHero.skills;
+            const isGtX18MechPreview = currentHero.id === 'gt_x18' && stanceTab === 'battle';
 
             return (
               <div className="relative z-10 flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
                 {/* Header / Hero info & Controls */}
                 <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-800 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <PreviewCanvas kind="char" id={currentHero.id} active={true} />
+                    <PreviewCanvas
+                      kind="char"
+                      id={currentHero.id}
+                      active={true}
+                      gtX18MechMode={isGtX18MechPreview}
+                    />
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
@@ -1639,13 +1713,14 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                       </div>
                       <h3 className="font-display text-sm sm:text-base font-bold" style={{ color: currentHero.accentHex }}>
                         {currentHero.name}
+                        {isGtX18MechPreview ? ' (Меха режим)' : ''}
                       </h3>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    {/* Stance toggle for Titan & GT5 */}
-                    {(currentHero.id === 'titan' || currentHero.id === 'gt5') && (
+                    {/* Stance toggle for Titan, GT5, and G-T X18 */}
+                    {(currentHero.id === 'titan' || currentHero.id === 'gt5' || currentHero.id === 'gt_x18') && (
                       <div className="flex items-center bg-slate-900 border border-slate-700 clip-chamfer-sm p-0.5 text-[11px] font-display font-bold">
                         <button
                           type="button"
@@ -1654,16 +1729,20 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                             stanceTab === 'normal' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          Обычный
+                          {currentHero.id === 'gt_x18' ? '1 форма' : 'Обычный'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setStanceTab('battle')}
                           className={`px-2 py-0.5 clip-chamfer-sm cursor-pointer transition-colors ${
-                            stanceTab === 'battle' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                            stanceTab === 'battle'
+                              ? currentHero.id === 'gt_x18'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-amber-600 text-white'
+                              : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          Боевой
+                          {currentHero.id === 'gt_x18' ? 'Меха режим' : 'Боевой'}
                         </button>
                       </div>
                     )}
@@ -1682,7 +1761,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                     </button>
 
                     <div className="text-right text-[11px] font-mono-num text-slate-300 hidden sm:block">
-                      <div>ХП: <span className="font-bold text-white">{currentHero.maxHp}</span></div>
+                      <div>ХП: <span className="font-bold text-white">{isGtX18MechPreview ? 925 : currentHero.maxHp}</span></div>
                       <div>Скорость: <span className="font-bold text-cyan-300">{currentHero.speed}</span></div>
                     </div>
                   </div>

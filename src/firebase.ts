@@ -52,6 +52,7 @@ const ALLOWED_CHAR_IDS = new Set([
   'watchman_tvman',
   'jeffrey',
   'astro_speakerman',
+  'gt_x18',
 ]);
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;

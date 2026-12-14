@@ -8,6 +8,7 @@ export interface PreviewCanvasProps {
   id: CharacterId | EnemyId;
   active?: boolean;
   oldGt4Model?: boolean;
+  gtX18MechMode?: boolean;
 }
 
 export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
@@ -15,6 +16,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
   id,
   active = false,
   oldGt4Model = false,
+  gtX18MechMode = false,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -24,10 +26,10 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
 
     // Static draw for inactive cards (drastically reduces CPU & GPU by 90% in menu)
     if (!active) {
-      drawPreviewSprite(canvas, kind, id, 0, oldGt4Model);
+      drawPreviewSprite(canvas, kind, id, 0, oldGt4Model, gtX18MechMode);
       const unsub = subscribeSpritesLoaded(() => {
         if (ref.current) {
-          drawPreviewSprite(ref.current, kind, id, 0, oldGt4Model);
+          drawPreviewSprite(ref.current, kind, id, 0, oldGt4Model, gtX18MechMode);
         }
       });
       return () => {
@@ -44,7 +46,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
       if (ref.current && now - lastDraw >= 40) {
         lastDraw = now;
         const t = (now - start) / 1000;
-        drawPreviewSprite(ref.current, kind, id, t, oldGt4Model);
+        drawPreviewSprite(ref.current, kind, id, t, oldGt4Model, gtX18MechMode);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -52,7 +54,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
     raf = requestAnimationFrame(tick);
     const unsub = subscribeSpritesLoaded(() => {
       if (ref.current) {
-        drawPreviewSprite(ref.current, kind, id, 0, oldGt4Model);
+        drawPreviewSprite(ref.current, kind, id, 0, oldGt4Model, gtX18MechMode);
       }
     });
 
@@ -60,7 +62,7 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = React.memo(({
       cancelAnimationFrame(raf);
       unsub();
     };
-  }, [kind, id, active, oldGt4Model]);
+  }, [kind, id, active, oldGt4Model, gtX18MechMode]);
 
   return (
     <canvas
