@@ -437,3 +437,13 @@ export function getEffectiveHeroScale(
   }
   return 1;
 }
+
+export function getHeroDamageMultiplier(charId: CharacterId, masteryMap?: CharMasteryMap): number {
+  const xp = getCharacterMasteryXp(charId, masteryMap);
+  let mult = 1.0;
+  if (charId === 'brute' && hasMasteryPerk('brute', xp, 100)) mult *= 2.0;
+  if (charId === 'speakerman' && hasMasteryPerk('speakerman', xp, 25)) mult *= 1.5;
+  if (charId === 'speakerman' && hasMasteryPerk('speakerman', xp, 100)) mult *= 1.25;
+  return mult;
+}
+

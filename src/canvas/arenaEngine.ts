@@ -33,6 +33,7 @@ import {
   getEffectiveHeroMaxShield,
   getEffectiveHeroBaseSpeed,
   getEffectiveHeroScale,
+  getHeroDamageMultiplier,
 } from '../data/mastery';
 import {
   AttackAnimKind,
@@ -6688,8 +6689,12 @@ export class ArenaEngine {
         this.pSwing = 1;
         this.spawnMeleeSlash(aimAngle, 130, '#2dd4bf', 28, 280, false);
       } else if (slot === 1) {
-        // Лазеры рук (длительный ДПС-луч из бластеров обеих рук: 8 тиков по 2.75 = ровно 22 урона на луч, 44 суммарно)
-        this.sfx.laser(0.85);
+        // Лазеры рук (длительный ДПС-луч из бластеров обеих рук)
+        const vtXp = getCharacterMasteryXp('videotaper', this.charMastery);
+        const hasVt50 = hasMasteryPerk('videotaper', vtXp, 50);
+        const dur = hasVt50 ? 1.2 : 0.8;
+        const ticks = hasVt50 ? 12 : 8;
+        this.sfx.laser(dur);
         this.pAttackKind = 'lasers';
         this.pCastAnim = 1;
         this.spawnSustainedBeam({
@@ -6703,8 +6708,8 @@ export class ArenaEngine {
           color: '#2dd4bf',
           followOwnerAim: true,
           trackRate: 0,
-          duration: 0.8,
-          ticks: 8,
+          duration: dur,
+          ticks: ticks,
           damagePerTick: 2.75,
           knockbackPerTick: 12.5,
         });
@@ -6719,8 +6724,8 @@ export class ArenaEngine {
           color: '#5eead4',
           followOwnerAim: true,
           trackRate: 0,
-          duration: 0.8,
-          ticks: 8,
+          duration: dur,
+          ticks: ticks,
           damagePerTick: 2.75,
           knockbackPerTick: 12.5,
         });
@@ -7162,12 +7167,16 @@ export class ArenaEngine {
       } else if (slot === 5) {
         this.pTvmanLastCoreCd = skill.cooldown;
         if (this.pTvmanCoreNext === 'laser') {
-          // Лазер Ядра - 100/0.5с × 2.5с, стоп оба [кд 5с] -> далее Орб
+          // Лазер Ядра
           this.pTvmanCoreNext = 'orb';
-          this.pTvmanCoreLaserTimer = 2.5;
+          const tvXp = getCharacterMasteryXp('tvman', this.charMastery);
+          const hasTv50 = hasMasteryPerk('tvman', tvXp, 50);
+          const laserDur = hasTv50 ? 3.75 : 2.5;
+          const laserTicks = hasTv50 ? 8 : 5;
+          this.pTvmanCoreLaserTimer = laserDur;
           this.pAttackKind = 'tv_core_laser';
           this.pCastAnim = 1;
-          this.sfx.laser(2.5);
+          this.sfx.laser(laserDur);
           this.spawnSustainedBeam({
             fromPlayer: true,
             emitterIndex: 0,
@@ -7178,8 +7187,8 @@ export class ArenaEngine {
             color: '#a855f7',
             followOwnerAim: true,
             trackRate: 0,
-            duration: 2.5,
-            ticks: 5,
+            duration: laserDur,
+            ticks: laserTicks,
             damagePerTick: 100,
             knockbackPerTick: 22,
           });
@@ -7683,10 +7692,13 @@ export class ArenaEngine {
         this.pCastAnim = 1;
         this.spawnFloatingText(this.px, this.py - 62, '🔊 ЗАРЯД КРИКА...', '#fb7185');
       } else if (slot === 4) {
-        // Бластеры - 4 орба (по 2 из каждой пушки) по 25 урона [кд 4с]
+        // Бластеры - орбы из каждой пушки
         this.sfx.orb();
         this.pAttackKind = 'speaker_blasters';
         this.pCastAnim = 1;
+        const speakerXp = getCharacterMasteryXp('speakerman', this.charMastery);
+        const hasExtraOrbs = hasMasteryPerk('speakerman', speakerXp, 100);
+        const spreads = hasExtraOrbs ? [-0.07, 0, 0.07] : [-0.045, 0.045];
         const hands = getHeroHandWorldPositions(
           this.charId,
           this.px,
@@ -7695,10 +7707,9 @@ export class ArenaEngine {
           this.getPlayerSpriteOpts()
         );
         for (const muzzle of hands) {
-          for (const [spread, lead] of [
-            [-0.045, 16],
-            [0.045, 2],
-          ] as const) {
+          for (let i = 0; i < spreads.length; i++) {
+            const spread = spreads[i];
+            const lead = i === 1 ? 8 : 16;
             const shotAng = this.autoAim ? Math.atan2(nearest.y - muzzle.y, nearest.x - muzzle.x) : aimAngle + spread;
             this.pushPlayerProjectile({
               fromPlayer: true,
@@ -7964,9 +7975,11 @@ export class ArenaEngine {
         this.pSwing = 1;
         this.spawnMeleeSlash(aimAngle, 165, '#facc15', 250, 480, true);
       } else if (slot === 1) {
-        // Тайм стоп - 7 секунд заморозки, серый экран, игрок наносит -50% урона [кд 47с]
+        // Тайм стоп - заморозка, серый экран, игрок наносит -50% урона
+        const clockXp = getCharacterMasteryXp('clockman', this.charMastery);
+        const stopDur = hasMasteryPerk('clockman', clockXp, 50) ? 10.5 : 7.0;
         this.sfx.clockmanTimeStop();
-        this.pClockTimeStopTimer = 7.0;
+        this.pClockTimeStopTimer = stopDur;
         this.pAttackKind = 'clock_time_stop';
         this.pCastAnim = 1;
         this.screenShake = Math.min(18, this.screenShake + 10);
@@ -12500,6 +12513,10 @@ export class ArenaEngine {
     if (!this.isPvpMode && this.enemyId === 'infected_speakerman' && this.eInfectedPhase === 'cutscene') return;
     if (!this.isPvpMode && this.enemyId === 'astroduchess' && this.eDuchessPhase === 'cutscene') return;
 
+    if (targetKey !== 'ally') {
+      amount *= getHeroDamageMultiplier(this.charId, this.charMastery);
+    }
+
     if (this.charId === 'jeffrey' && this.pJeffreyVoidTimer > 0 && !options?.bypassJeffreyVoidMult) {
       amount *= 1.5;
     }
@@ -14591,6 +14608,11 @@ export class ArenaEngine {
     if (this.charId === 'astro_speakerman' && this.pHp > 0 && this.pHp < this.pMaxHp * 0.3) {
       currentSpeed *= 1.2;
     }
+    if (this.charId === 'videotaper' && this.beams.some((b) => b.fromPlayer && (b.color === '#2dd4bf' || b.color === '#5eead4'))) {
+      if (hasMasteryPerk('videotaper', getCharacterMasteryXp('videotaper', this.charMastery), 100)) {
+        currentSpeed *= 2.2;
+      }
+    }
     if (this.pPvpSlowTimer > 0) {
       this.pPvpSlowTimer = Math.max(0, this.pPvpSlowTimer - dt);
       currentSpeed *= this.pPvpSlowMult;
@@ -15475,7 +15497,10 @@ export class ArenaEngine {
 
     // Upgrade Titan Speaker Man timers: Jetpack, Spin, Core Laser, Sound Blast, Embedded Knife bleed
     if (this.pSpeakerJetpackTimer > 0) {
-      this.pSpeakerJetpackTimer = Math.max(0, this.pSpeakerJetpackTimer - dt);
+      const hasInfJet = hasMasteryPerk('speakerman', getCharacterMasteryXp('speakerman', this.charMastery), 50);
+      if (!hasInfJet) {
+        this.pSpeakerJetpackTimer = Math.max(0, this.pSpeakerJetpackTimer - dt);
+      }
       currentSpeed *= 1.7;
       if (Math.random() < 0.45) {
         this.afterimages.push({

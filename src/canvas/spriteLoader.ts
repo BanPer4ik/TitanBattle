@@ -104,8 +104,8 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   astro_speakerman_spear: './assets/aistudio/____________350_20261212134348_bcccb051.png',
   astro_speakerman_coil: './assets/aistudio/____________317_20261212005157_a4ade352.png',
   astro_speakerman_speakers: './assets/aistudio/____________317_20261212010122_c84dc400.png',
-  gt_x18: './assets/aistudio/____________342_20261214112523_ca1141ce.png',
-  gt_x18_mech: './assets/aistudio/____________355_20261214112617_fcd71050.png',
+  gt_x18: './assets/aistudio/____________355_20261214112617_fcd71050.png',
+  gt_x18_mech: './assets/aistudio/____________342_20261214112523_ca1141ce.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([
@@ -122,6 +122,8 @@ const BLACK_BG_KEYS = new Set<SpriteKey>([
   'sandbox_dummy',
   'gt5',
   'gt5_combat',
+  'gt_x18',
+  'gt_x18_mech',
 ]);
 
 // Sprites on solid black backgrounds with luminous red additive glow & JPEG ringing
@@ -389,7 +391,7 @@ function processImageToSprite(
       if (id === 'upgrade_scientist') {
         return maxC <= 22;
       }
-      if (id === 'gt5' || id === 'gt5_combat') {
+      if (id === 'gt5' || id === 'gt5_combat' || id === 'gt_x18' || id === 'gt_x18_mech') {
         return maxC <= 12;
       }
       return maxC <= 18;
