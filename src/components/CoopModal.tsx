@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CHARACTER_LIST, CHARACTERS, ENEMIES, ENEMY_LIST } from '../data/roster';
+import { isHeroVisibleInRoster } from '../data/promoCharsConfig';
 import {
   COOP_MAX_PLAYERS,
   CharacterId,
@@ -81,12 +82,7 @@ export const CoopModal: React.FC<CoopModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [localError, setLocalError] = useState('');
 
-  const availableChars = [
-    ...CHARACTER_LIST,
-    ...(unlockedChars['injured_titan'] ? [CHARACTERS.injured_titan] : []),
-    ...(unlockedChars['injured_tvman'] ? [CHARACTERS.injured_tvman] : []),
-    ...(unlockedChars['injured_speakerman'] ? [CHARACTERS.injured_speakerman] : []),
-  ];
+  const availableChars = CHARACTER_LIST.filter((c) => isHeroVisibleInRoster(c, unlockedChars));
   const ownedChars = availableChars.filter((c) => Boolean(unlockedChars[c.id]));
   const safeSelectedChar: CharacterId = unlockedChars[selectedChar]
     ? selectedChar

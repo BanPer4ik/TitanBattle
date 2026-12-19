@@ -9,7 +9,15 @@ type SampleKey =
   | 'clockmanTimeStop'
   | 'youAreMine'
   | 'tvScreen';
-export type BgmMode = 'menu' | 'battle' | 'clockman_battle' | 'infinite_1' | 'infinite_2' | 'none';
+export type BgmMode =
+  | 'menu'
+  | 'battle'
+  | 'clockman_battle'
+  | 'speaker_carrier_battle'
+  | 'baby_juggernaut_battle'
+  | 'infinite_1'
+  | 'infinite_2'
+  | 'none';
 
 const SAMPLE_URLS: Record<SampleKey, string> = {
   orb: './assets/aistudio/lasershot2_0f03c159.mp3',
@@ -25,9 +33,13 @@ const SAMPLE_URLS: Record<SampleKey, string> = {
 };
 
 const BGM_URLS: Record<Exclude<BgmMode, 'none'>, string> = {
-  menu: './assets/aistudio/Rap_AR_Anime_-_Hydra__SkySound7.com___1__bbe8f13c.mp3',
+  menu: './assets/aistudio/Mili_Until_Our_Sky_Is_Blue_d2fdbc58.mp3',
   battle: './assets/aistudio/The_Long_Faces_-_Sail_Away__SkySound7.com___1__080f2dd6.mp3',
   clockman_battle: './assets/aistudio/I_Am_The_Time.mp3.mpeg_d7aaffa2.mp3',
+  speaker_carrier_battle:
+    './assets/aistudio/TheHelpless_Confronting_the_nightmare_SONIC_EXE_THE_DISASTER_TAILS_419b49df.mp3',
+  baby_juggernaut_battle:
+    './assets/aistudio/Brandon_Yates_-_Death_Battle_Game_Over_feat_Victor_Borba_and_Tyler_Anderson__SkySound7.com__54d7f31c.mp3',
   infinite_1: './assets/aistudio/2_5204090402298179087_81d78f2e.mp3',
   infinite_2: './assets/aistudio/_____2417de83.mp3',
 };
@@ -36,6 +48,8 @@ const BGM_VOLUMES: Record<Exclude<BgmMode, 'none'>, number> = {
   menu: 0.28,
   battle: 0.30,
   clockman_battle: 0.34,
+  speaker_carrier_battle: 0.34,
+  baby_juggernaut_battle: 0.34,
   infinite_1: 0.32,
   infinite_2: 0.34,
 };
@@ -75,7 +89,7 @@ export class SoundFX {
   public setBgmMode(mode: BgmMode, restart = false) {
     this.currentBgmMode = mode;
 
-    (['menu', 'battle', 'clockman_battle', 'infinite_1', 'infinite_2'] as const).forEach((key) => {
+    (['menu', 'battle', 'clockman_battle', 'speaker_carrier_battle', 'baby_juggernaut_battle', 'infinite_1', 'infinite_2'] as const).forEach((key) => {
       if (key !== mode) {
         const other = this.bgmTracks[key];
         if (other && !other.paused) {
@@ -180,7 +194,7 @@ export class SoundFX {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
-    (['menu', 'battle', 'clockman_battle', 'infinite_1', 'infinite_2'] as const).forEach((key) => {
+    (['menu', 'battle', 'clockman_battle', 'speaker_carrier_battle', 'baby_juggernaut_battle', 'infinite_1', 'infinite_2'] as const).forEach((key) => {
       const track = this.bgmTracks[key];
       if (!track) return;
       track.muted = this.muted;

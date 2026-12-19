@@ -22,7 +22,7 @@
         },
         "unlockedChars": {
           "type": "array",
-          "description": "Bounded allowlisted list (2 to 25) of unlocked playable CharacterId strings."
+          "description": "Bounded allowlisted list (2 to 30) of unlocked playable CharacterId strings."
         },
         "customNickname": {
           "type": "string",
@@ -309,7 +309,7 @@
         },
         "units": {
           "type": "array",
-          "description": "Bounded allowlisted list (max 25) of CharacterId strings to unlock."
+          "description": "Bounded allowlisted list (max 30) of CharacterId strings to unlock."
         },
         "createdBy": {
           "type": "string",

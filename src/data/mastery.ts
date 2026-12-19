@@ -20,6 +20,11 @@ export const ALL_CHARACTER_IDS: readonly CharacterId[] = [
   'jeffrey',
   'astro_speakerman',
   'gt_x18',
+  'siren_titan',
+  'diego',
+  'speaker_carrier',
+  'magnet_titan',
+  'armored_speakerman',
 ] as const;
 
 export const MASTERY_XP_PER_LEVEL = 150;
@@ -249,6 +254,102 @@ export const HERO_MASTERY_REWARDS: Partial<Record<CharacterId, readonly MasteryR
       description: 'Меха-форма получает +200 ХП (1125 ХП) и доступна для превращения сразу без ожидания 12 секунд.',
     },
   ],
+  siren_titan: [
+    {
+      threshold: 25,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 50,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 100,
+      label: '+1 слот',
+      description: 'Открывает дополнительный 3-й Генезиз слот для украденных атак.',
+    },
+    {
+      threshold: 1000,
+      label: '+2 слота, кд на копирование атак в 2 раза меньше',
+      description: 'Открывает ещё +2 Генезиз слота (всего 5 слотов) и сокращает КД «Генезис ядро» с 5с до 2.5с.',
+    },
+  ],
+  diego: [
+    {
+      threshold: 25,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 50,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 100,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 1000,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+  ],
+  speaker_carrier: [
+    {
+      threshold: 25,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 50,
+      label: '6 красных орбов с бластера',
+      description: 'Атака Бластер выпускает 6 красных орбов вместо 4.',
+    },
+    {
+      threshold: 100,
+      label: 'Палач идёт 25 секунд',
+      description: 'Длительность способности Хилл увеличена с 20 до 25 секунд.',
+    },
+    {
+      threshold: 1000,
+      label: '+250 ХП, КД Хилла 80с, новая атака «Варп»',
+      description: 'Максимальное здоровье увеличено на +250 ХП (2750 ХП), перезарядка Хилла сокращена до 80 секунд, открывается новая атака «Варп».',
+    },
+  ],
+  armored_speakerman: [
+    {
+      threshold: 25,
+      label: '+25 ХП',
+      description: 'Максимальное здоровье увеличено на +25 ХП (станет 725 ХП).',
+    },
+    {
+      threshold: 50,
+      label: 'Ничего',
+      description: 'Награда на этом уровне отсутствует.',
+      isEmpty: true,
+    },
+    {
+      threshold: 100,
+      label: 'Без лимита заряда, бесконечный полёт',
+      description: 'Лимит урона заряженного выстрела снят (500+ урона), а джетпак работает бесконечно (вкл/выкл).',
+    },
+    {
+      threshold: 1000,
+      label: 'Все атаки во время полёта',
+      description: 'Во время полёта на джетпаке можно использовать абсолютно все атаки.',
+    },
+  ],
 };
 
 export interface MasteryKillSource {
@@ -260,7 +361,10 @@ export interface MasteryKillSource {
 }
 
 export const MASTERY_KILL_SOURCES: readonly MasteryKillSource[] = [
+  { id: 'astro_carrier', name: 'Astro Carrier', xp: 8000, category: 'boss', description: 'Колоссальный астро-титан с оранжевыми лазерами' },
+  { id: 'astro_trio', name: 'Astro Trio (за каждого)', xp: 300, category: 'boss', description: 'Obliterator, Impactor и Destructor — по 300 XP за каждого' },
   { id: 'watchman', name: 'Watch Man Of Doom', xp: 1300, category: 'boss', description: 'Финальный босс арены' },
+  { id: 'zombie_utvman', name: 'Zombie Upgrade Titan TV Man', xp: 1050, category: 'boss', description: 'Двухфазный зомби-титан ТВ с телепортом и подкопами' },
   { id: 'astrojuggernaut', name: 'Astro Juggernaut', xp: 750, category: 'boss', description: 'Тяжелый бронированный астро-титан' },
   { id: 'astroduchess', name: 'Astro Duchess', xp: 600, category: 'boss', description: 'Двухфазный астро-босс с вращающимся кольцом' },
   { id: 'detainer', name: 'Astro Detainer', xp: 350, category: 'boss', description: 'Быстрый астро-титан с когтями' },
@@ -289,6 +393,9 @@ export const BOSS_KILL_MASTERY_XP: Record<EnemyId, number> = {
   astroduchess: 600,
   watchman: 1300,
   zombie_utsm: 850,
+  zombie_utvman: 1050,
+  astro_carrier: 8000,
+  astro_trio: 0,
 };
 
 export const INFECTED_UTSM_KILL_MASTERY_XP = 325;
@@ -384,6 +491,8 @@ export function getEffectiveHeroMaxHp(
   if (charId === 'clockman' && hasMasteryPerk('clockman', xp, 100)) bonus += 100;
   if (charId === 'astro_speakerman' && hasMasteryPerk('astro_speakerman', xp, 200)) bonus += 50;
   if (charId === 'gt_x18' && hasMasteryPerk('gt_x18', xp, 100)) bonus += 100;
+  if (charId === 'speaker_carrier' && hasMasteryPerk('speaker_carrier', xp, 1000)) bonus += 250;
+  if (charId === 'armored_speakerman' && hasMasteryPerk('armored_speakerman', xp, 25)) bonus += 25;
   return baseMaxHp + bonus;
 }
 
@@ -431,6 +540,9 @@ export function getEffectiveHeroScale(
   if (charId === 'upgrade_scientist') return 1.3;
   if (charId === 'watchman_tvman') return 1.4;
   if (charId === 'gt_x18') return 1.1;
+  if (charId === 'siren_titan') return 1.4;
+  if (charId === 'diego') return 0.8;
+  if (charId === 'speaker_carrier') return 1.8;
   if (charId === 'clockman') {
     const xp = getCharacterMasteryXp('clockman', masteryMap);
     if (hasMasteryPerk('clockman', xp, 100)) return 1.2;

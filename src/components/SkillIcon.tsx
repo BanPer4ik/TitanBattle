@@ -1478,6 +1478,271 @@ export const SkillIcon: React.FC<SkillIconProps> = ({
           </svg>
         );
 
+      // ==========================================
+      // SIREN TITAN & GENESIS CORE SKILLS
+      // ==========================================
+      case 'siren_sword':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M6 26l4-4" stroke="#9ca3af" strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M8 19l5 5" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" />
+            <path d="M11 21L26 5l1.5 2.5L14 23l-3-2z" fill="#dc2626" stroke="#86efac" strokeWidth="1.4" />
+            <path d="M13 19L25 6.5" stroke="#fca5a5" strokeWidth="1.2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_apocalypse':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="5" fill="#7f1d1d" stroke="#22c55e" strokeWidth="1.8" />
+            <circle cx="16" cy="16" r="2" fill="#4ade80" />
+            <circle cx="16" cy="16" r="9.5" stroke="#f43f5e" strokeWidth="1.8" strokeDasharray="4 2.5" />
+            <circle cx="16" cy="16" r="13.5" stroke="#22c55e" strokeWidth="1.5" strokeDasharray="3 3" />
+          </svg>
+        );
+
+      case 'siren_genesis_core':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <polygon points="16,3 27,9.5 27,22.5 16,29 5,22.5 5,9.5" fill="#052e16" stroke="#22c55e" strokeWidth="1.8" />
+            <circle cx="16" cy="16" r="6" fill="#16a34a" stroke="#bbf7d0" strokeWidth="1.4" />
+            <circle cx="16" cy="16" r="2.4" fill="#ffffff" />
+          </svg>
+        );
+
+      case 'siren_genesis_slot':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="6" y="6" width="20" height="20" rx="4" fill="#052e16" stroke="#10b981" strokeWidth="1.6" strokeDasharray="4 2" />
+            <circle cx="16" cy="16" r="4" stroke="#34d399" strokeWidth="1.4" />
+          </svg>
+        );
+
+      case 'siren_power_drain':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="19" cy="11" r="4.5" fill="#475569" stroke="#cbd5e1" strokeWidth="1.4" />
+            <path d="M5 24c4-6 8-7 12-7" stroke="#a855f7" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M14 14l4 3-3 4" stroke="#e879f9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 10v5M4.5 12.5h5" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_blaster':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="3" y="11" width="11" height="10" rx="2" fill="#7f1d1d" stroke="#22c55e" strokeWidth="1.6" />
+            <circle cx="22.5" cy="16" r="6" fill="#16a34a" stroke="#bbf7d0" strokeWidth="1.6" />
+            <circle cx="22.5" cy="16" r="2.6" fill="#ffffff" />
+            <path d="M14 16h3" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_gt4_laser':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="8" cy="16" r="5" fill="#052e16" stroke="#4ade80" strokeWidth="1.6" />
+            <path d="M13 16h16" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" opacity="0.7" />
+            <path d="M13 16h15" stroke="#dcfce7" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_sci_teleport':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <ellipse cx="16" cy="16" rx="10" ry="6" fill="#082f49" stroke="#38bdf8" strokeWidth="1.8" strokeDasharray="3 2" />
+            <path d="M10 16h12l-3-3M22 16l-3 3" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_skull_acid':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="9" cy="16" r="4.5" fill="#365314" stroke="#a3e635" strokeWidth="1.6" />
+            <circle cx="20" cy="11" r="3" fill="#84cc16" />
+            <circle cx="25" cy="17" r="3.4" fill="#a3e635" />
+            <circle cx="19" cy="22" r="2.6" fill="#bef264" />
+          </svg>
+        );
+
+      case 'siren_stolen_passive':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M16 4l3 7h7l-5.5 4.5 2 7L16 18l-6.5 4.5 2-7L6 11h7l3-7z" fill="#581c87" stroke="#c084fc" strokeWidth="1.6" strokeLinejoin="round" />
+            <circle cx="16" cy="15" r="2.5" fill="#4ade80" />
+          </svg>
+        );
+
+      case 'siren_stolen_tv_absorb':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="10" stroke="#a855f7" strokeWidth="2" strokeDasharray="4 2.5" />
+            <circle cx="16" cy="16" r="4.5" fill="#7e22ce" stroke="#e9d5ff" strokeWidth="1.4" />
+            <path d="M6 16h4M22 16h4M16 6v4M16 22v4" stroke="#22c55e" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_zombie_fixation':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="12" width="10" height="8" rx="2" fill="#14532d" stroke="#4ade80" strokeWidth="1.6" />
+            <path d="M14 16h12" stroke="#4ade80" strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="26" cy="16" r="3" fill="#bbf7d0" />
+          </svg>
+        );
+
+      case 'siren_stolen_sound_blast':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 12h5l6-5v18l-6-5H4v-8z" fill="#4c0519" stroke="#f43f5e" strokeWidth="1.6" />
+            <path d="M19 10a8 8 0 0 1 0 12M23 7a12 12 0 0 1 0 18" stroke="#fb7185" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_astro_warp':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 11h11M2 16h14M4 21h11" stroke="#fb7185" strokeWidth="2" strokeLinecap="round" />
+            <path d="M18 8l10 8-10 8V8z" fill="#be123c" stroke="#fecdd3" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_titan_fire':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M16 4c4 5 8 9 8 14a8 8 0 1 1-16 0c0-3 2-6 4-8 0 3 2 4 4 4-1-4 0-7 0-10z" fill="#ea580c" stroke="#fed7aa" strokeWidth="1.5" />
+            <circle cx="16" cy="19" r="3" fill="#fef08a" />
+          </svg>
+        );
+
+      case 'siren_stolen_drill_fissure':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 26L11 17l5 4 6-11 6-4" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4 26L11 17l5 4 6-11 6-4" stroke="#fef08a" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_gt5_arms':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="6" width="11" height="6" rx="2" fill="#451a03" stroke="#eab308" strokeWidth="1.5" />
+            <path d="M15 9h12" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+            <rect x="4" y="20" width="11" height="6" rx="2" fill="#451a03" stroke="#eab308" strokeWidth="1.5" />
+            <path d="M15 23h12" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_clock_heal':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="10.5" fill="#052e16" stroke="#34d399" strokeWidth="1.8" />
+            <path d="M16 10v12M10 16h12" stroke="#a7f3d0" strokeWidth="2.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'siren_stolen_jeffrey_void':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="4" y="5" width="24" height="22" rx="3" fill="#090314" stroke="#a855f7" strokeWidth="1.8" />
+            <ellipse cx="12" cy="14" rx="2.3" ry="1.4" fill="#ffffff" />
+            <ellipse cx="20" cy="14" rx="2.3" ry="1.4" fill="#ffffff" />
+            <path d="M10 21h12" stroke="#e879f9" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'diego_punch':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M5 17l7-6 8 2 6-3-3 8-8 3-5 4-5-8z" fill="#1e3a8a" stroke="#60a5fa" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M21 10l6-3M23 14l5-1M22 18l4 2" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'diego_dash':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M3 12h11M2 16h14M5 20h10" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" />
+            <path d="M17 8l11 8-11 8v-5l5-3-5-3V8z" fill="#0284c7" stroke="#bae6fd" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'diego_spin':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="10.5" stroke="#facc15" strokeWidth="2" strokeDasharray="7 4" />
+            <path d="M16 5l4 4-4 1M16 27l-4-4 4-1" stroke="#fef08a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="16" cy="16" r="4" fill="#3b82f6" stroke="#93c5fd" strokeWidth="1.4" />
+          </svg>
+        );
+
+      case 'diego_leap':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M6 25C8 14 14 8 24 6" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="4 3" />
+            <circle cx="23" cy="8" r="4.5" fill="#1d4ed8" stroke="#bae6fd" strokeWidth="1.6" />
+            <path d="M16 21l11 5" stroke="#facc15" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'diego_dropkick':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M4 21l10-6 12-6" stroke="#fb923c" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M23 6l5 3-2 5" stroke="#fed7aa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5 13h7M3 17h6" stroke="#fde047" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'diego_finisher':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="11" fill="#450a0a" stroke="#ef4444" strokeWidth="2" />
+            <path d="M8 10l8 6-8 6M24 10l-8 6 8 6" stroke="#fca5a5" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="16" cy="16" r="3" fill="#dc2626" />
+          </svg>
+        );
+
+      case 'magnet_punch':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M6 17l7-6 7 2 5-3-2 8-8 3-4 4-5-8z" fill="#1e3a8a" stroke="#60a5fa" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M18 11l6-2-2 8-5 2 1-8z" fill="#dc2626" />
+            <path d="M26 9c-2 2-2 5 0 7M29 7c-3 3-3 8 0 11" stroke="#f87171" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'magnet_force':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <path d="M9 8v9a7 7 0 0 0 14 0V8" stroke="#94a3b8" strokeWidth="5.5" strokeLinecap="butt" />
+            <path d="M9 8v9a7 7 0 0 0 7 7" stroke="#2563eb" strokeWidth="4.2" strokeLinecap="butt" />
+            <path d="M23 8v9a7 7 0 0 1-7 7" stroke="#dc2626" strokeWidth="4.2" strokeLinecap="butt" />
+            <path d="M6.8 8h4.4M20.8 8h4.4" stroke="#f8fafc" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M13 13l-2-2m8 2l2-2M16 11v-3" stroke="#93c5fd" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'magnet_laser':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <rect x="3" y="12" width="8" height="8" rx="2" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.4" />
+            <path d="M11 14h18" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
+            <path d="M11 18h18" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
+            <path d="M25 11l-4 5 4 5M19 12l-3 4 3 4" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'magnet_core_laser':
+        return (
+          <svg viewBox="0 0 32 32" className={className} style={glowStyle} fill="none">
+            <circle cx="16" cy="16" r="10.5" fill="#0f172a" stroke="#64748b" strokeWidth="1.8" />
+            <path d="M16 6.5a9.5 9.5 0 0 0 0 19z" fill="#2563eb" />
+            <path d="M16 6.5a9.5 9.5 0 0 1 0 19z" fill="#dc2626" />
+            <path d="M16 6.5l1.5 3.5-3 3 3 3-3 3 3 3-1.5 3.5" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+
       default:
         // Graceful fallback: high-contrast emoji if no SVG match
         return <span className="text-base sm:text-lg leading-none">{fallbackEmoji ?? '⚔️'}</span>;

@@ -123,6 +123,46 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             </div>
           )}
 
+          {isVictory && !isPvp && !isInfinite && (lastResult?.x18FragmentsWon ?? 0) > 0 && (
+            <div className="bg-emerald-950/60 border-2 border-emerald-400 p-2.5 mb-4 flex items-center justify-between clip-chamfer-sm shadow-[2px_2px_0px_#020617]">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl leading-none">💎</span>
+                <div className="text-left">
+                  <div className="text-[11px] font-display font-black text-emerald-300 uppercase tracking-wide">
+                    X18 FRAGMENT
+                  </div>
+                  <div className="text-[10px] text-emerald-200/80">Добавлено в инвентарь</div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-mono-num font-black text-emerald-300 text-lg leading-none">
+                  +{lastResult?.x18FragmentsWon}
+                </div>
+                <div className="text-[10px] font-display text-slate-300 mt-0.5">X18 Fragment</div>
+              </div>
+            </div>
+          )}
+
+          {isVictory && !isPvp && !isInfinite && lastResult?.genesisCoreWon && (
+            <div className="bg-green-950/75 border-2 border-lime-400 p-2.5 mb-4 flex items-center justify-between clip-chamfer-sm shadow-[2px_2px_0px_#020617]">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl leading-none animate-pulse">🧬</span>
+                <div className="text-left">
+                  <div className="text-[11px] font-display font-black text-lime-300 uppercase tracking-wide">
+                    GENESIS CORE
+                  </div>
+                  <div className="text-[10px] text-lime-200/80">Редкий дроп добавлен в инвентарь</div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="font-mono-num font-black text-lime-300 text-lg leading-none">
+                  +1
+                </div>
+                <div className="text-[10px] font-display text-slate-300 mt-0.5">Genesis Core</div>
+              </div>
+            </div>
+          )}
+
           {Boolean(lastResult?.masteryEarned && lastResult.masteryEarned > 0 && !isPvp) && (
             <div className="bg-amber-950/70 border-2 border-amber-500/80 p-2.5 mb-4 flex items-center justify-between clip-chamfer-sm shadow-[2px_2px_0px_#020617]">
               <div className="flex items-center gap-2.5">

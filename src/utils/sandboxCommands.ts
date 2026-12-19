@@ -243,6 +243,46 @@ const CHARACTER_ALIASES: Record<string, CharacterId> = {
   'х18': 'gt_x18',
   'гт х18': 'gt_x18',
   'джимен х18': 'gt_x18',
+
+  siren_titan: 'siren_titan',
+  'siren titan': 'siren_titan',
+  siren: 'siren_titan',
+  'сирен титан': 'siren_titan',
+  'сирен': 'siren_titan',
+  'титан сирен': 'siren_titan',
+
+  diego: 'diego',
+  'диего': 'diego',
+
+  speaker_carrier: 'speaker_carrier',
+  'speaker carrier': 'speaker_carrier',
+  carrier: 'speaker_carrier',
+  'спикер кэрриер': 'speaker_carrier',
+  'спикер кэриер': 'speaker_carrier',
+  'носитель спикеров': 'speaker_carrier',
+
+  magnet_titan: 'magnet_titan',
+  'magnet man titan': 'magnet_titan',
+  'magnet titan': 'magnet_titan',
+  magnet: 'magnet_titan',
+  'магнит': 'magnet_titan',
+  'магнит мен': 'magnet_titan',
+  'магнит титан': 'magnet_titan',
+  'магнет мен титан': 'magnet_titan',
+
+  armored_speakerman: 'armored_speakerman',
+  'armored upgrade titan speaker man': 'armored_speakerman',
+  'armored upgrade titan speakerman': 'armored_speakerman',
+  'armored titan speaker man': 'armored_speakerman',
+  'armored titan speakerman': 'armored_speakerman',
+  'armored speakerman': 'armored_speakerman',
+  'armored utsm': 'armored_speakerman',
+  autsm: 'armored_speakerman',
+  'бронированный спикермен': 'armored_speakerman',
+  'бронированный титан спикермен': 'armored_speakerman',
+  'бронированный апгрейд титан спикермен': 'armored_speakerman',
+  'арморед спикермен': 'armored_speakerman',
+  'арморед': 'armored_speakerman',
 };
 
 const ENEMY_ALIASES: Record<string, EnemyId> = {
@@ -324,6 +364,31 @@ const ENEMY_ALIASES: Record<string, EnemyId> = {
   'зараженный спикермен': 'infected_speakerman',
   'заражённый спикермен': 'infected_speakerman',
   'инфектед': 'infected_speakerman',
+
+  zombie_utsm: 'zombie_utsm',
+  'zombie utsm': 'zombie_utsm',
+  'zombie speakerman': 'zombie_utsm',
+  'зомби спикермен': 'zombie_utsm',
+
+  zombie_utvman: 'zombie_utvman',
+  'zombie utvman': 'zombie_utvman',
+  'zombie upgrade titan tv man': 'zombie_utvman',
+  'zombie tv': 'zombie_utvman',
+  'zombie tvman': 'zombie_utvman',
+  'зомби тв': 'zombie_utvman',
+  'зомби твмен': 'zombie_utvman',
+  'зомби титан тв': 'zombie_utvman',
+
+  astro_carrier: 'astro_carrier',
+  'astro carrier': 'astro_carrier',
+  astrocarrier: 'astro_carrier',
+  'астро карриер': 'astro_carrier',
+  'астро кэриер': 'astro_carrier',
+
+  astro_trio: 'astro_trio',
+  'astro trio': 'astro_trio',
+  astrotrio: 'astro_trio',
+  'астро трио': 'astro_trio',
 };
 
 export interface InfiniteSandboxEnemyEntry {

@@ -99,7 +99,10 @@ var UNIT_DISPLAY_NAMES = {
   watchman_tvman: "Watch Man Of TV Man",
   jeffrey: "Jeffrey",
   astro_speakerman: "Astro Titan Speaker Man",
-  gt_x18: "G-T X18"
+  gt_x18: "G-T X18",
+  siren_titan: "Siren Titan",
+  diego: "Diego",
+  speaker_carrier: "Speaker Carrier"
 };
 var UNIT_ALIASES = {
   videotaper: "videotaper",
@@ -295,7 +298,21 @@ var UNIT_ALIASES = {
   x18: "gt_x18",
   "\u044518": "gt_x18",
   "\u0433\u0442 \u044518": "gt_x18",
-  "\u0434\u0436\u0438\u043C\u0435\u043D \u044518": "gt_x18"
+  "\u0434\u0436\u0438\u043C\u0435\u043D \u044518": "gt_x18",
+  siren_titan: "siren_titan",
+  "siren titan": "siren_titan",
+  "siren": "siren_titan",
+  "\u0441\u0438\u0440\u0435\u043D \u0442\u0438\u0442\u0430\u043D": "siren_titan",
+  "\u0442\u0438\u0442\u0430\u043D \u0441\u0438\u0440\u0435\u043D": "siren_titan",
+  "\u0441\u0438\u0440\u0435\u043D": "siren_titan",
+  diego: "diego",
+  "\u0434\u0438\u0435\u0433\u043E": "diego",
+  speaker_carrier: "speaker_carrier",
+  "speaker carrier": "speaker_carrier",
+  carrier: "speaker_carrier",
+  "\u0441\u043F\u0438\u043A\u0435\u0440 \u043A\u044D\u0440\u0440\u0438\u0435\u0440": "speaker_carrier",
+  "\u0441\u043F\u0438\u043A\u0435\u0440 \u043A\u044D\u0440\u0438\u0435\u0440": "speaker_carrier",
+  "\u043D\u043E\u0441\u0438\u0442\u0435\u043B\u044C \u0441\u043F\u0438\u043A\u0435\u0440\u043E\u0432": "speaker_carrier"
 };
 function resolveUnitId(rawName) {
   const cleaned = rawName.toLowerCase().replace(/[\s_-]+/g, " ").trim();
@@ -2136,6 +2153,11 @@ async function startServer() {
       atJuggByTvman: 0,
       atWatchmanAny: 0,
       astroTechQuestUnlocked: false,
+      x18Fragments: 0,
+      genesisCores: 0,
+      osZombieUtv: 0,
+      osZombieUtsm: 0,
+      overSoundQuestUnlocked: false,
       charMastery: {},
       playtimeSeconds: 0,
       claimedGrantIds: [],
@@ -2439,6 +2461,27 @@ async function startServer() {
     if (resolvedUsername && mergedClaimedIds.length > 0) {
       pruneClaimedGrants(resolvedUsername, mergedClaimedIds);
     }
+    const nextX18Fragments = (() => {
+      const inc = typeof incoming.x18Fragments === "number" && isFinite(incoming.x18Fragments) && incoming.x18Fragments >= 0 ? Math.min(1e9, Math.floor(incoming.x18Fragments)) : null;
+      if (inc === null) return clampServerInt(existing.x18Fragments);
+      return allowOverwriteCoins ? inc : Math.max(clampServerInt(existing.x18Fragments), inc);
+    })();
+    const nextGenesisCores = (() => {
+      const inc = typeof incoming.genesisCores === "number" && isFinite(incoming.genesisCores) && incoming.genesisCores >= 0 ? Math.min(1e6, Math.floor(incoming.genesisCores)) : null;
+      if (inc === null) return clampServerInt(existing.genesisCores, 1e6);
+      return allowOverwriteCoins ? inc : Math.max(clampServerInt(existing.genesisCores, 1e6), inc);
+    })();
+    const nextOsZombieUtv = Math.max(
+      clampServerInt(existing.osZombieUtv, 1e6),
+      clampServerInt(incoming.osZombieUtv, 1e6)
+    );
+    const nextOsZombieUtsm = Math.max(
+      clampServerInt(existing.osZombieUtsm, 1e6),
+      clampServerInt(incoming.osZombieUtsm, 1e6)
+    );
+    const nextOverSoundQuestUnlocked = Boolean(
+      existing.overSoundQuestUnlocked || incoming.overSoundQuestUnlocked || Boolean(mergedUnlocked.gt_x18) && nextOsZombieUtv >= 10 && nextOsZombieUtsm >= 25
+    );
     const merged = {
       ...existing,
       userId,
@@ -2485,6 +2528,11 @@ async function startServer() {
       atJuggByTvman: nextAtJuggByTvman,
       atWatchmanAny: nextAtWatchmanAny,
       astroTechQuestUnlocked: nextAstroTechQuestUnlocked,
+      x18Fragments: nextX18Fragments,
+      genesisCores: nextGenesisCores,
+      osZombieUtv: nextOsZombieUtv,
+      osZombieUtsm: nextOsZombieUtsm,
+      overSoundQuestUnlocked: nextOverSoundQuestUnlocked,
       playtimeSeconds: nextPlaytimeSeconds,
       charMastery: nextCharMastery,
       claimedGrantIds: mergedClaimedIds,
@@ -2538,7 +2586,11 @@ async function startServer() {
     "infected_speakerman",
     "astrojuggernaut",
     "astroduchess",
-    "watchman"
+    "watchman",
+    "zombie_utsm",
+    "zombie_utvman",
+    "astro_carrier",
+    "astro_trio"
   ]);
   const sanitizeBossId = (raw) => {
     const val = String(raw || "gman4");

@@ -1,5 +1,5 @@
-export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman' | 'jeffrey' | 'astro_speakerman' | 'gt_x18';
-export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman' | 'zombie_utsm';
+export type CharacterId = 'videotaper' | 'brute' | 'titan' | 'pcman' | 'executioner' | 'tvman' | 'speakerman' | 'injured_tvman' | 'clockman' | 'injured_titan' | 'injured_speakerman' | 'mafia' | 'upgrade_scientist' | 'gt5' | 'drillman' | 'watchman_tvman' | 'jeffrey' | 'astro_speakerman' | 'gt_x18' | 'siren_titan' | 'diego' | 'speaker_carrier' | 'magnet_titan' | 'armored_speakerman';
+export type EnemyId = 'gman4' | 'scientist' | 'skull' | 'detainer' | 'astroufo' | 'infected_speakerman' | 'astrojuggernaut' | 'astroduchess' | 'watchman' | 'zombie_utsm' | 'zombie_utvman' | 'astro_carrier' | 'astro_trio';
 export type GamePhase = 'MENU' | 'PLAYING' | 'VICTORY' | 'DEFEAT';
 
 export interface SkillDef {
@@ -28,6 +28,7 @@ export interface CharacterDef {
   buttonBg: string;
   coinPrice?: number;
   defaultUnlocked?: boolean;
+  promoOnly?: boolean;
   summaryLines: { icon: string; text: string }[];
   skills: SkillDef[];
 }
@@ -42,6 +43,7 @@ export interface EnemyDef {
   cardBorderActive: string;
   description: string;
   coinReward: number;
+  requiresCharId?: CharacterId;
 }
 
 export interface HudSnapshot {
@@ -57,6 +59,7 @@ export interface HudSnapshot {
   bossShield?: number;
   bossMaxShield?: number;
   bossColor: string;
+  astroCarrierIntroOrangeAlpha?: number;
   cooldowns: number[];
   maxCooldowns: number[];
   activeSkills?: SkillDef[];
@@ -108,6 +111,7 @@ export interface HudSnapshot {
   jeffreySubtitles?: string;
   jeffreySubtitlesTimer?: number;
   jeffreyClawLasersActive?: boolean;
+  jeffreyCloneCount?: number;
   astroSpeakerAirShotActive?: boolean;
   astroSpeakerSpeakersDetached?: boolean;
   astroSpeakerSpeakerHpLeft?: number;
@@ -120,6 +124,27 @@ export interface HudSnapshot {
   astroSpeakerExecSubtitles?: string;
   astroSpeakerExecSubtitlesTimer?: number;
   astroSpeakerRedScreenTimer?: number;
+  speakerCarrierLaserActive?: boolean;
+  speakerCarrierRedScreenTimer?: number;
+  speakerCarrierHealRemaining?: number;
+  speakerCarrierWarpUnlocked?: boolean;
+  babyJuggSubtitles?: string;
+  babyJuggSubtitlesTimer?: number;
+  magnetLaserActive?: boolean;
+  magnetCoreLaserActive?: boolean;
+  armoredCoreLaserActive?: boolean;
+  armoredJetpackActive?: boolean;
+  armoredJetpackRemaining?: number;
+  armoredJetpackInfinite?: boolean;
+  armoredSpinRemaining?: number;
+  armoredSoundRemaining?: number;
+  armoredSpeakersActive?: boolean;
+  armoredSpeakersCount?: number;
+  armoredSpeakersRemaining?: number;
+  armoredCharging?: boolean;
+  armoredChargeDamage?: number;
+  armoredChargeUncapped?: boolean;
+  armoredAllAttacksInFlight?: boolean;
   activeCharId?: CharacterId;
   gtX18MechMode?: boolean;
   gtX18LasersActive?: boolean;
@@ -130,6 +155,34 @@ export interface HudSnapshot {
   gtX18Subtitles?: string;
   gtX18SubtitlesTimer?: number;
   gtX18BlackFlickerTimer?: number;
+  zombieUtvmanFlickerTimer?: number;
+  sirenAbsorbActive?: boolean;
+  sirenBlasterActive?: boolean;
+  sirenPowerDrainActive?: boolean;
+  sirenCoreLaserActive?: boolean;
+  sirenArmsDetached?: boolean;
+  sirenArmHpLeft?: number;
+  sirenArmHpRight?: number;
+  sirenGt5DetachedRemaining?: number;
+  sirenVoidRemaining?: number;
+  sirenGenesisSlots?: Array<string | null>;
+  sirenBlasterBoosted?: boolean;
+  sirenCopyCooldownMax?: number;
+  sirenPendingSteal?: {
+    skillId: string;
+    skillName: string;
+    shortLabel: string;
+    accentHex: string;
+    description: string;
+    sourceName?: string;
+    slotOptions: Array<{
+      slotIndex: number;
+      hudSlotNum: number;
+      currentSkillId: string | null;
+      currentSkillName: string;
+    }>;
+  } | null;
+  diegoFinisherRedScreenTimer?: number;
   enemyAcidStacks?: number;
   isSandbox?: boolean;
   sandboxTimeStopped?: boolean;
@@ -182,6 +235,8 @@ export interface BattleResult {
   elapsedSeconds: number;
   remainingHp: number;
   masteryEarned?: number;
+  x18FragmentsWon?: number;
+  genesisCoreWon?: boolean;
   doomSecretVictory?: boolean;
 }
 

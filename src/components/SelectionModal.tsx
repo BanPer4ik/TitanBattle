@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { drawLobbyDiorama, drawPreviewSprite } from '../canvas/renderSprites';
+import { drawLobbyDiorama } from '../canvas/renderSprites';
 import { subscribeSpritesLoaded } from '../canvas/spriteLoader';
 import {
   CHARACTER_LIST,
@@ -29,7 +29,11 @@ import {
   CLOCKMAN_UNLOCK_PLAYTIME_SECONDS,
   UserProfile,
   isTvmanAchievementUnlocked,
+  loadTvmanDamage,
+  isJuggernautKilledByTvman,
   isInjuredTitanAchievementUnlocked,
+  loadTitanDamage,
+  isDetainerKilledByTitan,
   isInjuredSpeakermanAchievementUnlocked,
   loadScientistKilledByTitan,
   loadScientistKilledByTvman,
@@ -70,7 +74,24 @@ import {
   isAstroTechQuestUnlocked,
   ASTRO_TECH_SKIP_COST,
   loadX18Fragments,
+  loadGenesisCores,
+  loadOsZombieUtv,
+  loadOsZombieUtsm,
+  isOverSoundQuestUnlocked,
+  isSirenTitanEligibleForPurchase,
+  loadMcWatchmanByAstro,
+  isMainCharacterQuestUnlocked,
+  MAIN_CHARACTER_SKIP_COST,
 } from '../utils/userProfile';
+import {
+  SIREN_TITAN_FRAGMENT_COST,
+  SIREN_TITAN_CORE_COST,
+  OVERSOUND_UTVM_TARGET,
+  OVERSOUND_UTSM_TARGET,
+  getSirenGenesisSlotCount,
+  buildSirenDynamicSlotSkill,
+} from '../data/sirenTitanConfig';
+import { isHeroVisibleInRoster } from '../data/promoCharsConfig';
 import { MasteryModal } from './MasteryModal';
 import { PreviewCanvas } from './PreviewCanvas';
 export { PreviewCanvas };
@@ -159,6 +180,7 @@ interface SelectionModalProps {
   maxFps?: number;
   playtimeSeconds?: number;
   x18Fragments?: number;
+  genesisCores?: number;
   unlockedChars: Record<string, boolean>;
   charMastery?: CharMasteryMap;
   onSelectChar?: (charId: CharacterId) => void;
@@ -174,6 +196,7 @@ interface SelectionModalProps {
   onSkipYourDoomQuest?: () => void;
   onSkipIGodHereQuest?: () => void;
   onSkipAstroTechQuest?: () => void;
+  onSkipMainCharacterQuest?: () => void;
   onOpenSecretCode: () => void;
   onOpenAchievements: () => void;
   onOpenLeaderboards?: () => void;
@@ -197,6 +220,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   maxFps = 0,
   playtimeSeconds = 0,
   x18Fragments,
+  genesisCores,
   unlockedChars,
   charMastery,
   onSelectChar,
@@ -212,6 +236,7 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   onSkipYourDoomQuest,
   onSkipIGodHereQuest,
   onSkipAstroTechQuest,
+  onSkipMainCharacterQuest,
   onOpenSecretCode,
   onOpenAchievements,
   onOpenLeaderboards,
@@ -227,11 +252,10 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
   const [keybinds, setKeybinds] = useState<Record<number, string[]>>(() => loadKeybinds());
   const [rebindingSlot, setRebindingSlot] = useState<number | null>(null);
   const [stanceTab, setStanceTab] = useState<'normal' | 'battle'>('normal');
-  const [showDioramaMobile, setShowDioramaMobile] = useState(false);
   const [isMasteryModalOpen, setIsMasteryModalOpen] = useState(false);
   const [menuOptimized, setMenuOptimized] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return window.innerWidth < 768 || localStorage.getItem('titan_menu_optimized') === 'true';
+    return localStorage.getItem('titan_menu_optimized') === 'true';
   });
 
   useEffect(() => {
@@ -286,174 +310,159 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
 
   const currentHero = CHARACTERS[selectedChar] || CHARACTERS.titan;
   const currentBoss = ENEMIES[selectedEnemy] || ENEMIES.gman4;
+  const visibleHeroes = CHARACTER_LIST.filter((c) => isHeroVisibleInRoster(c, unlockedChars));
+  const unlockedCount = visibleHeroes.filter((c) => unlockedChars[c.id]).length;
+  const uid = userProfile?.id ?? 'guest';
 
-  const unlockedCount = CHARACTER_LIST.filter((c) => unlockedChars[c.id]).length;
-
-  const filteredHeroes = CHARACTER_LIST.filter((char) => {
+  const filteredHeroes = visibleHeroes.filter((char) => {
     const isUnlocked = Boolean(unlockedChars[char.id]);
     if (heroFilter === 'unlocked') return isUnlocked;
     if (heroFilter === 'locked') return !isUnlocked;
     return true;
   });
 
-  return (
-    <div className="fixed inset-0 z-40 bg-slate-950/98 bg-tactical-grid flex flex-col p-2.5 sm:p-4 overflow-y-auto lg:overflow-hidden select-none">
-      {/* Background Lighting */}
-      <div className="pointer-events-none absolute -top-40 -left-40 w-80 h-80 bg-cyan-500/5 rounded-full" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 w-80 h-80 bg-amber-500/5 rounded-full" />
+  const charXp = getCharacterMasteryXp(selectedChar, charMastery);
+  const masteryInfo = getMasteryLevelInfo(charXp);
+  const rewards = HERO_MASTERY_REWARDS[selectedChar];
 
-      {/* TOP HEADER: Title, Profile, Coins, Global Controls */}
-      <header className="relative z-20 flex items-center justify-between gap-2 pb-2.5 border-b-2 border-slate-800 flex-wrap shrink-0">
-        <div className="flex items-center gap-3">
-          <h1 className="font-display text-xl sm:text-2xl font-black tracking-wider text-white">
+  const toggleMenuOptimized = () => {
+    const next = !menuOptimized;
+    setMenuOptimized(next);
+    try {
+      localStorage.setItem('titan_menu_optimized', String(next));
+    } catch {}
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 bg-[#060b16] bg-tactical-grid flex flex-col overflow-hidden select-none text-slate-100">
+      {/* TOP BAR (56px mobile height <= 7% viewport, single clean row on all screen widths) */}
+      <header className="relative z-30 h-14 px-3 sm:px-6 bg-[#0a1120] border-b border-slate-800/90 flex items-center justify-between gap-3 shrink-0">
+        {/* Zone 1: Wordmark + Secret Dot */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <h1 className="font-display text-lg sm:text-xl font-bold tracking-wider text-white whitespace-nowrap">
             TITAN BATTLE
           </h1>
-
-          {/* Coins Badge */}
-          {typeof coins === 'number' && (
-            <div
-              className="flex items-center gap-1.5 px-3 py-1 bg-amber-950/70 border border-amber-500/60 clip-chamfer-sm text-amber-300 font-mono-num font-bold text-xs sm:text-sm"
-              title="Баланс монет"
-            >
-              <span>{coins.toLocaleString()}</span>
-              <span className="text-[11px] text-amber-400 font-sans">монет</span>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={onOpenSecretCode}
+            aria-label="Секретная консоль"
+            className="text-slate-600 hover:text-cyan-400 min-w-[28px] min-h-[28px] flex items-center justify-center rounded transition-colors cursor-pointer"
+          >
+            •
+          </button>
         </div>
 
-        {/* Right Header Navigation & Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-          {userProfile && (
-            <div
-              className="px-2.5 py-1 bg-slate-900 border border-slate-700 clip-chamfer-sm text-[11px] sm:text-xs font-display text-slate-300 flex items-center gap-1.5"
-              title={userProfile.isTelegram ? `Telegram ID: ${userProfile.id}` : `ID: ${userProfile.id}`}
+        {/* Zone 2: Desktop Utility Buttons (clearly styled as interactive buttons) */}
+        <nav aria-label="Разделы игры" className="hidden lg:flex items-center gap-2 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={onOpenAchievements}
+            className="min-h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Квесты
+          </button>
+          {onOpenInventory && (
+            <button
+              type="button"
+              onClick={onOpenInventory}
+              className="min-h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-teal-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span className="max-w-[120px] sm:max-w-[150px] truncate font-bold text-teal-300">
+              Инвентарь
+            </button>
+          )}
+          {onOpenLeaderboards && (
+            <button
+              type="button"
+              onClick={onOpenLeaderboards}
+              className="min-h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-violet-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Лидерборды
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsMasteryModalOpen(true)}
+            className="min-h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-amber-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Мастери
+          </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="min-h-[36px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Настройки
+            </button>
+          )}
+        </nav>
+
+        {/* Zone 3: Balance + Quick Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-mono-num">
+            {userProfile && (
+              <span className="hidden xl:inline text-slate-400 max-w-[120px] truncate">
                 {userProfile.displayName}
               </span>
-            </div>
-          )}
+            )}
+            {userProfile && <span className="hidden xl:inline text-slate-700" aria-hidden="true">·</span>}
+            <span className="font-bold text-amber-300 whitespace-nowrap" title="Баланс монет">
+              {coins.toLocaleString()} монет
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleMenuOptimized}
+            className={`hidden lg:inline-flex min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold items-center whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              menuOptimized
+                ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
+                : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+            }`}
+          >
+            {menuOptimized ? 'Оптимиз: вкл' : 'Оптимиз: выкл'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleLandscape}
+            className={`hidden lg:inline-flex min-h-[36px] px-3 rounded-lg border text-xs font-semibold items-center whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              forceLandscape
+                ? 'bg-cyan-400 border-cyan-300 text-slate-950 font-bold'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-500'
+            }`}
+          >
+            {forceLandscape ? 'Горизонт: вкл' : 'Горизонтально'}
+          </button>
 
           {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="arcade-btn px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-slate-500 text-slate-200 text-xs font-bold cursor-pointer shrink-0"
+              className="lg:hidden min-h-[44px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               Настройки
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenAchievements}
-            className="arcade-btn px-2.5 py-1 bg-purple-950/60 hover:bg-purple-900/80 border border-purple-500/60 text-purple-200 text-xs font-bold cursor-pointer shrink-0"
-          >
-            Квесты
-          </button>
-
-          {onOpenLeaderboards && (
-            <button
-              type="button"
-              onClick={onOpenLeaderboards}
-              className="arcade-btn px-2.5 py-1 bg-amber-950/60 hover:bg-amber-900/80 border border-amber-500/60 text-amber-200 text-xs font-bold cursor-pointer shrink-0"
-            >
-              Лидерборды
-            </button>
-          )}
-
-          {onOpenInventory && (
-            <button
-              type="button"
-              onClick={onOpenInventory}
-              className="arcade-btn px-2.5 py-1 bg-red-950/60 hover:bg-red-900/80 border border-red-500/60 text-red-200 text-xs font-bold cursor-pointer shrink-0"
-            >
-              📦 Инвентарь
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onToggleLandscape}
-            className={`arcade-btn px-2.5 py-1 border text-xs font-bold cursor-pointer shrink-0 ${
-              forceLandscape
-                ? 'bg-cyan-500 border-cyan-400 text-slate-950 font-black'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
-            }`}
-          >
-            Горизонтально
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !menuOptimized;
-              setMenuOptimized(next);
-              try {
-                localStorage.setItem('titan_menu_optimized', String(next));
-              } catch {}
-            }}
-            className={`arcade-btn px-2.5 py-1 border text-xs font-bold cursor-pointer shrink-0 ${
-              menuOptimized
-                ? 'bg-amber-500 border-amber-400 text-slate-950 font-black'
-                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
-            }`}
-            title="Оптимизация меню для телефонов (отключает анимацию диорамы)"
-          >
-            ⚡ Оптимизация {menuOptimized ? 'ВКЛ' : 'ВЫКЛ'}
-          </button>
-
-          {/* Secret tiny dot */}
-          <button
-            type="button"
-            onClick={onOpenSecretCode}
-            className="text-slate-800 hover:text-cyan-400 text-xs px-1 py-0.5 transition-colors cursor-pointer"
-            title="Консоль"
-          >
-            •
-          </button>
         </div>
       </header>
 
-      {/* MAIN BODY: 2-COLUMN DASHBOARD ON DESKTOP, COMFORTABLE SINGLE SCROLL ON MOBILE */}
-      <div className="relative z-10 flex flex-col lg:grid lg:grid-cols-12 gap-3 sm:gap-4 my-2 lg:flex-1 lg:min-h-0 lg:overflow-hidden items-stretch">
-        {/* LEFT COLUMN: Diorama & Matchup */}
-        <div className="lg:col-span-5 flex flex-col justify-between bg-slate-900/70 border border-slate-800 clip-chamfer p-3 relative lg:min-h-0">
-          <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-25" />
-
-          {/* Diorama Header Bar */}
-          <div className="relative z-10 flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
-            <span className="font-display text-xs font-bold text-slate-300 tracking-wider uppercase">
-              ДИОРАМА
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowDioramaMobile((prev) => !prev)}
-              className="lg:hidden px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-display text-[11px] font-bold uppercase cursor-pointer"
-            >
-              {showDioramaMobile ? 'Скрыть сцену' : 'Показать сцену'}
-            </button>
-          </div>
-
-          {/* Animated Diorama Canvas (collapsible on mobile to keep Heroes roomy) */}
-          <div
-            className={`relative z-10 ${
-              showDioramaMobile ? 'flex' : 'hidden'
-            } lg:flex flex-1 min-h-[160px] sm:min-h-[200px] w-full rounded border border-slate-800 bg-slate-950 overflow-hidden items-center justify-center`}
-          >
+      {/* MAIN CONTENT SHELL */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto touch-pan-y lg:overflow-hidden px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="max-w-[1400px] mx-auto lg:h-full flex flex-col gap-3">
+          {/* TOP ANIMATED STANDOFF BANNER: G-T X18 vs Zombie UTSM & Phase 2 Zombie UTVM */}
+          <div className="relative shrink-0 h-[126px] sm:h-[152px] lg:h-[164px] w-full rounded-2xl border border-slate-800/90 bg-[#060a14] overflow-hidden">
             {menuOptimized ? (
-              <div className="flex flex-col items-center justify-center p-4 text-center text-slate-400 text-xs gap-2">
-                <span className="text-amber-400 font-display font-bold">⚡ Меню оптимизировано</span>
-                <span>Сцена диорамы отключена для экономии батареи и ресурсов.</span>
+              <div className="h-full flex flex-col sm:flex-row items-center justify-center p-4 text-center text-slate-300 text-xs gap-2.5">
+                <span className="text-amber-300 font-semibold">
+                  Экономный режим активен
+                </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMenuOptimized(false);
-                    try { localStorage.setItem('titan_menu_optimized', 'false'); } catch {}
-                  }}
-                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold clip-chamfer-sm"
+                  onClick={toggleMenuOptimized}
+                  className="min-h-[38px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs cursor-pointer transition-colors"
                 >
-                  Включить сцену
+                  Включить анимацию
                 </button>
               </div>
             ) : (
@@ -461,357 +470,460 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
             )}
           </div>
 
-          {/* Selected Matchup Display */}
-          <div className="relative z-10 mt-2 p-2.5 bg-slate-950 border border-slate-800 clip-chamfer-sm">
-            <div className="flex items-center justify-between gap-2">
-              {/* Left: Selected Hero */}
-              <div
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 items-stretch">
+          {/* LEFT COLUMN: Matchup Showcase + Modes + Mastery */}
+          <section className="lg:col-span-5 flex flex-col justify-between gap-3 bg-[#0c1425] border border-slate-800/90 rounded-2xl p-3 sm:p-4 lg:min-h-0">
+            {/* Compact Matchup Card */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3 border-b border-slate-800/80">
+              <button
+                type="button"
                 onClick={() => setActiveTab('heroes')}
-                className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer hover:opacity-85 transition-opacity"
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-xl p-1 -m-1 hover:bg-slate-900/80 transition-colors cursor-pointer"
               >
                 <PreviewCanvas kind="char" id={currentHero.id} active={true} />
-                <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">
-                    ВАШ ТИТАН
-                  </div>
-                  <div className="font-display text-xs sm:text-sm font-bold truncate" style={{ color: currentHero.accentHex }}>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-slate-400">Ваш титан</div>
+                  <div
+                    className="font-display text-sm sm:text-base font-bold truncate"
+                    style={{ color: currentHero.accentHex }}
+                  >
                     {currentHero.name}
                   </div>
-                  <div className="text-[11px] font-mono-num text-slate-300">
-                    {currentHero.maxHp} HP {currentHero.maxShield > 0 && <span className="text-sky-300">· Щит: {currentHero.maxShield}</span>}
+                  <div className="text-xs font-mono-num text-slate-300 whitespace-nowrap">
+                    {currentHero.maxHp} HP
+                    {currentHero.maxShield > 0 && ` · Щит ${currentHero.maxShield}`}
                   </div>
                 </div>
+              </button>
+
+              <div className="hidden sm:flex shrink-0 px-2 py-0.5 text-xs font-display font-bold text-rose-400">
+                VS
               </div>
 
-              {/* Center VS */}
-              <div className="shrink-0 flex items-center justify-center px-2">
-                <span className="px-2 py-0.5 bg-rose-600 text-white font-display text-xs font-bold -skew-x-12">
-                  VS
-                </span>
-              </div>
-
-              {/* Right: Selected Boss */}
-              <div
+              <button
+                type="button"
                 onClick={() => setActiveTab('bosses')}
-                className="flex items-center gap-2 min-w-0 flex-1 justify-end text-right cursor-pointer hover:opacity-85 transition-opacity"
+                className="flex items-center gap-2.5 min-w-0 flex-1 sm:justify-end sm:text-right text-left rounded-xl p-1 -m-1 hover:bg-slate-900/80 transition-colors cursor-pointer"
               >
-                <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">
-                    ВЫБРАННЫЙ БОСС
-                  </div>
-                  <div className="font-display text-xs sm:text-sm font-bold truncate" style={{ color: currentBoss.accentHex }}>
+                <div className="sm:hidden shrink-0">
+                  <PreviewCanvas kind="enemy" id={currentBoss.id} active={true} oldGt4Model={oldGt4Model} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] text-slate-400">Босс арены</div>
+                  <div
+                    className="font-display text-sm sm:text-base font-bold truncate"
+                    style={{ color: currentBoss.accentHex }}
+                  >
                     {currentBoss.name}
                   </div>
-                  <div className="text-[11px] font-mono-num text-slate-300">
-                    {currentBoss.maxHp} HP · <span className="text-amber-300">+{currentBoss.coinReward} монет</span>
+                  <div className="text-xs font-mono-num text-slate-300 whitespace-nowrap">
+                    {currentBoss.maxHp} HP · +{currentBoss.coinReward} м.
                   </div>
                 </div>
-                <PreviewCanvas kind="enemy" id={currentBoss.id} active={true} oldGt4Model={oldGt4Model} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Tabbed Content (Heroes / Bosses / Modes / Skills) */}
-        <div className="lg:col-span-7 flex flex-col bg-slate-900/80 border border-slate-800 clip-chamfer p-3 sm:p-4 lg:h-full lg:min-h-0 lg:overflow-hidden relative">
-          <div className="pointer-events-none absolute inset-0 bg-scanlines opacity-20" />
-
-          {/* Navigation Tabs */}
-          <div className="relative z-10 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 mb-3 border-b border-slate-800 pb-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('heroes')}
-              className={`arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 text-xs sm:text-sm font-display font-bold tracking-wider uppercase cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 transition-all ${
-                activeTab === 'heroes'
-                  ? 'bg-cyan-500 text-slate-950 font-black'
-                  : 'bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              <span>ГЕРОИ</span>
-              <span className="font-mono text-[10px] px-1 bg-slate-900/80 rounded text-slate-200">
-                {unlockedCount}/{CHARACTER_LIST.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('bosses')}
-              className={`arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 text-xs sm:text-sm font-display font-bold tracking-wider uppercase cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 transition-all ${
-                activeTab === 'bosses'
-                  ? 'bg-amber-500 text-slate-950 font-black'
-                  : 'bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              <span>БОССЫ</span>
-              <span className="font-mono text-[10px] px-1 bg-slate-900/80 rounded text-slate-200">
-                {ENEMY_LIST.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('modes')}
-              className={`arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 text-xs sm:text-sm font-display font-bold tracking-wider uppercase cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 transition-all ${
-                activeTab === 'modes'
-                  ? 'bg-rose-600 text-white font-black'
-                  : 'bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              <span>РЕЖИМЫ</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('skills')}
-              className={`arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 text-xs sm:text-sm font-display font-bold tracking-wider uppercase cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 transition-all ${
-                activeTab === 'skills'
-                  ? 'bg-purple-600 text-white font-black'
-                  : 'bg-slate-950 border border-slate-800 text-slate-300 hover:border-slate-600'
-              }`}
-            >
-              <span>СПОСОБНОСТИ</span>
-              <span className="font-mono text-[10px] px-1 bg-slate-900/80 rounded text-slate-200">
-                {currentHero.skills.length}
-              </span>
-            </button>
-          </div>
-
-          {/* TAB 1: HEROES */}
-          {activeTab === 'heroes' && (
-            <div className="relative z-10 flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-hidden">
-              {/* Filter */}
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <span className="text-xs font-mono text-slate-400 uppercase">
-                  СПИСОК ТИТАНОВ
-                </span>
-                <div className="flex items-center gap-1.5 text-xs font-mono">
-                  <button
-                    type="button"
-                    onClick={() => setHeroFilter('all')}
-                    className={`min-h-[36px] px-2.5 py-1 rounded cursor-pointer ${
-                      heroFilter === 'all' ? 'bg-cyan-500 text-slate-950 font-bold' : 'bg-slate-950 text-slate-400'
-                    }`}
-                  >
-                    Все ({CHARACTER_LIST.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroFilter('unlocked')}
-                    className={`min-h-[36px] px-2.5 py-1 rounded cursor-pointer ${
-                      heroFilter === 'unlocked' ? 'bg-cyan-500 text-slate-950 font-bold' : 'bg-slate-950 text-slate-400'
-                    }`}
-                  >
-                    Открытые ({unlockedCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroFilter('locked')}
-                    className={`min-h-[36px] px-2.5 py-1 rounded cursor-pointer ${
-                      heroFilter === 'locked' ? 'bg-cyan-500 text-slate-950 font-bold' : 'bg-slate-950 text-slate-400'
-                    }`}
-                  >
-                    Закрытые ({CHARACTER_LIST.length - unlockedCount})
-                  </button>
+                <div className="hidden sm:block shrink-0">
+                  <PreviewCanvas kind="enemy" id={currentBoss.id} active={true} oldGt4Model={oldGt4Model} />
                 </div>
+              </button>
+            </div>
+
+            {/* Immediate Game Modes Strip (always visible on Desktop without switching tabs) */}
+            <div className="hidden lg:grid grid-cols-5 gap-2">
+              {onOpenCoop && (
+                <button
+                  type="button"
+                  onClick={onOpenCoop}
+                  className="min-h-[42px] px-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Кооп
+                </button>
+              )}
+              {onOpenPvp && (
+                <button
+                  type="button"
+                  onClick={onOpenPvp}
+                  className="min-h-[42px] px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/50 text-rose-200 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  ПвП
+                </button>
+              )}
+              {onOpenSandbox && (
+                <button
+                  type="button"
+                  onClick={onOpenSandbox}
+                  className="min-h-[42px] px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Sandbox
+                </button>
+              )}
+              {onOpenSandboxCommands && (
+                <button
+                  type="button"
+                  onClick={onOpenSandboxCommands}
+                  className="min-h-[42px] px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Команды
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onStartInfiniteMode(selectedChar)}
+                className="min-h-[42px] px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/50 text-amber-200 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Бесконечн.
+              </button>
+            </div>
+
+            {/* Mobile Immediate All-Buttons Grid (all modes & menu actions directly visible in one tap) */}
+            <div className="grid lg:hidden grid-cols-3 gap-2">
+              {onOpenCoop && (
+                <button
+                  type="button"
+                  onClick={onOpenCoop}
+                  className="min-h-[44px] px-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Кооп
+                </button>
+              )}
+              {onOpenPvp && (
+                <button
+                  type="button"
+                  onClick={onOpenPvp}
+                  className="min-h-[44px] px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/50 text-rose-200 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  ПвП
+                </button>
+              )}
+              {onOpenSandbox && (
+                <button
+                  type="button"
+                  onClick={onOpenSandbox}
+                  className="min-h-[44px] px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Sandbox
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onStartInfiniteMode(selectedChar)}
+                className="min-h-[44px] px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/50 text-amber-200 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Бесконечный
+              </button>
+              {onOpenSandboxCommands && (
+                <button
+                  type="button"
+                  onClick={onOpenSandboxCommands}
+                  className="min-h-[44px] px-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Команды
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsMasteryModalOpen(true)}
+                className="min-h-[44px] px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-display text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Мастери · {masteryInfo.level}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="min-h-[44px] px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Квесты
+              </button>
+              {onOpenInventory && (
+                <button
+                  type="button"
+                  onClick={onOpenInventory}
+                  className="min-h-[44px] px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-teal-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Инвентарь
+                </button>
+              )}
+              {onOpenLeaderboards && (
+                <button
+                  type="button"
+                  onClick={onOpenLeaderboards}
+                  className="min-h-[44px] px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-violet-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Лидерборды
+                </button>
+              )}
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="min-h-[44px] px-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  Настройки
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onToggleLandscape}
+                className={`min-h-[44px] px-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  forceLandscape
+                    ? 'bg-cyan-400 border-cyan-300 text-slate-950 font-bold'
+                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                }`}
+              >
+                {forceLandscape ? 'Горизонт: вкл' : 'Горизонтально'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleMenuOptimized}
+                className={`min-h-[44px] px-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  menuOptimized
+                    ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
+                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                }`}
+              >
+                {menuOptimized ? 'Оптимиз: вкл' : 'Оптимиз: выкл'}
+              </button>
+            </div>
+
+            {/* Desktop Mastery Progress Summary */}
+            <button
+              type="button"
+              onClick={() => setIsMasteryModalOpen(true)}
+              className="hidden lg:flex flex-col gap-2 w-full text-left pt-3 border-t border-slate-800/80 hover:opacity-95 transition-opacity cursor-pointer"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-display font-bold text-amber-300">
+                  Мастери · Уровень {masteryInfo.level}
+                </span>
+                <span className="font-mono-num text-slate-300">
+                  {masteryInfo.xpInLevel} / {masteryInfo.xpPerLevel} XP · Открыть награды ↗
+                </span>
               </div>
+              <div className="h-2 w-full rounded-full bg-slate-900 overflow-hidden">
+                <div
+                  className="h-full bg-amber-400 transition-all duration-300"
+                  style={{ width: `${Math.round(masteryInfo.progress * 100)}%` }}
+                />
+              </div>
+              {rewards && (
+                <div className="space-y-1 text-[11px] font-mono-num text-slate-400">
+                  {rewards.slice(0, 3).map((rew) => {
+                    const unlocked = masteryInfo.level >= rew.threshold;
+                    return (
+                      <div
+                        key={rew.threshold}
+                        className={`flex items-baseline gap-2 ${unlocked ? 'text-amber-200 font-semibold' : 'text-slate-400'}`}
+                      >
+                        <span className="shrink-0 text-amber-300/90">Ур.{rew.threshold}</span>
+                        <span className="truncate">{rew.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </button>
+          </section>
 
-              {/* Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left content-start lg:flex-1 lg:overflow-y-auto lg:pr-1">
-                {filteredHeroes.map((char) => {
-                  const isSelected = selectedChar === char.id;
-                  const isUnlocked = Boolean(unlockedChars[char.id]);
-                  const price = char.coinPrice ?? 0;
-                  const canAfford = coins >= price;
+          {/* RIGHT COLUMN: Segmented Tabs + Scrollable Grids */}
+          <section className="lg:col-span-7 flex flex-col bg-[#0c1425] border border-slate-800/90 rounded-2xl p-3 sm:p-4 lg:h-full lg:min-h-0">
+            {/* Segmented Tab Navigation */}
+            <div
+              role="tablist"
+              aria-label="Выбор раздела"
+              className="grid grid-cols-4 gap-1 p-1 bg-[#070b15] border border-slate-800 rounded-xl mb-3 shrink-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'heroes'}
+                onClick={() => setActiveTab('heroes')}
+                className={`min-h-[44px] px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-display font-bold whitespace-nowrap cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  activeTab === 'heroes'
+                    ? 'bg-cyan-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <span>Герои</span>
+                <span className="hidden sm:inline font-mono-num text-[11px] opacity-80">
+                  {unlockedCount}/{visibleHeroes.length}
+                </span>
+              </button>
 
-                  return (
-                    <div
-                      key={char.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        if (isUnlocked) {
-                          if (onSelectChar) {
-                            onSelectChar(char.id);
-                          } else {
-                            onSelectCharAndPlay(char.id);
-                          }
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if ((e.key === 'Enter' || e.key === ' ') && isUnlocked) {
-                          e.preventDefault();
-                          if (onSelectChar) {
-                            onSelectChar(char.id);
-                          } else {
-                            onSelectCharAndPlay(char.id);
-                          }
-                        }
-                      }}
-                      style={{
-                        borderColor: isSelected ? char.accentHex : undefined,
-                      }}
-                      className={`arcade-card p-3.5 sm:p-3 bg-slate-950 border-2 flex flex-col justify-between gap-2.5 transition-all ${
-                        isUnlocked ? 'cursor-pointer hover:border-slate-500' : 'opacity-90'
-                      } ${
-                        isSelected ? 'bg-slate-900 ring-2' : 'border-slate-800'
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'bosses'}
+                onClick={() => setActiveTab('bosses')}
+                className={`min-h-[44px] px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-display font-bold whitespace-nowrap cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  activeTab === 'bosses'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <span>Боссы</span>
+                <span className="hidden sm:inline font-mono-num text-[11px] opacity-80">
+                  {ENEMY_LIST.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'modes'}
+                onClick={() => setActiveTab('modes')}
+                className={`min-h-[44px] px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-display font-bold whitespace-nowrap cursor-pointer transition-colors flex items-center justify-center ${
+                  activeTab === 'modes'
+                    ? 'bg-rose-500 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                Режимы
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'skills'}
+                onClick={() => setActiveTab('skills')}
+                className={`min-h-[44px] px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-display font-bold whitespace-nowrap cursor-pointer transition-colors flex items-center justify-center gap-1.5 ${
+                  activeTab === 'skills'
+                    ? 'bg-purple-500 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <span>Скиллы</span>
+                <span className="hidden sm:inline font-mono-num text-[11px] opacity-80">
+                  {currentHero.id === 'siren_titan'
+                    ? 5 + getSirenGenesisSlotCount(charXp)
+                    : currentHero.skills.length}
+                </span>
+              </button>
+            </div>
+
+            {/* TAB 1: HEROES */}
+            {activeTab === 'heroes' && (
+              <div className="flex flex-col lg:flex-1 lg:min-h-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
+                  <span className="text-xs text-slate-400 font-medium">
+                    Открыто {unlockedCount} из {visibleHeroes.length}
+                  </span>
+                  <div className="flex items-center gap-1 p-1 bg-[#070b15] border border-slate-800 rounded-xl text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setHeroFilter('all')}
+                      className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-lg font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        heroFilter === 'all' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <PreviewCanvas kind="char" id={char.id} active={isSelected} />
-                        <div className="min-w-0 flex-1">
-                          <div
-                            className="font-display text-sm sm:text-base leading-snug truncate font-bold"
-                            style={{ color: char.accentHex }}
-                          >
-                            {char.name}
-                          </div>
-                          <div className="mt-1 text-xs font-mono-num font-bold text-slate-300 flex items-center gap-2">
-                            <span>{char.maxHp} HP</span>
-                            {char.maxShield > 0 && (
-                              <span className="text-sky-300">· Щит: {char.maxShield}</span>
-                            )}
+                      Все
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeroFilter('unlocked')}
+                      className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-lg font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        heroFilter === 'unlocked' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Открытые
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeroFilter('locked')}
+                      className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-lg font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                        heroFilter === 'locked' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Закрытые
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 content-start lg:flex-1 lg:overflow-y-auto lg:pr-1">
+                  {filteredHeroes.map((char) => {
+                    const isSelected = selectedChar === char.id;
+                    const isUnlocked = Boolean(unlockedChars[char.id]);
+                    const price = char.coinPrice ?? 0;
+                    const canAfford = coins >= price;
+
+                    return (
+                      <div
+                        key={char.id}
+                        style={{ borderColor: isSelected ? char.accentHex : undefined }}
+                        className={`p-3.5 bg-[#080e1a] border rounded-2xl flex flex-col gap-3 transition-colors ${
+                          isSelected ? 'bg-[#0f192d] ring-1 ring-white/15' : 'border-slate-800/90 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <PreviewCanvas kind="char" id={char.id} active={isSelected} />
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className="font-display text-sm sm:text-base font-bold truncate"
+                              style={{ color: char.accentHex }}
+                            >
+                              {char.name}
+                            </div>
+                            <div className="mt-1 text-xs font-mono-num text-slate-300">
+                              <span>{char.maxHp} HP</span>
+                              {char.maxShield > 0 && (
+                                <span className="text-sky-300"> · Щит {char.maxShield}</span>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Sub-variant unlocks */}
-                      {char.id === 'titan' &&
-                        (Boolean(unlockedChars['injured_titan']) ||
-                          isInjuredTitanAchievementUnlocked(userProfile?.id ?? 'guest')) &&
-                        (() => {
-                          const isInjuredTitanUnlocked = Boolean(unlockedChars['injured_titan']);
-                          const injuredTitanPrice = 5500;
-                          const canAffordInjuredTitan = coins >= injuredTitanPrice;
+                        {/* Standalone Injured Titan quest progress */}
+                        {char.id === 'injured_titan' && !isUnlocked && (() => {
+                          const detainerDone = isDetainerKilledByTitan(uid);
+                          const dmg = Math.min(6500, loadTitanDamage(uid));
+                          const achDone = isInjuredTitanAchievementUnlocked(uid);
                           return (
-                            <div className="pt-1 border-t border-slate-800">
-                              {isInjuredTitanUnlocked ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectCharAndPlay('injured_titan');
-                                  }}
-                                  className="arcade-btn w-full py-1 bg-sky-600 hover:bg-sky-500 text-white font-display text-xs uppercase cursor-pointer"
-                                >
-                                  ИГРАТЬ: Injured Titan Camera Man
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUnlockChar('injured_titan');
-                                  }}
-                                  disabled={!canAffordInjuredTitan}
-                                  className={`arcade-btn w-full py-1 font-display text-xs uppercase flex items-center justify-center gap-1 ${
-                                    canAffordInjuredTitan
-                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                      : 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                                  }`}
-                                >
-                                  <span>КУПИТЬ: Injured Titan</span>
-                                  <span className="font-mono-num">({injuredTitanPrice} монет)</span>
-                                </button>
-                              )}
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1">
+                              <div className={achDone ? 'text-sky-300 font-semibold' : 'text-sky-300/90 font-semibold'}>
+                                {achDone ? 'Достижение выполнено' : 'Квест «Injured Titan»'}
+                              </div>
+                              <div className="flex flex-wrap gap-x-3 font-mono-num text-slate-400">
+                                <span>Detainer (UTCM): {detainerDone ? '1/1' : '0/1'}</span>
+                                <span>Урон UTCM: {dmg}/6500</span>
+                              </div>
                             </div>
                           );
                         })()}
 
-                      {char.id === 'tvman' &&
-                        (Boolean(unlockedChars['injured_tvman']) ||
-                          isTvmanAchievementUnlocked(userProfile?.id ?? 'guest')) &&
-                        (() => {
-                          const isInjuredUnlocked = Boolean(unlockedChars['injured_tvman']);
-                          const injuredPrice = 3500;
-                          const canAffordInjured = coins >= injuredPrice;
+                        {char.id === 'injured_tvman' && !isUnlocked && (() => {
+                          const juggDone = isJuggernautKilledByTvman(uid);
+                          const dmg = Math.min(6500, loadTvmanDamage(uid));
+                          const achDone = isTvmanAchievementUnlocked(uid);
                           return (
-                            <div className="pt-1 border-t border-slate-800">
-                              {isInjuredUnlocked ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectCharAndPlay('injured_tvman');
-                                  }}
-                                  className="arcade-btn w-full py-1 bg-purple-600 hover:bg-purple-500 text-white font-display text-xs uppercase cursor-pointer"
-                                >
-                                  ИГРАТЬ: Injured TV Man
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUnlockChar('injured_tvman');
-                                  }}
-                                  disabled={!canAffordInjured}
-                                  className={`arcade-btn w-full py-1 font-display text-xs uppercase flex items-center justify-center gap-1 ${
-                                    canAffordInjured
-                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                      : 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                                  }`}
-                                >
-                                  <span>КУПИТЬ: Injured TV Man</span>
-                                  <span className="font-mono-num">({injuredPrice} монет)</span>
-                                </button>
-                              )}
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1">
+                              <div className={achDone ? 'text-purple-300 font-semibold' : 'text-purple-300/90 font-semibold'}>
+                                {achDone ? 'Достижение выполнено' : 'Квест «Injured TV Man»'}
+                              </div>
+                              <div className="flex flex-wrap gap-x-3 font-mono-num text-slate-400">
+                                <span>Jugg (UTTVM): {juggDone ? '1/1' : '0/1'}</span>
+                                <span>Урон UTTVM: {dmg}/6500</span>
+                              </div>
                             </div>
                           );
                         })()}
 
-                      {char.id === 'speakerman' &&
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
-                          const isOverloadedUnlocked = Boolean(unlockedChars['injured_speakerman']);
+                        {char.id === 'injured_speakerman' && !isUnlocked && (() => {
                           const isQuestDone = isInjuredSpeakermanAchievementUnlocked(uid);
-                          const overloadedPrice = 17500;
                           const skipPrice = 15000;
-                          const canAffordOverloaded = coins >= overloadedPrice;
                           const canSkipQuest = coins >= skipPrice;
                           const sciTitan = Math.min(2, loadScientistKilledByTitan(uid));
                           const sciTv = Math.min(5, loadScientistKilledByTvman(uid));
                           const gt4 = Math.min(5, loadGman4KilledAny(uid));
                           const spDmg = Math.min(10000, loadSpeakermanDamage(uid));
                           return (
-                            <div className="pt-1 border-t border-slate-800">
-                              {isOverloadedUnlocked ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectCharAndPlay('injured_speakerman');
-                                  }}
-                                  className="arcade-btn w-full py-1 bg-rose-600 hover:bg-rose-500 text-white font-display text-xs uppercase cursor-pointer"
-                                >
-                                  ИГРАТЬ: Injured Overloaded Speaker
-                                </button>
-                              ) : isQuestDone ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUnlockChar('injured_speakerman');
-                                  }}
-                                  disabled={!canAffordOverloaded}
-                                  className={`arcade-btn w-full py-1 font-display text-xs uppercase flex items-center justify-center gap-1 ${
-                                    canAffordOverloaded
-                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                      : 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                                  }`}
-                                >
-                                  <span>КУПИТЬ: Overloaded</span>
-                                  <span className="font-mono-num">({overloadedPrice} монет)</span>
-                                </button>
+                            <div className="pt-2.5 border-t border-slate-800/80 space-y-2">
+                              {isQuestDone ? (
+                                <div className="text-[11px] text-rose-300 font-semibold">
+                                  Достижение «Overloaded Speaker» выполнено
+                                </div>
                               ) : (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="bg-slate-900 border border-slate-800 p-1.5 text-[10px] space-y-1"
-                                >
-                                  <div className="flex items-center justify-between text-slate-300 font-bold">
-                                    <span>Квест: Overloaded Speaker</span>
-                                    <span className="font-mono-num text-amber-300">{overloadedPrice} монет</span>
+                                <div className="text-[11px] space-y-1.5">
+                                  <div className="text-rose-300 font-semibold">
+                                    Квест «Overloaded Speaker»
                                   </div>
-                                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
+                                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
                                     <span>Sci (UTCM): {sciTitan}/2</span>
                                     <span>Sci (UTTVM): {sciTv}/5</span>
                                     <span>G-T 4.0: {gt4}/5</span>
@@ -820,19 +932,16 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                                   {onSkipInjuredSpeakermanQuest && (
                                     <button
                                       type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        onSkipInjuredSpeakermanQuest();
-                                      }}
+                                      onClick={onSkipInjuredSpeakermanQuest}
                                       disabled={!canSkipQuest}
-                                      className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
+                                      className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
                                         canSkipQuest
                                           ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
                                           : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                                       }`}
                                     >
-                                      <span>Скипнуть квест</span>
-                                      <span className="font-mono-num">({skipPrice} монет)</span>
+                                      <span>Пропустить квест</span>
+                                      <span className="font-mono-num">({skipPrice})</span>
                                     </button>
                                   )}
                                 </div>
@@ -841,1182 +950,1046 @@ export const SelectionModal: React.FC<SelectionModalProps> = ({
                           );
                         })()}
 
-                      {char.id === 'clockman' && !isUnlocked && (() => {
-                        const mins = Math.floor(Math.min(CLOCKMAN_UNLOCK_PLAYTIME_SECONDS, playtimeSeconds) / 60);
-                        const secs = Math.floor(Math.min(CLOCKMAN_UNLOCK_PLAYTIME_SECONDS, playtimeSeconds) % 60);
-                        const pct = Math.min(100, (playtimeSeconds / CLOCKMAN_UNLOCK_PLAYTIME_SECONDS) * 100);
-                        return (
-                          <div className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px]">
-                            <div className="flex items-center justify-between text-amber-300 font-bold mb-0.5">
-                              <span>Время в игре: 1 час</span>
-                              <span className="font-mono-num">
-                                {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')} / 60:00
-                              </span>
+                        {char.id === 'clockman' && !isUnlocked && (() => {
+                          const mins = Math.floor(Math.min(CLOCKMAN_UNLOCK_PLAYTIME_SECONDS, playtimeSeconds) / 60);
+                          const secs = Math.floor(Math.min(CLOCKMAN_UNLOCK_PLAYTIME_SECONDS, playtimeSeconds) % 60);
+                          const pct = Math.min(100, (playtimeSeconds / CLOCKMAN_UNLOCK_PLAYTIME_SECONDS) * 100);
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-xs space-y-1.5">
+                              <div className="flex items-center justify-between text-amber-300 font-medium">
+                                <span>Время в игре: 1 час</span>
+                                <span className="font-mono-num">
+                                  {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')} / 60:00
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                                <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
+                              </div>
                             </div>
-                            <div className="h-1.5 w-full bg-slate-800 overflow-hidden">
-                              <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'mafia' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const hasExec = Boolean(unlockedChars['executioner']);
-                        const sciAny = Math.min(2, loadScientistKilledAny(uid));
-                        const skullAny = Math.min(5, loadSkullKilledAny(uid));
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-lime-300 font-bold">
-                              Квест «The Mafia»
+                        {char.id === 'mafia' && !isUnlocked && (() => {
+                          const hasExec = Boolean(unlockedChars['executioner']);
+                          const sciAny = Math.min(2, loadScientistKilledAny(uid));
+                          const skullAny = Math.min(5, loadSkullKilledAny(uid));
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1">
+                              <div className="text-lime-300 font-semibold">Квест «The Mafia»</div>
+                              <div className="flex flex-wrap gap-x-3 font-mono-num text-slate-400">
+                                <span>Executioner: {hasExec ? '1/1' : '0/1'}</span>
+                                <span>Scientist: {sciAny}/2</span>
+                                <span>Skull: {skullAny}/5</span>
+                              </div>
                             </div>
-                            <div className="text-[9.5px] font-mono-num text-slate-400 space-y-0.5">
-                              <div>Executioner: {hasExec ? '1/1' : '0/1'}</div>
-                              <div>Scientist: {sciAny}/2</div>
-                              <div>Skull: {skullAny}/5</div>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'upgrade_scientist' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const mafiaDone = isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
-                        const newAllianceDone = isNewAllianceQuestUnlocked(uid);
-                        const canSkipNa = coins >= NEW_ALLIANCE_SKIP_COST;
-                        const g4Tv = Math.min(3, loadNaGman4ByTvman(uid));
-                        const g4Titan = Math.min(3, loadNaGman4ByTitan(uid));
-                        const g4Speaker = Math.min(3, loadNaGman4BySpeakerman(uid));
-                        const jugg = Math.min(2, loadNaJuggernautAny(uid));
-                        const watch = Math.min(1, loadNaWatchmanAny(uid));
-                        const det = Math.min(5, loadNaDetainerAny(uid));
-                        const ufo = Math.min(1, loadNaAstroufoAny(uid));
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-amber-300 font-bold">
-                              Квест «New Allince» + «The Mafia»
+                        {char.id === 'upgrade_scientist' && !isUnlocked && (() => {
+                          const mafiaDone = isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
+                          const newAllianceDone = isNewAllianceQuestUnlocked(uid);
+                          const canSkipNa = coins >= NEW_ALLIANCE_SKIP_COST;
+                          const g4Tv = Math.min(3, loadNaGman4ByTvman(uid));
+                          const g4Titan = Math.min(3, loadNaGman4ByTitan(uid));
+                          const g4Speaker = Math.min(3, loadNaGman4BySpeakerman(uid));
+                          const jugg = Math.min(2, loadNaJuggernautAny(uid));
+                          const watch = Math.min(1, loadNaWatchmanAny(uid));
+                          const det = Math.min(5, loadNaDetainerAny(uid));
+                          const ufo = Math.min(1, loadNaAstroufoAny(uid));
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-amber-300 font-semibold">Квест «New Allince» + «The Mafia»</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>G-T4 (TV): {g4Tv}/3</span>
+                                <span>G-T4 (Cam): {g4Titan}/3</span>
+                                <span>G-T4 (Spk): {g4Speaker}/3</span>
+                                <span>Jugg: {jugg}/2</span>
+                                <span>WatchMan: {watch}/1</span>
+                                <span>Deteiner: {det}/5</span>
+                                <span>Astro UFO: {ufo}/1</span>
+                                <span>Mafia: {mafiaDone ? 'Готово' : 'Нет'}</span>
+                              </div>
+                              {!newAllianceDone && onSkipNewAllianceQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipNewAllianceQuest}
+                                  disabled={!canSkipNa}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipNa
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить New Allince</span>
+                                  <span className="font-mono-num">({NEW_ALLIANCE_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>G-T4 (TV): {g4Tv}/3</span>
-                              <span>G-T4 (Cam): {g4Titan}/3</span>
-                              <span>G-T4 (Spk): {g4Speaker}/3</span>
-                              <span>Jugg: {jugg}/2</span>
-                              <span>WatchMan: {watch}/1</span>
-                              <span>Deteiner: {det}/5</span>
-                              <span>Astro UFO: {ufo}/1</span>
-                              <span>The Mafia: {mafiaDone ? 'Готово' : 'Закрыто'}</span>
-                            </div>
-                            {!newAllianceDone && onSkipNewAllianceQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipNewAllianceQuest();
-                                }}
-                                disabled={!canSkipNa}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipNa
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть New Allince</span>
-                                <span className="font-mono-num">({NEW_ALLIANCE_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'gt5' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const mafiaDone = isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
-                        const newAllianceDone = isNewAllianceQuestUnlocked(uid);
-                        const gBossDone = isGBossQuestUnlocked(uid);
-                        const canSkipGb = coins >= G_BOSS_SKIP_COST;
-                        const gbG4 = Math.min(35, loadGbGman4Any(uid));
-                        const gbSci = Math.min(15, loadGbSciByUsc(uid));
-                        const gbSkull = Math.min(20, loadGbSkullByMafia(uid));
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-amber-300 font-bold">
-                              Квесты: G-Boss + Mafia + New Allince
+                        {char.id === 'gt5' && !isUnlocked && (() => {
+                          const mafiaDone = isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
+                          const newAllianceDone = isNewAllianceQuestUnlocked(uid);
+                          const gBossDone = isGBossQuestUnlocked(uid);
+                          const canSkipGb = coins >= G_BOSS_SKIP_COST;
+                          const gbG4 = Math.min(35, loadGbGman4Any(uid));
+                          const gbSci = Math.min(15, loadGbSciByUsc(uid));
+                          const gbSkull = Math.min(20, loadGbSkullByMafia(uid));
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-amber-300 font-semibold">Квесты G-Boss + Mafia + Alliance</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>G-T 4.0: {gbG4}/35</span>
+                                <span>Sci: {gbSci}/15</span>
+                                <span>Skull: {gbSkull}/20</span>
+                                <span>Mafia: {mafiaDone ? 'Готово' : 'Нет'}</span>
+                                <span>Alliance: {newAllianceDone ? 'Готово' : 'Нет'}</span>
+                                <span>G-Boss: {gBossDone ? 'Готово' : 'Нет'}</span>
+                              </div>
+                              {!gBossDone && onSkipGBossQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipGBossQuest}
+                                  disabled={!canSkipGb}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipGb
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить G-Boss</span>
+                                  <span className="font-mono-num">({G_BOSS_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>G-T 4.0: {gbG4}/35</span>
-                              <span>Sci: {gbSci}/15</span>
-                              <span>Skull: {gbSkull}/20</span>
-                              <span>Mafia: {mafiaDone ? 'Готово' : 'Закрыто'}</span>
-                              <span>Alliance: {newAllianceDone ? 'Готово' : 'Закрыто'}</span>
-                              <span>G-Boss: {gBossDone ? 'Готово' : 'Закрыто'}</span>
-                            </div>
-                            {!gBossDone && onSkipGBossQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipGBossQuest();
-                                }}
-                                disabled={!canSkipGb}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipGb
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть G-Boss</span>
-                                <span className="font-mono-num">({G_BOSS_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'watchman_tvman' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const ydJugg = Math.min(10, loadYdJuggByTvman(uid));
-                        const ydDet = Math.min(10, loadYdDetainerAny(uid));
-                        const ydLvl = Math.min(50, getMasteryLevelInfo(charMastery?.tvman || 0).level);
-                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
-                        const ydDmg = Math.min(20000, loadYdDamageAny(uid));
-                        const ydSci = Math.min(75, loadYdSciByTvman(uid));
-                        const yourDoomDone = isYourDoomQuestUnlocked(uid, unlockedChars, charMastery);
-                        const canSkipYd = coins >= YOUR_DOOM_SKIP_COST;
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-purple-300 font-bold">
-                              Квест «Your Doom»
+                        {char.id === 'watchman_tvman' && !isUnlocked && (() => {
+                          const ydJugg = Math.min(10, loadYdJuggByTvman(uid));
+                          const ydDet = Math.min(10, loadYdDetainerAny(uid));
+                          const ydLvl = Math.min(50, getMasteryLevelInfo(charMastery?.tvman || 0).level);
+                          const hasInjTv = Boolean(unlockedChars['injured_tvman']);
+                          const ydDmg = Math.min(20000, loadYdDamageAny(uid));
+                          const ydSci = Math.min(75, loadYdSciByTvman(uid));
+                          const yourDoomDone = isYourDoomQuestUnlocked(uid, unlockedChars, charMastery);
+                          const canSkipYd = coins >= YOUR_DOOM_SKIP_COST;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-purple-300 font-semibold">Квест «Your Doom»</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>Jugg (UTTVM): {ydJugg}/10</span>
+                                <span>Deteiner: {ydDet}/10</span>
+                                <span>UTTVM Ур: {ydLvl}/50</span>
+                                <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
+                                <span>Урон: {ydDmg}/20k</span>
+                                <span>Sci (UTTVM): {ydSci}/75</span>
+                              </div>
+                              {!yourDoomDone && onSkipYourDoomQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipYourDoomQuest}
+                                  disabled={!canSkipYd}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipYd
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить Your Doom</span>
+                                  <span className="font-mono-num">({YOUR_DOOM_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>Jugg (UTTVM): {ydJugg}/10</span>
-                              <span>Deteiner: {ydDet}/10</span>
-                              <span>UTTVM Ур: {ydLvl}/50</span>
-                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
-                              <span>Урон: {ydDmg}/20k</span>
-                              <span>Sci (UTTVM): {ydSci}/75</span>
-                            </div>
-                            {!yourDoomDone && onSkipYourDoomQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipYourDoomQuest();
-                                }}
-                                disabled={!canSkipYd}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipYd
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть Your Doom</span>
-                                <span className="font-mono-num">({YOUR_DOOM_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'jeffrey' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const ighDoom = Math.min(10, loadIghDoomCh2(uid));
-                        const ighDuch = Math.min(50, loadIghDuchess(uid));
-                        const ighJugg = Math.min(30, loadIghJuggernaut(uid));
-                        const hasTv = Boolean(unlockedChars['tvman']);
-                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
-                        const hasWod = Boolean(unlockedChars['watchman_tvman']);
-                        const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
-                        const canSkipIgh = coins >= I_GOD_HERE_SKIP_COST;
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-fuchsia-300 font-bold">
-                              Квест «I GOD HERE»
+                        {char.id === 'jeffrey' && !isUnlocked && (() => {
+                          const ighDoom = Math.min(10, loadIghDoomCh2(uid));
+                          const ighDuch = Math.min(50, loadIghDuchess(uid));
+                          const ighJugg = Math.min(30, loadIghJuggernaut(uid));
+                          const hasTv = Boolean(unlockedChars['tvman']);
+                          const hasInjTv = Boolean(unlockedChars['injured_tvman']);
+                          const hasWod = Boolean(unlockedChars['watchman_tvman']);
+                          const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
+                          const canSkipIgh = coins >= I_GOD_HERE_SKIP_COST;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-fuchsia-300 font-semibold">Квест «I GOD HERE»</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>WOD (2-я фаза): {ighDoom}/10</span>
+                                <span>Duchess: {ighDuch}/50</span>
+                                <span>Juggernaut: {ighJugg}/30</span>
+                                <span>UTTVM: {hasTv ? '1/1' : '0/1'}</span>
+                                <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
+                                <span>Watch Man TV: {hasWod ? '1/1' : '0/1'}</span>
+                              </div>
+                              {!ighDone && onSkipIGodHereQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipIGodHereQuest}
+                                  disabled={!canSkipIgh}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipIgh
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить I GOD HERE</span>
+                                  <span className="font-mono-num">({I_GOD_HERE_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>WOD (2-я фаза): {ighDoom}/10</span>
-                              <span>Duchess: {ighDuch}/50</span>
-                              <span>Juggernaut: {ighJugg}/30</span>
-                              <span>UTTVM: {hasTv ? '1/1' : '0/1'}</span>
-                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
-                              <span>Watch Man TV: {hasWod ? '1/1' : '0/1'}</span>
-                            </div>
-                            {!ighDone && onSkipIGodHereQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipIGodHereQuest();
-                                }}
-                                disabled={!canSkipIgh}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipIgh
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть I GOD HERE</span>
-                                <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'astro_speakerman' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const hasInjSpk = Boolean(unlockedChars['injured_speakerman']);
-                        const atDmg = Math.min(7500, loadAtSpeakermanDamage(uid));
-                        const atJugg = Math.min(5, loadAtJuggByTvman(uid));
-                        const atWod = Math.min(3, loadAtWatchmanAny(uid));
-                        const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
-                        const canSkipAt = coins >= ASTRO_TECH_SKIP_COST;
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-red-300 font-bold">
-                              Квест «Astro Technology»
+                        {char.id === 'astro_speakerman' && !isUnlocked && (() => {
+                          const hasInjSpk = Boolean(unlockedChars['injured_speakerman']);
+                          const atDmg = Math.min(7500, loadAtSpeakermanDamage(uid));
+                          const atJugg = Math.min(5, loadAtJuggByTvman(uid));
+                          const atWod = Math.min(3, loadAtWatchmanAny(uid));
+                          const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
+                          const canSkipAt = coins >= ASTRO_TECH_SKIP_COST;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-red-300 font-semibold">Квест «Astro Technology»</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>Injured Spk: {hasInjSpk ? '1/1' : '0/1'}</span>
+                                <span>Урон Spk: {atDmg}/7500</span>
+                                <span>Jugg (UTTVM): {atJugg}/5</span>
+                                <span>WOD (босс): {atWod}/3</span>
+                              </div>
+                              {!atDone && onSkipAstroTechQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipAstroTechQuest}
+                                  disabled={!canSkipAt}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipAt
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить Astro Tech</span>
+                                  <span className="font-mono-num">({ASTRO_TECH_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>Injured Spk: {hasInjSpk ? '1/1' : '0/1'}</span>
-                              <span>Урон Spk: {atDmg}/7500</span>
-                              <span>Jugg (UTTVM): {atJugg}/5</span>
-                              <span>WOD (босс): {atWod}/3</span>
-                            </div>
-                            {!atDone && onSkipAstroTechQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipAstroTechQuest();
-                                }}
-                                disabled={!canSkipAt}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipAt
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть Astro Tech</span>
-                                <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'jeffrey' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const ighDoom = Math.min(10, loadIghDoomCh2(uid));
-                        const ighDuch = Math.min(50, loadIghDuchess(uid));
-                        const ighJugg = Math.min(30, loadIghJuggernaut(uid));
-                        const hasTv = Boolean(unlockedChars['tvman']);
-                        const hasInjTv = Boolean(unlockedChars['injured_tvman']);
-                        const hasWod = Boolean(unlockedChars['watchman_tvman']);
-                        const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
-                        const canSkipIgh = coins >= I_GOD_HERE_SKIP_COST;
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-fuchsia-300 font-bold">
-                              Квест «I GOD HERE»
+                        {char.id === 'speaker_carrier' && !isUnlocked && (() => {
+                          const injSpkLvl = Math.min(500, getMasteryLevelInfo(charMastery?.injured_speakerman || 0).level);
+                          const mcWod = Math.min(30, loadMcWatchmanByAstro(uid));
+                          const execLvl = Math.min(100, getMasteryLevelInfo(charMastery?.executioner || 0).level);
+                          const mcDone = isMainCharacterQuestUnlocked(uid, charMastery);
+                          const canSkipMc = coins >= MAIN_CHARACTER_SKIP_COST;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1.5">
+                              <div className="text-red-300 font-semibold">Квест «The main character»</div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>Inj.Spk Ур: {injSpkLvl}/500</span>
+                                <span>WOD (Astro): {mcWod}/30</span>
+                                <span className="col-span-2">Exec Ур: {execLvl}/100</span>
+                              </div>
+                              {!mcDone && onSkipMainCharacterQuest && (
+                                <button
+                                  type="button"
+                                  onClick={onSkipMainCharacterQuest}
+                                  disabled={!canSkipMc}
+                                  className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 ${
+                                    canSkipMc
+                                      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <span>Пропустить The main character</span>
+                                  <span className="font-mono-num">({MAIN_CHARACTER_SKIP_COST})</span>
+                                </button>
+                              )}
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>WOD (2-я фаза): {ighDoom}/10</span>
-                              <span>Duchess: {ighDuch}/50</span>
-                              <span>Juggernaut: {ighJugg}/30</span>
-                              <span>UTTVM: {hasTv ? '1/1' : '0/1'}</span>
-                              <span>Injured TV: {hasInjTv ? '1/1' : '0/1'}</span>
-                              <span>Watch Man TV: {hasWod ? '1/1' : '0/1'}</span>
-                            </div>
-                            {!ighDone && onSkipIGodHereQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipIGodHereQuest();
-                                }}
-                                disabled={!canSkipIgh}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipIgh
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть I GOD HERE</span>
-                                <span className="font-mono-num">({I_GOD_HERE_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'astro_speakerman' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const hasInjSpk = Boolean(unlockedChars['injured_speakerman']);
-                        const atDmg = Math.min(7500, loadAtSpeakermanDamage(uid));
-                        const atJugg = Math.min(5, loadAtJuggByTvman(uid));
-                        const atWod = Math.min(3, loadAtWatchmanAny(uid));
-                        const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
-                        const canSkipAt = coins >= ASTRO_TECH_SKIP_COST;
-                        return (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="bg-slate-900 border border-slate-800 px-2 py-1 text-[10px] space-y-1"
-                          >
-                            <div className="text-red-300 font-bold">
-                              Квест «Astro Technology»
+                        {char.id === 'gt_x18' && !isUnlocked && (() => {
+                          const frags = x18Fragments ?? loadX18Fragments(uid);
+                          const hasFrags = frags >= 404;
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1">
+                              <div className="font-semibold text-emerald-300">Требования для покупки</div>
+                              <div className="flex justify-between font-mono-num">
+                                <span className="text-slate-400">Осколки X18</span>
+                                <span className={hasFrags ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                                  {Math.min(404, frags)}/404
+                                </span>
+                              </div>
+                              <div className="flex justify-between font-mono-num">
+                                <span className="text-slate-400">Монеты</span>
+                                <span className={canAfford ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
+                                  {Math.min(8000, coins)}/8000
+                                </span>
+                              </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9.5px] font-mono-num text-slate-400">
-                              <span>Injured Spk: {hasInjSpk ? '1/1' : '0/1'}</span>
-                              <span>Урон Spk: {atDmg}/7500</span>
-                              <span>Jugg (UTTVM): {atJugg}/5</span>
-                              <span>WOD (босс): {atWod}/3</span>
-                            </div>
-                            {!atDone && onSkipAstroTechQuest && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSkipAstroTechQuest();
-                                }}
-                                disabled={!canSkipAt}
-                                className={`arcade-btn w-full py-1 font-display text-[10px] uppercase flex items-center justify-center gap-1 ${
-                                  canSkipAt
-                                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                }`}
-                              >
-                                <span>Скипнуть Astro Tech</span>
-                                <span className="font-mono-num">({ASTRO_TECH_SKIP_COST} монет)</span>
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {char.id === 'gt_x18' && !isUnlocked && (() => {
-                        const uid = userProfile?.id ?? 'guest';
-                        const frags = x18Fragments ?? loadX18Fragments(uid);
-                        const hasFrags = frags >= 404;
-                        return (
-                          <div className="bg-slate-900/90 border border-emerald-500/50 clip-chamfer-sm p-2 text-[10px] space-y-1">
-                            <div className="font-display font-bold text-emerald-300 uppercase">
-                              ТРЕБОВАНИЯ ДЛЯ ПОКУПКИ
+                        {char.id === 'siren_titan' && !isUnlocked && (() => {
+                          const hasGtx18 = Boolean(unlockedChars['gt_x18']);
+                          const osUtv = Math.min(OVERSOUND_UTVM_TARGET, loadOsZombieUtv(uid));
+                          const osUtsm = Math.min(OVERSOUND_UTSM_TARGET, loadOsZombieUtsm(uid));
+                          const osDone = isOverSoundQuestUnlocked(uid, unlockedChars);
+                          const frags = x18Fragments ?? loadX18Fragments(uid);
+                          const cores = genesisCores ?? loadGenesisCores(uid);
+                          return (
+                            <div className="pt-2.5 border-t border-slate-800/80 text-[11px] space-y-1">
+                              <div className={osDone ? 'text-emerald-300 font-semibold' : 'text-emerald-300/90 font-semibold'}>
+                                {osDone ? 'Квест «OverSound» выполнен ✅' : 'Квест «OverSound»'}
+                              </div>
+                              <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-slate-400">
+                                <span>G-T X18: {hasGtx18 ? '1/1' : '0/1'}</span>
+                                <span>Z-UTVM: {osUtv}/{OVERSOUND_UTVM_TARGET}</span>
+                                <span>Z-UTSM: {osUtsm}/{OVERSOUND_UTSM_TARGET}</span>
+                                <span className={frags >= SIREN_TITAN_FRAGMENT_COST ? 'text-emerald-400 font-bold' : 'text-amber-300'}>
+                                  X18: {Math.min(SIREN_TITAN_FRAGMENT_COST, frags)}/{SIREN_TITAN_FRAGMENT_COST}
+                                </span>
+                                <span className={cores >= SIREN_TITAN_CORE_COST ? 'text-emerald-400 font-bold col-span-2' : 'text-amber-300 col-span-2'}>
+                                  Genesis Core: {Math.min(SIREN_TITAN_CORE_COST, cores)}/{SIREN_TITAN_CORE_COST}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex justify-between font-mono-num">
-                              <span className="text-slate-300">Осколки X18 (с Zombie UTSM)</span>
-                              <span className={hasFrags ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
-                                {Math.min(404, frags)}/404 💎
-                              </span>
-                            </div>
-                            <div className="flex justify-between font-mono-num">
-                              <span className="text-slate-300">Монеты</span>
-                              <span className={canAfford ? 'text-emerald-400 font-bold' : 'text-amber-300 font-bold'}>
-                                {Math.min(8000, coins)}/8000 🪙
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                          );
+                        })()}
 
-                      {/* Main Action Button */}
-                      {isUnlocked ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (onSelectChar) {
-                                onSelectChar(char.id);
-                              } else {
-                                onSelectCharAndPlay(char.id);
-                              }
-                            }}
-                            style={isSelected ? { backgroundColor: char.accentHex } : undefined}
-                            className={`arcade-btn flex-1 min-h-[44px] py-2 font-display text-xs tracking-wider uppercase cursor-pointer font-bold ${
-                              isSelected
-                                ? 'text-slate-950'
-                                : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200'
-                            }`}
-                          >
-                            {isSelected ? '✓ ВЫБРАН' : 'ВЫБРАТЬ'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectCharAndPlay(char.id);
-                            }}
-                            style={{ borderColor: char.accentHex }}
-                            className="arcade-btn min-h-[44px] px-3.5 py-2 bg-teal-500 hover:bg-teal-400 border text-slate-950 font-display text-xs font-black tracking-wider uppercase cursor-pointer shrink-0"
-                          >
-                            ▶ В БОЙ
-                          </button>
-                        </div>
-                      ) : char.id === 'mafia' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        {/* Primary Hero Action Row */}
+                        {isUnlocked ? (
+                          <div className="mt-auto flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSelectChar) {
+                                  onSelectChar(char.id);
+                                } else {
+                                  onSelectCharAndPlay(char.id);
+                                }
+                              }}
+                              style={isSelected ? { backgroundColor: char.accentHex } : undefined}
+                              className={`flex-1 min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide whitespace-nowrap cursor-pointer font-bold transition-colors ${
+                                isSelected
+                                  ? 'text-slate-950'
+                                  : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200'
+                              }`}
+                            >
+                              {isSelected ? '✓ Выбран' : 'Выбрать'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSelectCharAndPlay(char.id)}
+                              className="min-h-[44px] px-4 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+                            >
+                              В бой
+                            </button>
+                          </div>
+                        ) : char.id === 'injured_titan' ? (() => {
+                          const achDone = isInjuredTitanAchievementUnlocked(uid);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (achDone) onUnlockChar('injured_titan');
+                              }}
+                              disabled={!achDone || !canAfford}
+                              className={`mt-auto w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                                achDone && canAfford
+                                  ? 'bg-sky-400 hover:bg-sky-300 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{achDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
+                            </button>
+                          );
+                        })() : char.id === 'injured_tvman' ? (() => {
+                          const achDone = isTvmanAchievementUnlocked(uid);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (achDone) onUnlockChar('injured_tvman');
+                              }}
+                              disabled={!achDone || !canAfford}
+                              className={`mt-auto w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                                achDone && canAfford
+                                  ? 'bg-purple-400 hover:bg-purple-300 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{achDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
+                            </button>
+                          );
+                        })() : char.id === 'injured_speakerman' ? (() => {
+                          const achDone = isInjuredSpeakermanAchievementUnlocked(uid);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (achDone) onUnlockChar('injured_speakerman');
+                              }}
+                              disabled={!achDone || !canAfford}
+                              className={`mt-auto w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                                achDone && canAfford
+                                  ? 'bg-rose-400 hover:bg-rose-300 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{achDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
+                            </button>
+                          );
+                        })() : char.id === 'mafia' ? (() => {
                           const mafiaDone = isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (mafiaDone) onUnlockChar('mafia');
                               }}
                               disabled={!mafiaDone}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide ${
                                 mafiaDone
                                   ? 'bg-lime-400 hover:bg-lime-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              {mafiaDone ? 'ПОЛУЧИТЬ' : 'ЗА КВЕСТ'}
+                              {mafiaDone ? 'Получить' : 'За квест'}
                             </button>
                           );
-                        })()
-                      ) : char.id === 'upgrade_scientist' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'upgrade_scientist' ? (() => {
                           const bothDone =
                             isNewAllianceQuestUnlocked(uid) &&
                             isMafiaAchievementUnlocked(uid, Boolean(unlockedChars['executioner']));
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (bothDone) onUnlockChar('upgrade_scientist');
                               }}
                               disabled={!bothDone}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide ${
                                 bothDone
                                   ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              {bothDone ? 'ПОЛУЧИТЬ' : 'ЗА КВЕСТЫ'}
+                              {bothDone ? 'Получить' : 'За квесты'}
                             </button>
                           );
-                        })()
-                      ) : char.id === 'gt5' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'gt5' ? (() => {
                           const eligible = isGt5EligibleForPurchase(uid, Boolean(unlockedChars['executioner']));
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (eligible) onUnlockChar('gt5');
                               }}
                               disabled={!eligible || !canAfford}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
                                 eligible && canAfford
                                   ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              <span>{eligible ? 'КУПИТЬ' : 'ЗА КВЕСТЫ'}</span>
-                              <span className="font-mono-num font-bold">({price} монет)</span>
+                              <span>{eligible ? 'Купить' : 'За квесты'}</span>
+                              <span className="font-mono-num">({price})</span>
                             </button>
                           );
-                        })()
-                      ) : char.id === 'watchman_tvman' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'watchman_tvman' ? (() => {
                           const yourDoomDone = isYourDoomQuestUnlocked(uid, unlockedChars, charMastery);
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (yourDoomDone) onUnlockChar('watchman_tvman');
                               }}
                               disabled={!yourDoomDone || !canAfford}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
                                 yourDoomDone && canAfford
-                                  ? 'bg-purple-500 hover:bg-purple-400 text-slate-950 cursor-pointer font-bold'
+                                  ? 'bg-purple-400 hover:bg-purple-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              <span>{yourDoomDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
-                              <span className="font-mono-num font-bold">({price} монет)</span>
+                              <span>{yourDoomDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
                             </button>
                           );
-                        })()
-                      ) : char.id === 'jeffrey' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'jeffrey' ? (() => {
                           const ighDone = isIGodHereQuestUnlocked(uid, unlockedChars, charMastery);
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (ighDone) onUnlockChar('jeffrey');
                               }}
                               disabled={!ighDone || !canAfford}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
                                 ighDone && canAfford
-                                  ? 'bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 cursor-pointer font-bold'
+                                  ? 'bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              <span>{ighDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
-                              <span className="font-mono-num font-bold">({price} монет)</span>
+                              <span>{ighDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
                             </button>
                           );
-                        })()
-                      ) : char.id === 'astro_speakerman' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'astro_speakerman' ? (() => {
                           const atDone = isAstroTechQuestUnlocked(uid, unlockedChars);
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (atDone) onUnlockChar('astro_speakerman');
                               }}
                               disabled={!atDone || !canAfford}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
                                 atDone && canAfford
-                                  ? 'bg-red-500 hover:bg-red-400 text-slate-950 cursor-pointer font-bold'
+                                  ? 'bg-red-400 hover:bg-red-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              <span>{atDone ? 'КУПИТЬ' : 'ЗА КВЕСТ'}</span>
-                              <span className="font-mono-num font-bold">({price} монет)</span>
+                              <span>{atDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
                             </button>
                           );
-                        })()
-                      ) : char.id === 'gt_x18' ? (
-                        (() => {
-                          const uid = userProfile?.id ?? 'guest';
+                        })() : char.id === 'gt_x18' ? (() => {
                           const frags = x18Fragments ?? loadX18Fragments(uid);
-                          const hasEnoughFrags = frags >= 404;
-                          const canBuyGtX18 = canAfford && hasEnoughFrags;
+                          const canBuyGtX18 = canAfford && frags >= 404;
                           return (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                              onClick={() => {
                                 if (canBuyGtX18) onUnlockChar('gt_x18');
                               }}
                               disabled={!canBuyGtX18}
-                              className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
                                 canBuyGtX18
-                                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer font-bold'
+                                  ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 cursor-pointer font-bold'
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              <span>КУПИТЬ</span>
-                              <span className="font-mono-num font-bold">(8000 🪙 · 404 X18)</span>
+                              <span>Купить</span>
+                              <span className="font-mono-num">(8000 м. · 404 X18)</span>
                             </button>
                           );
-                        })()
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onUnlockChar(char.id);
-                          }}
-                          disabled={!canAfford}
-                          className={`arcade-btn w-full py-1.5 font-display text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 ${
-                            canAfford
-                              ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
-                              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                          }`}
-                        >
-                          <span>КУПИТЬ</span>
-                          <span className="font-mono-num font-bold">({price} монет)</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: BOSSES */}
-          {activeTab === 'bosses' && (
-            <div className="relative z-10 flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-hidden">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-xs font-mono text-slate-400 uppercase">
-                  СПИСОК БОССОВ
-                </span>
-                <span className="text-xs font-mono text-slate-400">
-                  Всего: {ENEMY_LIST.length}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left content-start lg:flex-1 lg:overflow-y-auto lg:pr-1">
-                {ENEMY_LIST.map((enemy) => {
-                  const isSelected = selectedEnemy === enemy.id;
-
-                  return (
-                    <div
-                      key={enemy.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => onSelectEnemy(enemy.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onSelectEnemy(enemy.id);
-                        }
-                      }}
-                      style={{
-                        borderColor: isSelected ? enemy.accentHex : undefined,
-                      }}
-                      className={`arcade-card cursor-pointer p-3.5 sm:p-3 bg-slate-950 border-2 flex flex-col justify-between gap-2.5 transition-all ${
-                        isSelected ? 'bg-slate-900 ring-2' : 'border-slate-800 hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <PreviewCanvas kind="enemy" id={enemy.id} active={isSelected} oldGt4Model={oldGt4Model} />
-                        <div className="min-w-0 flex-1">
-                          <div
-                            className="font-display text-sm leading-tight truncate font-bold"
-                            style={{ color: enemy.accentHex }}
-                          >
-                            {enemy.name}
-                          </div>
-                          <div className="mt-1 text-xs font-mono-num font-bold text-slate-300 flex items-center justify-between">
-                            <span className="text-rose-400">{enemy.maxHp} HP</span>
-                            <span className="text-amber-300">+{enemy.coinReward} монет</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <p className="text-[10px] text-slate-400 line-clamp-2 leading-relaxed border-t border-slate-800 pt-1">
-                        {enemy.description}
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectEnemy(enemy.id);
-                        }}
-                        className={`arcade-btn w-full min-h-[44px] py-2 font-display text-xs tracking-wider uppercase cursor-pointer ${
-                          isSelected
-                            ? 'bg-amber-400 text-slate-950 font-bold'
-                            : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
-                        }`}
-                      >
-                        {isSelected ? '✓ ВЫБРАН' : 'ВЫБРАТЬ'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: GAME MODES */}
-          {activeTab === 'modes' && (
-            <div className="relative z-10 flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-              <div className="mb-2">
-                <span className="text-xs font-mono text-slate-400 uppercase font-bold tracking-wider">
-                  РЕЖИМЫ ИГРЫ
-                </span>
-              </div>
-
-               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 1. Online Co-op */}
-                <div className="p-3.5 bg-slate-950 border border-slate-800 clip-chamfer flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-display text-sm font-bold text-cyan-300 uppercase tracking-wide">
-                        ОНЛАЙН КООП
-                      </h3>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        1–5 ИГРОКОВ
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Совместная битва против боссов или волны Бесконечного режима с друзьями.
-                    </p>
-                  </div>
-                  {onOpenCoop && (
-                    <button
-                      type="button"
-                      onClick={onOpenCoop}
-                      className="arcade-btn clip-chamfer-sm mt-3 w-full min-h-[48px] py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-center"
-                    >
-                      ВОЙТИ В КООП
-                    </button>
-                  )}
-                </div>
-
-                {/* 2. Online PvP */}
-                <div className="p-3.5 bg-slate-950 border border-slate-800 clip-chamfer flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-display text-sm font-bold text-rose-300 uppercase tracking-wide">
-                        ОНЛАЙН ПВП
-                      </h3>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        1 VS 1
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Дуэль двух игроков на арене. Закрытые комнаты с паролем или открытые матчи с друзьями.
-                    </p>
-                  </div>
-                  {onOpenPvp && (
-                    <button
-                      type="button"
-                      onClick={onOpenPvp}
-                      className="arcade-btn clip-chamfer-sm mt-3 w-full min-h-[48px] py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-center"
-                    >
-                      ПВП АРЕНА
-                    </button>
-                  )}
-                </div>
-
-                {/* 3. Sandbox Mode */}
-                <div className="p-3.5 bg-slate-950 border border-slate-800 clip-chamfer flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-display text-sm font-bold text-emerald-300 uppercase tracking-wide">
-                        SANDBOX
-                      </h3>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        ПОЛИГОН
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Свободный тест титанов. Спавн боссов и манекенов, остановка времени и проверка урона.
-                    </p>
-                  </div>
-                  {onOpenSandbox && (
-                    <button
-                      type="button"
-                      onClick={onOpenSandbox}
-                      className="arcade-btn clip-chamfer-sm mt-3 w-full min-h-[48px] py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-center"
-                    >
-                      SANDBOX
-                    </button>
-                  )}
-                </div>
-
-                {/* 4. Infinite Mode right next to Sandbox */}
-                <div className="p-3.5 bg-slate-950 border border-amber-500/60 clip-chamfer flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-display text-sm font-bold text-amber-300 uppercase tracking-wide">
-                        БЕСКОНЕЧНЫЙ РЕЖИМ
-                      </h3>
-                      <span className="text-[10px] text-amber-400 font-mono">
-                        31 ВОЛНА
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Рандомный спавн зданий и деревьев. 31 волна врагов с боссами, монетами и бесконечным циклом.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onStartInfiniteMode(selectedChar)}
-                    className="arcade-btn clip-chamfer-sm mt-3 w-full min-h-[48px] py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display text-xs font-black uppercase tracking-wider cursor-pointer flex items-center justify-center"
-                  >
-                    ♾️ БЕСКОНЕЧНЫЙ РЕЖИМ
-                  </button>
-                </div>
-
-                {/* 5. Cheat Console / Commands */}
-                <div className="p-3.5 bg-slate-950 border border-slate-800 clip-chamfer flex flex-col justify-between sm:col-span-2">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <h3 className="font-display text-sm font-bold text-indigo-300 uppercase tracking-wide">
-                        КОМАНДЫ
-                      </h3>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        СПИСОК
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                      Консольные команды для Sandbox: спавн боссов, смена скорости, бессмертие и параметры.
-                    </p>
-                  </div>
-                  {onOpenSandboxCommands && (
-                    <button
-                      type="button"
-                      onClick={onOpenSandboxCommands}
-                      className="arcade-btn clip-chamfer-sm mt-3 w-full min-h-[48px] py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-display text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-center"
-                    >
-                      КОМАНДЫ
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: HERO ABILITY DOSSIER & KEYBIND SETTINGS */}
-          {activeTab === 'skills' && (() => {
-            const displayedSkills =
-              stanceTab === 'battle' && currentHero.id === 'titan'
-                ? TITAN_BATTLE_SKILLS
-                : stanceTab === 'battle' && currentHero.id === 'gt5'
-                  ? GT5_BATTLE_SKILLS
-                  : stanceTab === 'battle' && currentHero.id === 'gt_x18'
-                    ? GT_X18_MECH_SKILLS
-                    : currentHero.skills;
-            const isGtX18MechPreview = currentHero.id === 'gt_x18' && stanceTab === 'battle';
-
-            return (
-              <div className="relative z-10 flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-                {/* Header / Hero info & Controls */}
-                <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-800 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <PreviewCanvas
-                      kind="char"
-                      id={currentHero.id}
-                      active={true}
-                      gtX18MechMode={isGtX18MechPreview}
-                    />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">
-                          СПОСОБНОСТИ И БИНДЫ КЛАВИШ
-                        </span>
-                        {rebindingSlot !== null && (
-                          <span className="animate-pulse px-1.5 py-0.2 bg-amber-500/20 text-amber-300 border border-amber-500/60 font-mono text-[9px] uppercase font-bold">
-                            ОЖИДАНИЕ ВВОДА...
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-display text-sm sm:text-base font-bold" style={{ color: currentHero.accentHex }}>
-                        {currentHero.name}
-                        {isGtX18MechPreview ? ' (Меха режим)' : ''}
-                      </h3>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {/* Stance toggle for Titan, GT5, and G-T X18 */}
-                    {(currentHero.id === 'titan' || currentHero.id === 'gt5' || currentHero.id === 'gt_x18') && (
-                      <div className="flex items-center bg-slate-900 border border-slate-700 clip-chamfer-sm p-0.5 text-[11px] font-display font-bold">
-                        <button
-                          type="button"
-                          onClick={() => setStanceTab('normal')}
-                          className={`px-2 py-0.5 clip-chamfer-sm cursor-pointer transition-colors ${
-                            stanceTab === 'normal' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          {currentHero.id === 'gt_x18' ? '1 форма' : 'Обычный'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStanceTab('battle')}
-                          className={`px-2 py-0.5 clip-chamfer-sm cursor-pointer transition-colors ${
-                            stanceTab === 'battle'
-                              ? currentHero.id === 'gt_x18'
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-amber-600 text-white'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          {currentHero.id === 'gt_x18' ? 'Меха режим' : 'Боевой'}
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Reset binds button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetKeybinds();
-                        setRebindingSlot(null);
-                      }}
-                      className="arcade-btn clip-chamfer-sm px-2.5 py-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-mono text-[10px] uppercase font-semibold cursor-pointer"
-                      title="Сбросить все бинды на стандартные"
-                    >
-                      Сброс биндов
-                    </button>
-
-                    <div className="text-right text-[11px] font-mono-num text-slate-300 hidden sm:block">
-                      <div>ХП: <span className="font-bold text-white">{isGtX18MechPreview ? 925 : currentHero.maxHp}</span></div>
-                      <div>Скорость: <span className="font-bold text-cyan-300">{currentHero.speed}</span></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rebind listening instruction box if active */}
-                {rebindingSlot !== null && (
-                  <div className="mb-2 p-2.5 bg-amber-950/80 border-2 border-amber-400 clip-chamfer-sm flex items-center justify-between gap-3 animate-pulse shadow-[0_0_15px_rgba(251,191,36,0.25)]">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-mono text-xs font-black uppercase">
-                        СЛОТ {rebindingSlot + 1}:
-                      </span>
-                      <span className="text-white text-xs font-display font-bold">
-                        Нажмите любую клавишу на клавиатуре или кнопку мыши (ЛКМ / ПКМ / СКМ)
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      data-cancel-rebind
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setRebindingSlot(null);
-                      }}
-                      className="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 border border-amber-400 text-amber-200 font-mono text-[10px] uppercase cursor-pointer"
-                    >
-                      Отмена (Esc)
-                    </button>
-                  </div>
-                )}
-
-                {/* Skills List with English names & Damage display */}
-                <div className="space-y-1.5 flex-1">
-                  {displayedSkills.map((sk) => {
-                    const englishName = getSkillEnglishName(sk.id, sk.name);
-                    const damageVal = getSkillDamage(sk.id) || sk.damage;
-                    const currentBind = getKeyHintForSlot(sk.slot, keybinds);
-                    const isRebindingThis = rebindingSlot === sk.slot;
-
-                    return (
-                      <div
-                        key={sk.id}
-                        className={`p-2 bg-slate-950/90 border clip-chamfer-sm flex items-center justify-between gap-2.5 transition-all ${
-                          isRebindingThis
-                            ? 'border-amber-400 ring-2 ring-amber-400/30 bg-amber-950/30'
-                            : 'border-slate-800 hover:border-slate-700'
-                        }`}
-                      >
-                        {/* Left: Slot & Attack details */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {/* English Name (Primary) */}
-                            <span className="font-display text-xs sm:text-sm font-black text-white tracking-wide uppercase">
-                              {englishName}
-                            </span>
-
-                            {/* Slot Tag */}
-                            <span
-                              className="px-1.5 py-0.2 rounded text-[9.5px] font-mono font-bold shrink-0"
-                              style={{
-                                backgroundColor: `${sk.color || '#38bdf8'}22`,
-                                color: sk.color || '#38bdf8',
-                                border: `1px solid ${sk.color || '#38bdf8'}55`,
+                        })() : char.id === 'siren_titan' ? (() => {
+                          const eligible = isSirenTitanEligibleForPurchase(uid, unlockedChars);
+                          const frags = x18Fragments ?? loadX18Fragments(uid);
+                          const cores = genesisCores ?? loadGenesisCores(uid);
+                          const canBuySiren =
+                            eligible &&
+                            frags >= SIREN_TITAN_FRAGMENT_COST &&
+                            cores >= SIREN_TITAN_CORE_COST;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (canBuySiren) onUnlockChar('siren_titan');
                               }}
+                              disabled={!canBuySiren}
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                                canBuySiren
+                                  ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
                             >
-                              SLOT {sk.slot + 1}
-                            </span>
-
-                            {/* Damage Display Badge */}
-                            {damageVal && (
-                              <span className="px-1.5 py-0.2 bg-rose-950/80 border border-rose-500/70 text-rose-300 font-mono text-[10px] font-bold tracking-tight rounded">
-                                Урон: {damageVal}
-                              </span>
-                            )}
-
-                            {/* Cooldown Badge */}
-                            <span className="text-[10px] font-mono text-slate-400">
-                              КД: {sk.cooldown === 0 ? 'Мгновенно' : sk.cooldown === Infinity ? '1 раз' : `${sk.cooldown}с`}
-                            </span>
-                          </div>
-
-                          {/* Secondary info / Original Russian description */}
-                          <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                            {sk.name !== englishName ? sk.name : sk.shortLabel}
-                          </div>
-                        </div>
-
-                        {/* Right: Keybind display & Rebind button */}
-                        <div className="flex items-center gap-1.5 shrink-0">
+                              <span>{eligible ? 'Купить' : 'Квест OverSound'}</span>
+                              <span className="font-mono-num">(800 X18 · 1 Core)</span>
+                            </button>
+                          );
+                        })() : char.id === 'speaker_carrier' ? (() => {
+                          const mcDone = isMainCharacterQuestUnlocked(uid, charMastery);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (mcDone) onUnlockChar('speaker_carrier');
+                              }}
+                              disabled={!mcDone || !canAfford}
+                              className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                                mcDone && canAfford
+                                  ? 'bg-red-400 hover:bg-red-300 text-slate-950 cursor-pointer font-bold'
+                                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              <span>{mcDone ? 'Купить' : 'За квест'}</span>
+                              <span className="font-mono-num">({price})</span>
+                            </button>
+                          );
+                        })() : (
                           <button
                             type="button"
-                            onClick={() => setRebindingSlot(isRebindingThis ? null : sk.slot)}
-                            className={`arcade-btn clip-chamfer-sm px-2.5 py-1 text-xs font-mono font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5 ${
-                              isRebindingThis
-                                ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-300 animate-pulse'
-                                : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 hover:border-cyan-400'
+                            onClick={() => onUnlockChar(char.id)}
+                            disabled={!canAfford}
+                            className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide flex items-center justify-center gap-1.5 ${
+                              canAfford
+                                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer font-bold'
+                                : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                             }`}
-                            title="Нажмите чтобы переназначить кнопку для этого слота"
                           >
-                            <span className="text-[9px] text-slate-400 font-normal">Бинд:</span>
-                            <span className="font-mono-num font-extrabold text-white">
-                              {isRebindingThis ? '...' : currentBind}
-                            </span>
+                            <span>Купить</span>
+                            <span className="font-mono-num">({price} м.)</span>
                           </button>
-                        </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
+              </div>
+            )}
 
-                {/* All Keybinds Quick Reference Matrix */}
-                <div className="mt-3 p-2 bg-slate-950/80 border border-slate-800/90 clip-chamfer-sm">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 uppercase mb-1.5">
-                    <span>Быстрая настройка биндов (Слоты 1–10)</span>
-                    <span className="text-slate-500">Кликните по слоту для переназначения</span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-10 gap-1">
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => {
-                      const isRebind = rebindingSlot === s;
-                      const bindText = getKeyHintForSlot(s, keybinds);
-                      return (
+            {/* TAB 2: BOSSES */}
+            {activeTab === 'bosses' && (
+              <div className="flex flex-col lg:flex-1 lg:min-h-0">
+                <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
+                  <span className="text-xs text-slate-400 font-medium">
+                    Выберите противника для боя
+                  </span>
+                  <span className="text-xs font-mono-num text-slate-400">
+                    Всего {ENEMY_LIST.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 content-start lg:flex-1 lg:overflow-y-auto lg:pr-1">
+                  {ENEMY_LIST.map((enemy) => {
+                    const isSelected = selectedEnemy === enemy.id;
+                    const reqCharId = enemy.requiresCharId;
+                    const isLocked = Boolean(reqCharId && !unlockedChars[reqCharId]);
+                    const reqCharName = reqCharId ? CHARACTERS[reqCharId]?.name ?? reqCharId : '';
+                    return (
+                      <div
+                        key={enemy.id}
+                        style={{ borderColor: isSelected && !isLocked ? enemy.accentHex : undefined }}
+                        className={`p-3.5 bg-[#080e1a] border rounded-2xl flex flex-col justify-between gap-3 transition-colors ${
+                          isLocked
+                            ? 'border-amber-500/35 opacity-90'
+                            : isSelected
+                              ? 'bg-[#0f192d] ring-1 ring-white/15'
+                              : 'border-slate-800/90 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <PreviewCanvas kind="enemy" id={enemy.id} active={isSelected && !isLocked} oldGt4Model={oldGt4Model} />
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className="font-display text-sm sm:text-base font-bold truncate"
+                              style={{ color: enemy.accentHex }}
+                            >
+                              {enemy.name}
+                            </div>
+                            <div className="mt-1 text-xs font-mono-num text-slate-300">
+                              <span className="text-rose-400 font-semibold">{enemy.maxHp} HP</span>
+                              <span> · </span>
+                              <span className="text-amber-300 font-semibold">+{enemy.coinReward} м.</span>
+                            </div>
+                            {isLocked && (
+                              <div className="mt-1 text-[11px] font-semibold text-amber-300">
+                                Требуется: {reqCharName}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-400 leading-relaxed border-t border-slate-800/80 pt-2">
+                          {enemy.description}
+                        </p>
+
                         <button
-                          key={s}
                           type="button"
-                          onClick={() => setRebindingSlot(isRebind ? null : s)}
-                          className={`p-1 text-center clip-chamfer-sm border font-mono text-[10px] cursor-pointer transition-all ${
-                            isRebind
-                              ? 'bg-amber-500/25 border-amber-400 text-amber-200 animate-pulse'
-                              : 'bg-slate-900/90 border-slate-800 hover:border-slate-600 text-slate-300'
+                          disabled={isLocked}
+                          onClick={() => {
+                            if (!isLocked) onSelectEnemy(enemy.id);
+                          }}
+                          style={isSelected && !isLocked ? { backgroundColor: enemy.accentHex } : undefined}
+                          className={`w-full min-h-[44px] px-3 rounded-xl font-display text-xs uppercase tracking-wide whitespace-nowrap font-bold transition-colors ${
+                            isLocked
+                              ? 'bg-slate-900/90 border border-amber-500/40 text-amber-300/90 cursor-not-allowed'
+                              : isSelected
+                                ? 'text-slate-950 cursor-pointer'
+                                : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer'
                           }`}
                         >
-                          <div className="text-[9px] text-slate-500">СЛОТ {s + 1}</div>
-                          <div className="font-bold text-white truncate">{isRebind ? '...' : bindText}</div>
+                          {isLocked ? `🔒 Нужен ${reqCharName}` : isSelected ? '✓ Выбран' : 'Выбрать босса'}
                         </button>
-                      );
-                    })}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: GAME MODES */}
+            {activeTab === 'modes' && (
+              <div className="flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+                <div className="mb-3 shrink-0">
+                  <span className="text-xs text-slate-400 font-medium">
+                    Сетевые матчи, полигон и волны выживания
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-4 bg-[#080e1a] border border-slate-800/90 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="font-display text-base font-bold text-cyan-300">
+                          Онлайн Кооп
+                        </h3>
+                        <span className="text-xs font-mono-num text-slate-400">1–5 игроков</span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Совместная битва против боссов или волны бесконечного режима с друзьями.
+                      </p>
+                    </div>
+                    {onOpenCoop && (
+                      <button
+                        type="button"
+                        onClick={onOpenCoop}
+                        className="w-full min-h-[48px] px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        Открыть кооп
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-[#080e1a] border border-slate-800/90 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="font-display text-base font-bold text-rose-300">
+                          Онлайн ПвП
+                        </h3>
+                        <span className="text-xs font-mono-num text-slate-400">1 vs 1</span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Дуэль двух титанов на арене: открытые комнаты и матчи с паролем.
+                      </p>
+                    </div>
+                    {onOpenPvp && (
+                      <button
+                        type="button"
+                        onClick={onOpenPvp}
+                        className="w-full min-h-[48px] px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        ПвП Арена
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-[#080e1a] border border-slate-800/90 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="font-display text-base font-bold text-emerald-300">
+                          Sandbox Полигон
+                        </h3>
+                        <span className="text-xs font-mono-num text-slate-400">Тренировка</span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Свободный тест титанов, спавн боссов, пауза времени и замер урона.
+                      </p>
+                    </div>
+                    {onOpenSandbox && (
+                      <button
+                        type="button"
+                        onClick={onOpenSandbox}
+                        className="w-full min-h-[48px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                      >
+                        Открыть Sandbox
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-[#080e1a] border border-amber-500/40 rounded-2xl flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="font-display text-base font-bold text-amber-300">
+                          Бесконечный режим
+                        </h3>
+                        <span className="text-xs font-mono-num text-amber-300/80">31 волна</span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Динамическая арена со зданиями, 31 волна врагов и нарастающие боссы.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onStartInfiniteMode(selectedChar)}
+                      className="w-full min-h-[48px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+                    >
+                      Бесконечный бой
+                    </button>
+                  </div>
+
+                  <div className="p-4 bg-[#080e1a] border border-slate-800/90 rounded-2xl flex flex-col justify-between gap-3 sm:col-span-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-display text-base font-bold text-indigo-300">
+                          Команды Sandbox
+                        </h3>
+                        <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                          Справочник консольных команд для спавна боссов, скорости и бессмертия.
+                        </p>
+                      </div>
+                      {onOpenSandboxCommands && (
+                        <button
+                          type="button"
+                          onClick={onOpenSandboxCommands}
+                          className="min-h-[48px] px-5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+                        >
+                          Список команд
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            );
-          })()}
+            )}
 
-          {/* STICKY BOTTOM COMMAND STRIP */}
-          <div className="sticky bottom-0 z-30 mt-3 pt-2.5 pb-1 bg-slate-900/98 border-t border-slate-700 flex flex-col gap-2 shrink-0">
-            {(() => {
-              const charXp = getCharacterMasteryXp(selectedChar, charMastery);
-              const masteryInfo = getMasteryLevelInfo(charXp);
-              const rewards = HERO_MASTERY_REWARDS[selectedChar];
+            {/* TAB 4: SKILLS & KEYBINDS */}
+            {activeTab === 'skills' && (() => {
+              const sirenSlotCount =
+                currentHero.id === 'siren_titan' ? getSirenGenesisSlotCount(charXp) : 0;
+              const displayedSkills =
+                stanceTab === 'battle' && currentHero.id === 'titan'
+                  ? TITAN_BATTLE_SKILLS
+                  : stanceTab === 'battle' && currentHero.id === 'gt5'
+                    ? GT5_BATTLE_SKILLS
+                    : stanceTab === 'battle' && currentHero.id === 'gt_x18'
+                      ? GT_X18_MECH_SKILLS
+                      : currentHero.id === 'siren_titan'
+                        ? [
+                            ...currentHero.skills.slice(0, 5),
+                            ...Array.from({ length: sirenSlotCount }, (_, idx) =>
+                              buildSirenDynamicSlotSkill(5 + idx, idx, null)
+                            ),
+                          ]
+                        : currentHero.skills;
+              const isGtX18MechPreview = currentHero.id === 'gt_x18' && stanceTab === 'battle';
+
               return (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setIsMasteryModalOpen(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      setIsMasteryModalOpen(true);
-                    }
-                  }}
-                  className="px-3 py-2 bg-slate-950 border border-slate-800 hover:border-amber-400/90 hover:bg-slate-900/80 active:scale-[0.99] transition-all cursor-pointer group clip-chamfer-sm select-none"
-                  title="Нажмите, чтобы открыть все мастери и награды на весь экран"
-                >
-                  <div className="flex items-center justify-between text-xs font-display font-bold mb-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-amber-400">МАСТЕРИ · УР. {masteryInfo.level}</span>
-                      <span className="text-[10px] text-amber-300 bg-amber-950/70 border border-amber-500/40 px-1.5 py-0.2 clip-chamfer-sm font-mono group-hover:bg-amber-500 group-hover:text-slate-950 font-bold transition-colors">
-                        🔍 НА ВЕСЬ ЭКРАН
-                      </span>
+                <div className="flex flex-col lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1 space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 flex-wrap">
+                    <div className="flex items-center gap-2.5">
+                      <PreviewCanvas
+                        kind="char"
+                        id={currentHero.id}
+                        active={true}
+                        gtX18MechMode={isGtX18MechPreview}
+                      />
+                      <div>
+                        <h3 className="font-display text-sm sm:text-base font-bold" style={{ color: currentHero.accentHex }}>
+                          {currentHero.name}
+                          {isGtX18MechPreview ? ' (Меха)' : ''}
+                        </h3>
+                        <div className="text-xs font-mono-num text-slate-400">
+                          {isGtX18MechPreview ? 925 : currentHero.maxHp} HP · Скорость {currentHero.speed}
+                        </div>
+                      </div>
                     </div>
-                    <span className="font-mono-num text-slate-300 shrink-0">
-                      {masteryInfo.xpInLevel} / {masteryInfo.xpPerLevel} XP (Всего: {masteryInfo.xp})
-                    </span>
-                  </div>
-                  <div className="h-2 w-full bg-slate-900 border border-slate-800 overflow-hidden mb-2">
-                    <div
-                      className="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300"
-                      style={{ width: `${Math.round(masteryInfo.progress * 100)}%` }}
-                    />
-                  </div>
-                  {rewards ? (
-                    <div className={`grid ${rewards.length > 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'} gap-1.5 text-[10px] font-mono-num`}>
-                      {rewards.map((rew) => {
-                        const unlocked = masteryInfo.level >= rew.threshold;
-                        return (
-                          <div
-                            key={rew.threshold}
-                            className={`p-1.5 border clip-chamfer-sm flex flex-col items-center text-center transition-colors ${
-                              unlocked
-                                ? 'bg-amber-950/40 border-amber-500/70 text-amber-200 group-hover:border-amber-400'
-                                : 'bg-slate-900/60 border-slate-800 text-slate-500'
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                      {(currentHero.id === 'titan' || currentHero.id === 'gt5' || currentHero.id === 'gt_x18') && (
+                        <div className="flex items-center p-1 bg-[#070b15] border border-slate-800 rounded-xl text-xs font-medium">
+                          <button
+                            type="button"
+                            onClick={() => setStanceTab('normal')}
+                            className={`min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg cursor-pointer whitespace-nowrap ${
+                              stanceTab === 'normal' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
                             }`}
                           >
-                            <span className="font-bold">УР. {rew.threshold}</span>
-                            <span className="truncate max-w-full" title={rew.label}>
-                              {unlocked ? '✓ ' : '🔒 '}{rew.label}
-                            </span>
+                            {currentHero.id === 'gt_x18' ? '1 форма' : 'Обычный'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStanceTab('battle')}
+                            className={`min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg cursor-pointer whitespace-nowrap ${
+                              stanceTab === 'battle' ? 'bg-amber-400 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {currentHero.id === 'gt_x18' ? 'Меха' : 'Боевой'}
+                          </button>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetKeybinds();
+                          setRebindingSlot(null);
+                        }}
+                        className="min-h-[40px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold whitespace-nowrap cursor-pointer"
+                      >
+                        Сброс биндов
+                      </button>
+                    </div>
+                  </div>
+
+                  {rebindingSlot !== null && (
+                    <div className="p-3 bg-amber-950/70 border border-amber-400 rounded-xl flex items-center justify-between gap-3">
+                      <span className="text-xs text-amber-100 font-medium">
+                        Слот {rebindingSlot + 1}: нажмите клавишу или кнопку мыши
+                      </span>
+                      <button
+                        type="button"
+                        data-cancel-rebind
+                        onClick={() => setRebindingSlot(null)}
+                        className="min-h-[36px] px-3 rounded-lg bg-slate-900 border border-amber-400 text-amber-200 text-xs font-semibold cursor-pointer"
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {displayedSkills.map((sk) => {
+                      const englishName = getSkillEnglishName(sk.id, sk.name);
+                      const damageVal = getSkillDamage(sk.id) || sk.damage;
+                      const currentBind = getKeyHintForSlot(sk.slot, keybinds);
+                      const isRebindingThis = rebindingSlot === sk.slot;
+
+                      return (
+                        <div
+                          key={`${sk.id}-${sk.slot}`}
+                          className={`p-3 bg-[#080e1a] border rounded-xl flex items-center justify-between gap-3 ${
+                            isRebindingThis ? 'border-amber-400 bg-amber-950/20' : 'border-slate-800/90'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display text-sm font-bold text-white truncate">
+                              {englishName}
+                            </div>
+                            <div className="mt-0.5 text-xs font-mono-num text-slate-400 flex flex-wrap items-center gap-x-2">
+                              <span>Слот {sk.slot + 1}</span>
+                              {damageVal && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-rose-300">Урон {damageVal}</span>
+                                </>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                КД {sk.cooldown === 0 ? 'нет' : sk.cooldown === Infinity ? '1 раз' : `${sk.cooldown}с`}
+                              </span>
+                            </div>
+                            {sk.name !== englishName && (
+                              <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                {sk.name}
+                              </div>
+                            )}
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setRebindingSlot(isRebindingThis ? null : sk.slot)}
+                            className={`min-h-[44px] min-w-[76px] px-3 rounded-xl font-mono-num text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                              isRebindingThis
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300'
+                            }`}
+                          >
+                            {isRebindingThis ? '...' : currentBind}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quick Keybind Matrix */}
+                  <div className="pt-2 border-t border-slate-800/80">
+                    <div className="text-xs text-slate-400 mb-2">
+                      Быстрая настройка биндов (слоты 1–10)
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => {
+                        const isRebind = rebindingSlot === s;
+                        const bindText = getKeyHintForSlot(s, keybinds);
+                        return (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setRebindingSlot(isRebind ? null : s)}
+                            className={`min-h-[44px] px-2 py-1.5 rounded-xl border text-center font-mono-num text-xs cursor-pointer transition-colors ${
+                              isRebind
+                                ? 'bg-amber-400/20 border-amber-400 text-amber-200'
+                                : 'bg-[#080e1a] border-slate-800 hover:border-slate-600 text-slate-200'
+                            }`}
+                          >
+                            <div className="text-[10px] text-slate-500">Слот {s + 1}</div>
+                            <div className="font-bold truncate">{isRebind ? '...' : bindText}</div>
+                          </button>
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="text-[10px] text-slate-400 font-mono text-center py-0.5">
-                      Награды появятся позже (нажмите для деталей)
-                    </div>
-                  )}
-                  <div className="text-[10px] text-amber-300/80 group-hover:text-amber-300 font-mono text-center pt-1.5 flex items-center justify-center gap-1 border-t border-slate-900/80 mt-1.5">
-                    <span>Каждые 150 XP переход на следующий уровень · Награды: {rewards ? rewards.map((r) => r.threshold).join(', ') : '25, 50, 100'} УР. (нажмите)</span>
-                    <span className="text-amber-400 font-bold">↗</span>
                   </div>
                 </div>
               );
             })()}
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold min-w-0">
-              <span className="font-display truncate max-w-[130px] sm:max-w-[180px]" style={{ color: currentHero.accentHex }}>
-                {currentHero.name}
-              </span>
-              <span className="px-1.5 py-0.2 bg-rose-600 text-white font-display text-[10px] -skew-x-12 shrink-0">
-                VS
-              </span>
-              <span className="font-display truncate max-w-[130px] sm:max-w-[180px]" style={{ color: currentBoss.accentHex }}>
-                {currentBoss.name}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full sm:w-auto shrink-0">
-              {onOpenSandbox && (
-                <button
-                  type="button"
-                  onClick={onOpenSandbox}
-                  className="arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-display text-xs font-bold tracking-wider uppercase cursor-pointer border border-emerald-300"
-                >
-                  SANDBOX
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onStartInfiniteMode(selectedChar)}
-                className="arcade-btn clip-chamfer-sm min-h-[44px] px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display text-xs font-black tracking-wider uppercase cursor-pointer border border-amber-200"
-              >
-                ♾️ БЕСКОНЕЧНЫЙ
-              </button>
-              <button
-                type="button"
-                onClick={onStartBattle}
-                className="arcade-btn clip-chamfer-sm min-h-[44px] flex-1 sm:flex-none px-5 py-2 bg-teal-400 hover:bg-teal-300 text-slate-950 font-display text-sm font-black tracking-wider uppercase cursor-pointer border border-teal-200"
-              >
-                ⚔️ В БОЙ
-              </button>
-            </div>
+          </section>
           </div>
         </div>
-        </div>
-      </div>
+      </main>
 
-      {/* FULL-SCREEN MASTERY MODAL */}
+      {/* STICKY BOTTOM BATTLE DOCK (<= 68px on mobile: total sticky height <= 14.7% of 844px) */}
+      <footer className="relative z-30 shrink-0 bg-[#0a1120] border-t border-slate-800/90 px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-medium min-w-0">
+            <span className="font-display font-bold truncate" style={{ color: currentHero.accentHex }}>
+              {currentHero.name}
+            </span>
+            <span className="text-rose-400 font-display text-xs shrink-0">VS</span>
+            <span className="font-display font-bold truncate" style={{ color: currentBoss.accentHex }}>
+              {currentBoss.name}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenSandbox && (
+              <button
+                type="button"
+                onClick={onOpenSandbox}
+                className="hidden sm:inline-flex min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-display text-xs font-bold uppercase tracking-wide items-center whitespace-nowrap cursor-pointer transition-colors"
+              >
+                Sandbox
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onStartInfiniteMode(selectedChar)}
+              aria-label="Бесконечный режим"
+              className="min-h-[44px] px-3 sm:px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <span className="sm:hidden">∞</span>
+              <span className="hidden sm:inline">Бесконечный</span>
+            </button>
+            <button
+              type="button"
+              data-start="true"
+              disabled={Boolean(currentBoss.requiresCharId && !unlockedChars[currentBoss.requiresCharId])}
+              onClick={() => {
+                if (currentBoss.requiresCharId && !unlockedChars[currentBoss.requiresCharId]) return;
+                onStartBattle();
+              }}
+              className={`min-h-[44px] px-5 sm:px-7 rounded-xl font-display text-sm font-black uppercase tracking-wide whitespace-nowrap transition-colors shadow-lg ${
+                currentBoss.requiresCharId && !unlockedChars[currentBoss.requiresCharId]
+                  ? 'bg-slate-800 text-amber-300/80 border border-amber-500/40 cursor-not-allowed shadow-none'
+                  : 'bg-teal-400 hover:bg-teal-300 text-slate-950 cursor-pointer shadow-teal-500/15'
+              }`}
+            >
+              {currentBoss.requiresCharId && !unlockedChars[currentBoss.requiresCharId]
+                ? `Нужен ${CHARACTERS[currentBoss.requiresCharId]?.name ?? currentBoss.requiresCharId}`
+                : 'В бой'}
+            </button>
+          </div>
+        </div>
+      </footer>
+
       <MasteryModal
         isOpen={isMasteryModalOpen}
         selectedChar={selectedChar}

@@ -29,6 +29,7 @@ const VALID_CHARS = new Set([
   'jeffrey',
   'astro_speakerman',
   'gt_x18',
+  'siren_titan',
 ]);
 
 const PROFILE_KEYS = [
@@ -340,6 +341,13 @@ const assertions: Array<[string, boolean]> = [
     canUpdateUser(alice, 'uid_alice', validDoc, {
       ...validDoc,
       unlockedChars: ['videotaper', 'brute', 'titan', 'gt_x18'],
+    }) === true,
+  ],
+  [
+    '23. siren_titan character allowlisted on update',
+    canUpdateUser(alice, 'uid_alice', validDoc, {
+      ...validDoc,
+      unlockedChars: ['videotaper', 'brute', 'titan', 'siren_titan'],
     }) === true,
   ],
 ];

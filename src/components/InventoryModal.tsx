@@ -1,5 +1,5 @@
 import React from 'react';
-import { loadX18Fragments } from '../utils/userProfile';
+import { loadGenesisCores, loadX18Fragments } from '../utils/userProfile';
 
 interface InventoryModalProps {
   userId: string;
@@ -15,6 +15,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   if (!isOpen) return null;
 
   const fragmentsCount = loadX18Fragments(userId);
+  const genesisCoresCount = loadGenesisCores(userId);
 
   return (
     <div
@@ -41,7 +42,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
             </button>
           </div>
 
-          <div className="bg-slate-950/80 border border-red-500/40 clip-chamfer p-4 flex items-center gap-4 mb-5">
+          <div className="bg-slate-950/80 border border-red-500/40 clip-chamfer p-4 flex items-center gap-4 mb-3">
             <div className="w-14 h-14 bg-red-950/80 border-2 border-red-500/80 flex items-center justify-center clip-chamfer-sm text-2xl shadow-[0_0_15px_rgba(239,68,68,0.35)] shrink-0">
               💎
             </div>
@@ -53,7 +54,24 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 {fragmentsCount} <span className="text-xs font-display text-slate-400">шт.</span>
               </div>
               <div className="text-[11px] font-display text-slate-400 mt-0.5 leading-tight">
-                Редкие компоненты, добываемые в бою с Zombie Upgrade Titan Speaker Man.
+                Добываются с Zombie Upgrade Titan Speaker Man (10–20) и Zombie Upgrade Titan TV Man (30–50).
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-950/80 border border-emerald-500/40 clip-chamfer p-4 flex items-center gap-4 mb-5">
+            <div className="w-14 h-14 bg-emerald-950/80 border-2 border-emerald-400/80 flex items-center justify-center clip-chamfer-sm text-2xl shadow-[0_0_15px_rgba(16,185,129,0.35)] shrink-0">
+              🧬
+            </div>
+            <div className="text-left min-w-0 flex-1">
+              <div className="font-display text-xs font-bold text-emerald-300 uppercase tracking-wide">
+                Genesis Core
+              </div>
+              <div className="font-mono-num text-2xl font-black text-emerald-300">
+                {genesisCoresCount} <span className="text-xs font-display text-slate-400">шт.</span>
+              </div>
+              <div className="text-[11px] font-display text-slate-400 mt-0.5 leading-tight">
+                Редкое ядро для разблокировки Siren Titan. Шанс выпадения: 10% с Zombie UTVM и 3% с Zombie UTSM.
               </div>
             </div>
           </div>

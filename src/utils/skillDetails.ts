@@ -165,6 +165,7 @@ export const SKILL_DETAILS: Record<string, SkillMeta> = {
   jeffrey_stomp: { englishName: 'Void Stomp', damage: '700 AoE DMG' },
   jeffrey_claw_lasers: { englishName: 'Claw Lasers', damage: '400 DPS + Explosions' },
   jeffrey_interference: { englishName: 'Black Dimension', damage: '2000 DMG Slam + 1.5× Void' },
+  jeffrey_clone: { englishName: 'Dark Clone', damage: '1/3 HP · 1/2 DMG · 1.5× SPD' },
 
   // Astro Titan Speaker Man
   astro_spear: { englishName: 'Astro Spear', damage: '95 DMG' },
@@ -192,6 +193,59 @@ export const SKILL_DETAILS: Record<string, SkillMeta> = {
   gtx18_mech_sprint: { englishName: 'Combat Sprint', damage: '+50% SPD / 45 DMG' },
   gtx18_im_g_man: { englishName: 'IM G MAN', damage: '300 DPS (10s) → Clockman' },
   gtx18_destroy: { englishName: 'Destroy', damage: '600 DMG Cutscene' },
+
+  // Siren Titan & Stolen Genesis Core Skills
+  siren_sword: { englishName: 'Crimson Blade', damage: '100 DMG' },
+  siren_apocalypse: { englishName: 'Sound Apocalypse', damage: '55 DPS All (3s)' },
+  siren_genesis_core: { englishName: 'Genesis Core', damage: 'Steal Attack' },
+  siren_power_drain: { englishName: 'Power Drain', damage: '400 DMG / +200 HP' },
+  siren_blaster: { englishName: 'Genesis Blaster', damage: '55 DMG / 1.5s (6s)' },
+  siren_genesis_slot: { englishName: 'Genesis Slot', damage: 'Empty Slot' },
+  siren_stolen_gt4_laser: { englishName: 'Stolen: G-T 4.0 Laser', damage: '100 DPS (5s)' },
+  siren_stolen_sci_teleport: { englishName: 'Stolen: Warp Teleport', damage: 'Escape Teleport' },
+  siren_stolen_skull_acid: { englishName: 'Stolen: Core Acid', damage: '200 DMG' },
+  siren_stolen_passive: { englishName: 'Stolen: Core Overpower', damage: '2× Blaster / +400 HP' },
+  siren_stolen_tv_absorb: { englishName: 'Stolen: Core Absorb', damage: 'Heal from Lasers' },
+  siren_stolen_zombie_fixation: { englishName: 'Stolen: Zombie Fixation', damage: 'Ally Charm (10s)' },
+  siren_stolen_sound_blast: { englishName: 'Stolen: Overload Blast', damage: '300 DMG' },
+  siren_stolen_astro_warp: { englishName: 'Stolen: Astro Warp', damage: 'Dash (2s CD)' },
+  siren_stolen_titan_fire: { englishName: 'Stolen: Core Flame', damage: '55 DPS Flame' },
+  siren_stolen_drill_fissure: { englishName: 'Stolen: Ground Fissure', damage: '10 DPS Map' },
+  siren_stolen_gt5_arms: { englishName: 'Stolen: Detach Arms', damage: '2 × Arm Drones' },
+  siren_stolen_clock_heal: { englishName: 'Stolen: Clock Heal', damage: '+200 HP Heal' },
+  siren_stolen_jeffrey_void: { englishName: 'Stolen: IM GOD HERE', damage: '10s Dark Void' },
+
+  // Diego
+  diego_punch: { englishName: 'Combo 1: Direct Strike', damage: '125 DMG' },
+  diego_dash: { englishName: 'Combo 2: Dash Strike', damage: '70 DMG' },
+  diego_spin: { englishName: 'Combo 3: Tornado Spin', damage: '105 DMG (0.7s)' },
+  diego_leap: { englishName: 'Aerial Spin Leap', damage: '350 DMG' },
+  diego_dropkick: { englishName: 'Drop Kick', damage: '125 DMG + Knockback' },
+  diego_finisher: { englishName: 'Crimson Execution', damage: '250 + 2000 DMG (10s/35s)' },
+
+  // Speaker Carrier
+  speaker_carrier_blaster: { englishName: 'Side Blasters', damage: '4×50 DMG (6×50 @ M50)' },
+  speaker_carrier_rush: { englishName: 'Carrier Rush', damage: '400 DMG' },
+  speaker_carrier_laser: { englishName: 'Quad Red Lasers', damage: '250 DPS (12s)' },
+  speaker_carrier_sonic: { englishName: 'Sound Blast', damage: '300 DPS (2s)' },
+  speaker_carrier_heal: { englishName: 'Executioner Support', damage: '15% HP / 5s (20s)' },
+  speaker_carrier_warp: { englishName: 'Crimson Warp', damage: 'Teleport Far (M1000)' },
+
+  // Magnet Man Titan
+  magnet_punch: { englishName: 'Magnetic Punch', damage: '42 DMG + Pull' },
+  magnet_force: { englishName: 'Magnet Force', damage: 'Pull All + Stun 2s' },
+  magnet_laser: { englishName: 'Magnet Laser', damage: 'Pull / 1s × 3s' },
+  magnet_core_laser: { englishName: 'Polarity Core Laser', damage: '60 DPS × 5s + Pull' },
+
+  // Armored Upgrade Titan Speaker Man
+  armored_axe: { englishName: 'Speaker Axe', damage: '70 DMG' },
+  armored_blasters: { englishName: 'Dual Wrist Blasters', damage: '2×75 DMG' },
+  armored_sound: { englishName: 'Sonic Roar', damage: '300 DPS (2s)' },
+  armored_core: { englishName: 'Core Laser', damage: '40 DPS (Toggle)' },
+  armored_speakers: { englishName: 'Mini Speakers ×4', damage: '4×40 DPS (18s)' },
+  armored_axe_spin: { englishName: 'Axe Spin', damage: '75 DPS (3s) +35% Spd' },
+  armored_jetpack: { englishName: 'Jetpack', damage: '+40% Spd (15s / ∞ @ M100)' },
+  armored_charge_shot: { englishName: 'Charged Shot', damage: '+50/s (Max 500 / ∞ @ M100)' },
 };
 
 export function getSkillEnglishName(skillId: string, fallbackName: string): string {

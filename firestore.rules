@@ -49,12 +49,13 @@ service cloud.firestore {
     function isValidCharacterList(listVal, minLen) {
       return listVal is list &&
         listVal.size() >= minLen &&
-        listVal.size() <= 25 &&
+        listVal.size() <= 30 &&
         listVal.hasOnly([
           'videotaper', 'brute', 'titan', 'pcman', 'executioner', 'tvman', 'speakerman',
           'injured_tvman', 'clockman', 'injured_titan', 'injured_speakerman', 'mafia',
           'upgrade_scientist', 'gt5', 'drillman', 'watchman_tvman', 'jeffrey',
-          'astro_speakerman', 'gt_x18'
+          'astro_speakerman', 'gt_x18', 'siren_titan', 'diego', 'speaker_carrier',
+          'magnet_titan', 'armored_speakerman'
         ]);
     }
 
@@ -145,7 +146,7 @@ service cloud.firestore {
         data.astroTechQuestUnlocked is bool &&
         isNonNegInt(data.playtimeSeconds, 1000000000) &&
         data.charMastery is map &&
-        data.charMastery.size() <= 25 &&
+        data.charMastery.size() <= 30 &&
         isValidBoundedStringList(data.claimedGrantIds, 100, 48) &&
         data.schemaVersion is int &&
         data.schemaVersion == 1 &&

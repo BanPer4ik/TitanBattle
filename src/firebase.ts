@@ -53,6 +53,11 @@ const ALLOWED_CHAR_IDS = new Set([
   'jeffrey',
   'astro_speakerman',
   'gt_x18',
+  'siren_titan',
+  'diego',
+  'speaker_carrier',
+  'magnet_titan',
+  'armored_speakerman',
 ]);
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -267,7 +272,7 @@ function sanitizeUnlockedList(unlocked: Record<string, boolean>): string[] {
       set.add(k);
     }
   }
-  return Array.from(set).sort().slice(0, 25);
+  return Array.from(set).sort().slice(0, 30);
 }
 
 function sanitizeBoundedIds(list: string[], maxItems: number, maxLen: number): string[] {
@@ -783,7 +788,7 @@ export async function syncRestoredSnapshotsToFirestore(): Promise<{
     for (const rec of RESTORED_PLAYER_RECORDS) {
       const ref = doc(db, 'restoredSnapshots', rec.recordKey);
       const existing = await getDoc(ref);
-      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 25);
+      const safeUnits = rec.units.filter((u) => ALLOWED_CHAR_IDS.has(u)).slice(0, 30);
       if (existing.exists()) {
         batch.update(ref, {
           targetGameId: rec.targetGameId.slice(0, 64),

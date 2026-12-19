@@ -64,11 +64,17 @@ export interface CloudPlayerProfile {
   atJuggByTvman?: number;
   atWatchmanAny?: number;
   astroTechQuestUnlocked?: boolean;
+  mcWatchmanByAstro?: number;
+  mainCharacterQuestUnlocked?: boolean;
   playtimeSeconds?: number;
   charMastery?: Record<string, number>;
   claimedGrantIds?: string[];
   wins?: number;
   x18Fragments?: number;
+  genesisCores?: number;
+  osZombieUtv?: number;
+  osZombieUtsm?: number;
+  overSoundQuestUnlocked?: boolean;
   updatedAt: number;
 }
 
@@ -99,6 +105,11 @@ const VALID_CHARACTER_IDS = new Set([
   'jeffrey',
   'astro_speakerman',
   'gt_x18',
+  'siren_titan',
+  'diego',
+  'speaker_carrier',
+  'magnet_titan',
+  'armored_speakerman',
 ]);
 
 const DEFAULT_CLOUD_BACKEND = 'https://ais-dev-gtaltw4xkg2qdwh5rvhnkl-514645942015.europe-west1.run.app';
@@ -1258,6 +1269,128 @@ export function isAstroSpeakermanEligibleForPurchase(
   return isAstroTechQuestUnlocked(userId, unlockedCharsOverride);
 }
 
+export const MAIN_CHARACTER_SKIP_COST = 50000;
+
+export function getMcWatchmanByAstroKey(userId: string): string {
+  return `titan_mc_watchman_astro_${userId}`;
+}
+export function loadMcWatchmanByAstro(userId: string): number {
+  return loadIntKey(getMcWatchmanByAstroKey(userId));
+}
+export function addMcWatchmanByAstro(userId: string, count: number = 1): number {
+  return addIntKey(getMcWatchmanByAstroKey(userId), count);
+}
+
+export function getMainCharacterQuestStorageKey(userId: string): string {
+  return `titan_maincharacter_quest_${userId}`;
+}
+
+export function isMainCharacterQuestUnlocked(
+  userId: string,
+  charMasteryOverride?: CharMasteryMap
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(getMainCharacterQuestStorageKey(userId)) === 'true') return true;
+    const mastery = charMasteryOverride ?? loadCharMastery(userId);
+    const injuredSpeakermanXp = mastery?.injured_speakerman || 0;
+    const injuredSpeakermanLvl = getMasteryLevelInfo(injuredSpeakermanXp).level;
+    const execXp = mastery?.executioner || 0;
+    const execLvl = getMasteryLevelInfo(execXp).level;
+
+    return (
+      injuredSpeakermanLvl >= 500 &&
+      execLvl >= 100 &&
+      loadMcWatchmanByAstro(userId) >= 30
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function unlockMainCharacterQuest(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getMainCharacterQuestStorageKey(userId), 'true');
+  } catch {}
+}
+
+export function isSpeakerCarrierEligibleForPurchase(
+  userId: string,
+  charMasteryOverride?: CharMasteryMap
+): boolean {
+  return isMainCharacterQuestUnlocked(userId, charMasteryOverride);
+}
+
+export function getGenesisCoresStorageKey(userId: string): string {
+  return `titan_genesis_cores_${userId}`;
+}
+export function loadGenesisCores(userId: string): number {
+  return loadIntKey(getGenesisCoresStorageKey(userId));
+}
+export function saveGenesisCores(userId: string, amount: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getGenesisCoresStorageKey(userId), String(Math.max(0, Math.round(amount))));
+  } catch {}
+}
+export function addGenesisCores(userId: string, amount: number = 1): number {
+  return addIntKey(getGenesisCoresStorageKey(userId), Math.round(amount));
+}
+
+export function getOsZombieUtvKey(userId: string): string {
+  return `titan_os_zombie_utv_${userId}`;
+}
+export function loadOsZombieUtv(userId: string): number {
+  return loadIntKey(getOsZombieUtvKey(userId));
+}
+export function addOsZombieUtv(userId: string, count: number = 1): number {
+  return addIntKey(getOsZombieUtvKey(userId), count);
+}
+
+export function getOsZombieUtsmKey(userId: string): string {
+  return `titan_os_zombie_utsm_${userId}`;
+}
+export function loadOsZombieUtsm(userId: string): number {
+  return loadIntKey(getOsZombieUtsmKey(userId));
+}
+export function addOsZombieUtsm(userId: string, count: number = 1): number {
+  return addIntKey(getOsZombieUtsmKey(userId), count);
+}
+
+export function getOverSoundQuestStorageKey(userId: string): string {
+  return `titan_oversound_quest_${userId}`;
+}
+export function isOverSoundQuestUnlocked(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>
+): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(getOverSoundQuestStorageKey(userId)) === 'true') return true;
+    const unlocked = unlockedCharsOverride ?? loadUnlockedChars(userId);
+    return (
+      Boolean(unlocked.gt_x18) &&
+      loadOsZombieUtv(userId) >= 10 &&
+      loadOsZombieUtsm(userId) >= 25
+    );
+  } catch {
+    return false;
+  }
+}
+export function unlockOverSoundQuest(userId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getOverSoundQuestStorageKey(userId), 'true');
+  } catch {}
+}
+export function isSirenTitanEligibleForPurchase(
+  userId: string,
+  unlockedCharsOverride?: Record<string, boolean>
+): boolean {
+  return isOverSoundQuestUnlocked(userId, unlockedCharsOverride);
+}
+
 export function getPlaytimeStorageKey(userId: string): string {
   return `titan_playtime_seconds_${userId}`;
 }
@@ -1377,6 +1510,8 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
   const atJuggByTvman = loadAtJuggByTvman(userId);
   const atWatchmanAny = loadAtWatchmanAny(userId);
   const astroTechQuestUnlocked = isAstroTechQuestUnlocked(userId, unlockedChars);
+  const mcWatchmanByAstro = loadMcWatchmanByAstro(userId);
+  const mainCharacterQuestUnlocked = isMainCharacterQuestUnlocked(userId, charMastery);
   return {
     coins: loadLocalCoins(userId),
     unlockedChars,
@@ -1420,11 +1555,17 @@ export function buildLocalProfileSnapshot(userId: string): CloudPlayerProfile {
     atJuggByTvman,
     atWatchmanAny,
     astroTechQuestUnlocked,
+    mcWatchmanByAstro,
+    mainCharacterQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds: loadClaimedGrantIds(userId),
     wins: loadLocalWins(userId),
     x18Fragments: loadX18Fragments(userId),
+    genesisCores: loadGenesisCores(userId),
+    osZombieUtv: loadOsZombieUtv(userId),
+    osZombieUtsm: loadOsZombieUtsm(userId),
+    overSoundQuestUnlocked: isOverSoundQuestUnlocked(userId, unlockedChars),
     updatedAt: loadLocalUpdatedAt(userId) || Date.now(),
   };
 }
@@ -1433,6 +1574,9 @@ export function applyProfileLocally(userId: string, profile: CloudPlayerProfile)
   saveLocalCoins(userId, profile.coins);
   if (typeof profile.x18Fragments === 'number') {
     saveX18Fragments(userId, profile.x18Fragments);
+  }
+  if (typeof profile.genesisCores === 'number') {
+    saveGenesisCores(userId, profile.genesisCores);
   }
   const playtime = Math.max(0, Math.floor(profile.playtimeSeconds || 0));
   const unlocked = { ...profile.unlockedChars };
@@ -1709,6 +1853,42 @@ export function applyProfileLocally(userId: string, profile: CloudPlayerProfile)
   if (astroTechDone) {
     unlockAstroTechQuest(userId);
   }
+  if (typeof profile.osZombieUtv === 'number') {
+    try {
+      const next = Math.max(loadOsZombieUtv(userId), Math.floor(profile.osZombieUtv));
+      localStorage.setItem(getOsZombieUtvKey(userId), String(next));
+    } catch {}
+  }
+  if (typeof profile.osZombieUtsm === 'number') {
+    try {
+      const next = Math.max(loadOsZombieUtsm(userId), Math.floor(profile.osZombieUtsm));
+      localStorage.setItem(getOsZombieUtsmKey(userId), String(next));
+    } catch {}
+  }
+  const overSoundDone = Boolean(
+    profile.overSoundQuestUnlocked ||
+      (Boolean(unlocked.gt_x18) &&
+        loadOsZombieUtv(userId) >= 10 &&
+        loadOsZombieUtsm(userId) >= 25)
+  );
+  if (overSoundDone) {
+    unlockOverSoundQuest(userId);
+  }
+  if (typeof profile.mcWatchmanByAstro === 'number') {
+    try {
+      const next = Math.max(loadMcWatchmanByAstro(userId), Math.floor(profile.mcWatchmanByAstro));
+      localStorage.setItem(getMcWatchmanByAstroKey(userId), String(next));
+    } catch {}
+  }
+  const injSpkLvl = getMasteryLevelInfo(mergedMastery.injured_speakerman || 0).level;
+  const execLvl = getMasteryLevelInfo(mergedMastery.executioner || 0).level;
+  const mainCharDone = Boolean(
+    profile.mainCharacterQuestUnlocked ||
+      (injSpkLvl >= 500 && execLvl >= 100 && loadMcWatchmanByAstro(userId) >= 30)
+  );
+  if (mainCharDone) {
+    unlockMainCharacterQuest(userId);
+  }
 
   if (profile.updatedAt) {
     saveLocalUpdatedAt(userId, profile.updatedAt);
@@ -1831,10 +2011,20 @@ function sanitizeIncomingProfile(raw: any): CloudPlayerProfile | null {
       ? Math.min(1_000_000, Math.floor(raw.atWatchmanAny))
       : 0,
     astroTechQuestUnlocked: Boolean(raw.astroTechQuestUnlocked),
+    mcWatchmanByAstro:
+      typeof raw.mcWatchmanByAstro === 'number' && isFinite(raw.mcWatchmanByAstro) && raw.mcWatchmanByAstro >= 0
+        ? Math.min(1_000_000, Math.floor(raw.mcWatchmanByAstro))
+        : 0,
+    mainCharacterQuestUnlocked: Boolean(raw.mainCharacterQuestUnlocked),
     playtimeSeconds,
     charMastery: sanitizeCharMastery(raw.charMastery),
     claimedGrantIds: sanitizeGrantIds(raw.claimedGrantIds, 100),
     wins: typeof raw.wins === 'number' && isFinite(raw.wins) && raw.wins >= 0 ? Math.min(1_000_000, Math.floor(raw.wins)) : 0,
+    x18Fragments: typeof raw.x18Fragments === 'number' && isFinite(raw.x18Fragments) && raw.x18Fragments >= 0 ? Math.min(1_000_000_000, Math.floor(raw.x18Fragments)) : 0,
+    genesisCores: typeof raw.genesisCores === 'number' && isFinite(raw.genesisCores) && raw.genesisCores >= 0 ? Math.min(1_000_000, Math.floor(raw.genesisCores)) : 0,
+    osZombieUtv: typeof raw.osZombieUtv === 'number' && isFinite(raw.osZombieUtv) && raw.osZombieUtv >= 0 ? Math.min(1_000_000, Math.floor(raw.osZombieUtv)) : 0,
+    osZombieUtsm: typeof raw.osZombieUtsm === 'number' && isFinite(raw.osZombieUtsm) && raw.osZombieUtsm >= 0 ? Math.min(1_000_000, Math.floor(raw.osZombieUtsm)) : 0,
+    overSoundQuestUnlocked: Boolean(raw.overSoundQuestUnlocked),
     updatedAt: typeof raw.updatedAt === 'number' && isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   };
 }
@@ -1847,6 +2037,11 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
   return (
     profile.coins > 0 ||
     (profile.wins || 0) > 0 ||
+    (profile.x18Fragments || 0) > 0 ||
+    (profile.genesisCores || 0) > 0 ||
+    (profile.osZombieUtv || 0) > 0 ||
+    (profile.osZombieUtsm || 0) > 0 ||
+    Boolean(profile.overSoundQuestUnlocked) ||
     extraUnits > 0 ||
     hasMastery ||
     profile.tvmanDamage > 0 ||
@@ -1888,6 +2083,8 @@ export function isMeaningfulProfile(profile: CloudPlayerProfile): boolean {
     Boolean(profile.yourDoomQuestUnlocked) ||
     Boolean(profile.iGodHereQuestUnlocked) ||
     Boolean(profile.astroTechQuestUnlocked) ||
+    (profile.mcWatchmanByAstro || 0) > 0 ||
+    Boolean(profile.mainCharacterQuestUnlocked) ||
     (profile.playtimeSeconds || 0) >= 60 ||
     (profile.claimedGrantIds?.length || 0) > 0 ||
     Boolean(profile.customNickname && profile.customNickname.trim())
@@ -1956,6 +2153,8 @@ export function getProfileFingerprint(
     Math.floor(Math.max(0, profile.atJuggByTvman || 0)),
     Math.floor(Math.max(0, profile.atWatchmanAny || 0)),
     profile.astroTechQuestUnlocked ? 1 : 0,
+    Math.floor(Math.max(0, profile.mcWatchmanByAstro || 0)),
+    profile.mainCharacterQuestUnlocked ? 1 : 0,
     pt,
     masteryStr,
     grants,
@@ -2032,6 +2231,13 @@ export async function saveProfileToTelegramCloud(profile: CloudPlayerProfile): P
       atJuggByTvman: Math.max(0, Math.floor(profile.atJuggByTvman || 0)),
       atWatchmanAny: Math.max(0, Math.floor(profile.atWatchmanAny || 0)),
       astroTechQuestUnlocked: Boolean(profile.astroTechQuestUnlocked),
+      mcWatchmanByAstro: Math.max(0, Math.floor(profile.mcWatchmanByAstro || 0)),
+      mainCharacterQuestUnlocked: Boolean(profile.mainCharacterQuestUnlocked),
+      x18Fragments: Math.max(0, Math.floor(profile.x18Fragments || 0)),
+      genesisCores: Math.max(0, Math.floor(profile.genesisCores || 0)),
+      osZombieUtv: Math.max(0, Math.floor(profile.osZombieUtv || 0)),
+      osZombieUtsm: Math.max(0, Math.floor(profile.osZombieUtsm || 0)),
+      overSoundQuestUnlocked: Boolean(profile.overSoundQuestUnlocked),
       playtimeSeconds: Math.max(0, Math.floor(profile.playtimeSeconds || 0)),
       ...(Object.keys(compactMastery).length > 0 ? { charMastery: compactMastery } : {}),
       ...(compactGrants.length > 0 ? { claimedGrantIds: compactGrants } : {}),
@@ -2376,6 +2582,33 @@ function mergeProfiles(
       atJuggByTvman >= 5 &&
       atWatchmanAny >= 3);
 
+  const osZombieUtv = Math.max(...sources.map((s) => s.osZombieUtv || 0), 0);
+  const osZombieUtsm = Math.max(...sources.map((s) => s.osZombieUtsm || 0), 0);
+  const overSoundQuestUnlocked =
+    sources.some((s) => s.overSoundQuestUnlocked) ||
+    (Boolean(unlockedChars.gt_x18) && osZombieUtv >= 10 && osZombieUtsm >= 25);
+
+  const mcWatchmanByAstro = Math.max(...sources.map((s) => s.mcWatchmanByAstro || 0), 0);
+  const injSpkMergedLvl = getMasteryLevelInfo(charMastery.injured_speakerman || 0).level;
+  const execMergedLvl = getMasteryLevelInfo(charMastery.executioner || 0).level;
+  const mainCharacterQuestUnlocked =
+    sources.some((s) => s.mainCharacterQuestUnlocked) ||
+    (injSpkMergedLvl >= 500 && execMergedLvl >= 100 && mcWatchmanByAstro >= 30);
+
+  let x18Fragments = 0;
+  let genesisCores = 0;
+  if (stamped.length > 0) {
+    const nonFsStamped = stamped.filter((s) => s !== firestore);
+    const fragSource = nonFsStamped[0] ?? stamped[0];
+    x18Fragments = fragSource.x18Fragments ?? 0;
+    genesisCores = fragSource.genesisCores ?? 0;
+    if (x18Fragments === 0) x18Fragments = Math.max(...sources.map((s) => s.x18Fragments || 0), 0);
+    if (genesisCores === 0) genesisCores = Math.max(...sources.map((s) => s.genesisCores || 0), 0);
+  } else {
+    x18Fragments = Math.max(...sources.map((s) => s.x18Fragments || 0), 0);
+    genesisCores = Math.max(...sources.map((s) => s.genesisCores || 0), 0);
+  }
+
   const updatedAt = Math.max(...sources.map((s) => s.updatedAt || 0), Date.now());
 
   return {
@@ -2421,6 +2654,13 @@ function mergeProfiles(
     atJuggByTvman,
     atWatchmanAny,
     astroTechQuestUnlocked,
+    x18Fragments,
+    genesisCores,
+    osZombieUtv,
+    osZombieUtsm,
+    overSoundQuestUnlocked,
+    mcWatchmanByAstro,
+    mainCharacterQuestUnlocked,
     playtimeSeconds,
     charMastery,
     claimedGrantIds,
@@ -2867,6 +3107,8 @@ export async function syncFullProfile(
           (tgCloud.atJuggByTvman || 0) < (merged.atJuggByTvman || 0) ||
           (tgCloud.atWatchmanAny || 0) < (merged.atWatchmanAny || 0) ||
           Boolean(tgCloud.astroTechQuestUnlocked) !== Boolean(merged.astroTechQuestUnlocked) ||
+          (tgCloud.mcWatchmanByAstro || 0) < (merged.mcWatchmanByAstro || 0) ||
+          Boolean(tgCloud.mainCharacterQuestUnlocked) !== Boolean(merged.mainCharacterQuestUnlocked) ||
           ALL_CHARACTER_IDS.some((cid) => (tgCloud.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)))));
 
   if (needTgPush) {
@@ -2919,6 +3161,8 @@ export async function syncFullProfile(
       (serverProfile.atJuggByTvman || 0) < (merged.atJuggByTvman || 0) ||
       (serverProfile.atWatchmanAny || 0) < (merged.atWatchmanAny || 0) ||
       Boolean(serverProfile.astroTechQuestUnlocked) !== Boolean(merged.astroTechQuestUnlocked) ||
+      (serverProfile.mcWatchmanByAstro || 0) < (merged.mcWatchmanByAstro || 0) ||
+      Boolean(serverProfile.mainCharacterQuestUnlocked) !== Boolean(merged.mainCharacterQuestUnlocked) ||
       ALL_CHARACTER_IDS.some((cid) => (serverProfile.charMastery?.[cid] || 0) < (merged.charMastery?.[cid] || 0)));
 
   if (needServerPush) {
@@ -3049,6 +3293,13 @@ export function exportProgressCode(userId: string): string {
     at2: snapshot.atJuggByTvman || 0,
     at3: snapshot.atWatchmanAny || 0,
     at: snapshot.astroTechQuestUnlocked ? 1 : 0,
+    xf: snapshot.x18Fragments || 0,
+    gc: snapshot.genesisCores || 0,
+    os1: snapshot.osZombieUtv || 0,
+    os2: snapshot.osZombieUtsm || 0,
+    os: snapshot.overSoundQuestUnlocked ? 1 : 0,
+    mc1: snapshot.mcWatchmanByAstro || 0,
+    mc: snapshot.mainCharacterQuestUnlocked ? 1 : 0,
     p: snapshot.playtimeSeconds || 0,
     cm: buildCompactCharMastery(snapshot.charMastery),
   };
@@ -3197,6 +3448,21 @@ export function parseProgressCode(rawCode: string): CloudPlayerProfile | null {
       atJuggByTvman,
       atWatchmanAny,
       astroTechQuestUnlocked,
+      x18Fragments: typeof data.xf === 'number' && data.xf >= 0 ? Math.floor(data.xf) : 0,
+      genesisCores: typeof data.gc === 'number' && data.gc >= 0 ? Math.floor(data.gc) : 0,
+      osZombieUtv: typeof data.os1 === 'number' && data.os1 >= 0 ? Math.floor(data.os1) : 0,
+      osZombieUtsm: typeof data.os2 === 'number' && data.os2 >= 0 ? Math.floor(data.os2) : 0,
+      overSoundQuestUnlocked:
+        Boolean(data.os) ||
+        (Boolean(unlockedChars.gt_x18) &&
+          (typeof data.os1 === 'number' ? data.os1 : 0) >= 10 &&
+          (typeof data.os2 === 'number' ? data.os2 : 0) >= 25),
+      mcWatchmanByAstro: typeof data.mc1 === 'number' && data.mc1 >= 0 ? Math.floor(data.mc1) : 0,
+      mainCharacterQuestUnlocked:
+        Boolean(data.mc) ||
+        (getMasteryLevelInfo(parsedMastery.injured_speakerman || 0).level >= 500 &&
+          getMasteryLevelInfo(parsedMastery.executioner || 0).level >= 100 &&
+          (typeof data.mc1 === 'number' ? data.mc1 : 0) >= 30),
       playtimeSeconds,
       charMastery: parsedMastery,
       updatedAt: Date.now(),

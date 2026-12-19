@@ -1,9 +1,29 @@
 import { CharacterId, EnemyId } from '../types/game';
 import { CHARACTERS, ENEMIES } from '../data/roster';
 import { getLoadedSprite, LoadedSprite, SpriteKey } from './spriteLoader';
+import { ASTRO_CARRIER_EMITTERS } from '../game/astroCarrierLogic';
+import {
+  ASTRO_DESTRUCTOR_EMITTERS,
+  ASTRO_IMPACTOR_EMITTERS,
+  ASTRO_OBLITERATOR_BLASTERS,
+  AstroTrioMemberKind,
+} from '../game/astroTrioLogic';
+import { MAGNET_TITAN_EMITTERS } from '../game/magnetTitanLogic';
+import { ARMORED_AXE_GRIP } from '../game/armoredSpeakermanLogic';
 
 export type AttackAnimKind =
   | 'none'
+  | 'siren_sword'
+  | 'siren_sword_slash'
+  | 'siren_apocalypse'
+  | 'siren_genesis_core'
+  | 'siren_power_drain'
+  | 'siren_blaster'
+  | 'siren_core_laser'
+  | 'siren_acid'
+  | 'siren_titan_fire'
+  | 'siren_tv_absorb'
+  | 'siren_sound_blast'
   | 'jeffrey_stomp'
   | 'jeffrey_claw_lasers'
   | 'jeffrey_interference'
@@ -168,7 +188,21 @@ export type AttackAnimKind =
   | 'gtx18_mech_shield'
   | 'gtx18_mech_sprint'
   | 'gtx18_im_g_man'
-  | 'gtx18_destroy';
+  | 'gtx18_destroy'
+  | 'diego_punch'
+  | 'diego_dash'
+  | 'diego_spin'
+  | 'diego_leap'
+  | 'diego_dropkick'
+  | 'diego_finisher'
+  | 'armored_axe'
+  | 'armored_blasters'
+  | 'armored_sound'
+  | 'armored_core'
+  | 'armored_speakers'
+  | 'armored_axe_spin'
+  | 'armored_jetpack'
+  | 'armored_charge_shot';
 
 export type InfiniteEnemyRenderType =
   | 'gman4'
@@ -226,6 +260,60 @@ export interface SpriteRenderOptions {
   gtX18Collapsed?: boolean;
   gtX18DestroyPhase?: number;
   gtX18DestroyStage?: 'grab' | 'flip' | 'punch_lasers' | 'kick' | 'none';
+  zombieUtvmanPhase2?: boolean;
+  zombieUtvmanCoreLaserActive?: boolean;
+  zombieUtvmanScreamProgress?: number;
+  zombieUtvmanTeleportProgress?: number;
+  zombieUtvmanTeleportNodes?: Array<{
+    startX: number;
+    startY: number;
+    scatterX: number;
+    scatterY: number;
+    endX: number;
+    endY: number;
+    radius: number;
+  }>;
+  zombieUtvmanSlamAnim?: number;
+  zombieUtvmanJumpProgress?: number;
+  zombieUtvmanBurrowed?: boolean;
+  zombieUtvmanBurrowTimer?: number;
+  zombieUtvmanCutsceneProgress?: number;
+  grayscale?: boolean;
+  sirenAbsorbActive?: boolean;
+  sirenBlasterActive?: boolean;
+  sirenPowerDrainActive?: boolean;
+  sirenCoreLaserActive?: boolean;
+  sirenVoidActive?: boolean;
+  sirenDrillBurrowed?: boolean;
+  sirenTvAbsorbActive?: boolean;
+  sirenHideArms?: boolean;
+  sirenApocalypseActive?: boolean;
+  diegoSpinActive?: boolean;
+  diegoLeapPhase?: number;
+  diegoDropKickPhase?: number;
+  diegoFinisherStage?: 'grab' | 'throw' | 'head_thrust' | 'none';
+  speakerCarrierLaserActive?: boolean;
+  babyJuggPhase?: boolean;
+  babyJuggFallProgress?: number;
+  babyJuggLaserActive?: boolean;
+  babyJuggWarpStance?: boolean;
+  astroCarrierEyeLaserActive?: boolean;
+  astroCarrierSweepLaserActive?: boolean;
+  astroCarrierSummonAnim?: number;
+  astroRushGlow?: number;
+  astroLaserActive?: boolean;
+  astroBlasterFlash?: number;
+  astroLevitating?: boolean;
+  astroLeapTilt?: number;
+  magnetLaserActive?: boolean;
+  magnetCoreLaserActive?: boolean;
+  magnetForceFlash?: number;
+  armoredCoreLaserActive?: boolean;
+  armoredJetpackActive?: boolean;
+  armoredSpinActive?: boolean;
+  armoredChargeRatio?: number;
+  armoredSoundBlastProgress?: number;
+  blackClone?: boolean;
   [key: string]: any;
 }
 
@@ -363,6 +451,30 @@ interface GtX18Rig {
   frontShin: PartCanvas;
 }
 
+interface ZombieUtvmanPhase2Rig {
+  baseW: number;
+  baseH: number;
+  originX: number;
+  originY: number;
+  backShoulderX: number;
+  frontShoulderX: number;
+  shoulderY: number;
+  backElbowDx: number;
+  frontElbowDx: number;
+  upperArmLen: number;
+  foreArmLen: number;
+  head: PartCanvas;
+  torso: PartCanvas;
+  backUpperArm: PartCanvas;
+  backForeArm: PartCanvas;
+  frontUpperArm: PartCanvas;
+  frontForeArm: PartCanvas;
+  backThigh: PartCanvas;
+  backShin: PartCanvas;
+  frontThigh: PartCanvas;
+  frontShin: PartCanvas;
+}
+
 // ONLY the legless side-facing toilet sprite uses hover_head.
 // Every other hero, boss, dummy, and infinite wave unit is a full R6 humanoid.
 const HOVER_HEAD_SPRITES = new Set<string>(['gman4_old']);
@@ -370,6 +482,7 @@ const HOVER_HEAD_SPRITES = new Set<string>(['gman4_old']);
 const spriteRigCache = new WeakMap<HTMLCanvasElement, SpriteRig>();
 const jeffreyRigCache = new WeakMap<HTMLCanvasElement, JeffreyRig>();
 const gtX18RigCache = new WeakMap<HTMLCanvasElement, GtX18Rig>();
+const zombieUtvmanPhase2RigCache = new WeakMap<HTMLCanvasElement, ZombieUtvmanPhase2Rig>();
 const watchmanClawsCache = new WeakMap<HTMLCanvasElement, WatchmanClawsRig>();
 const astroSpeakersCache = new WeakMap<HTMLCanvasElement, AstroSpeakersRig>();
 
@@ -738,6 +851,8 @@ function getSpriteRig(sprite: LoadedSprite, key: string): SpriteRig | null {
 
   const isHeadPixel = (x: number, y: number) =>
     y <= neckY + 2 && x >= headLeftX - 2 && x <= headRightX + 2;
+  const isSiren = key === 'siren_titan';
+  const sirenCannonCutoffY = isSiren ? neckY + 1 : -1;
 
   // Build connected-component arm masks strictly outside [torsoLeftX .. torsoRightX] so arms
   // never tear off upper thighs, flared boots, or leg thrusters (e.g. G-Man 4.0) while still
@@ -753,7 +868,8 @@ function getSpriteRig(sprite: LoadedSprite, key: string): SpriteRig | null {
     const xEnd = isLeft ? torsoLeftX - 1 : w - 1;
     if (xEnd < xStart) return;
 
-    for (let y = 0; y <= waistY; y++) {
+    const ySeedStart = isSiren ? sirenCannonCutoffY : 0;
+    for (let y = ySeedStart; y <= waistY; y++) {
       for (let x = xStart; x <= xEnd; x++) {
         if (isHeadPixel(x, y) && y <= neckY - 1) continue;
         const idx = y * w + x;
@@ -770,6 +886,7 @@ function getSpriteRig(sprite: LoadedSprite, key: string): SpriteRig | null {
       const cy = (idx - cx) / w;
       const tryVisit = (nx: number, ny: number) => {
         if (ny < 0 || ny >= h || nx < xStart || nx > xEnd) return;
+        if (isSiren && ny < sirenCannonCutoffY) return;
         if (isHeadPixel(nx, ny) && ny <= neckY - 1) return;
         const nidx = ny * w + nx;
         if (!mask[nidx] && data[nidx * 4 + 3] > 8) {
@@ -836,6 +953,9 @@ function getSpriteRig(sprite: LoadedSprite, key: string): SpriteRig | null {
 
   const torso = sliceByMask(data, w, h, centerX, Math.round((neckY + waistY) * 0.5), (x, y) => {
     if (isHeadPixel(x, y) && y <= neckY - 1) return false;
+    if (isSiren && y < sirenCannonCutoffY && !isBackArmPixel(x, y) && !isFrontArmPixel(x, y)) {
+      return true;
+    }
     return y >= neckY - 1 && y <= waistY + 1 && x >= torsoLeftX && x <= torsoRightX;
   });
 
@@ -1133,22 +1253,30 @@ function solvePose(
     !!opts.isDashing ||
     !!opts.titanRushActive ||
     !!opts.speakerJetpackActive ||
+    !!opts.armoredJetpackActive ||
     !!opts.gt5ShieldRushActive ||
     !!opts.execAstroSpeedActive;
 
   const spinning =
     !!opts.tvmanSpinActive ||
     !!opts.speakerSpinActive ||
+    !!opts.armoredSpinActive ||
     !!opts.mafiaSpinActive ||
     !!opts.titanHammerSpin ||
-    !!opts.juggSpinActive;
+    !!opts.juggSpinActive ||
+    !!opts.diegoSpinActive ||
+    (opts.diegoLeapPhase ?? 0) > 0;
 
   const idleBreath = Math.sin(t * 2.8);
   const idleLag = Math.sin(t * 2.8 - 0.65);
 
   const pcmanStomp = opts.stompProgress ?? 0;
   const gt5Slam = opts.gt5SlamPhase ?? 0;
-  const fallProg = Math.max(opts.astroFallProgress ?? 0, opts.duchessFallProgress ?? 0);
+  const fallProg = Math.max(
+    opts.astroFallProgress ?? 0,
+    opts.duchessFallProgress ?? 0,
+    opts.babyJuggFallProgress ?? 0
+  );
   const slamProg = Math.max(
     opts.wmTvSlamProgress ?? 0,
     opts.doomSlamProgress ?? 0,
@@ -1157,6 +1285,7 @@ function solvePose(
   const soundProg = Math.max(
     opts.speakerSoundBlastProgress ?? 0,
     opts.astroSoundBlastProgress ?? 0,
+    opts.armoredSoundBlastProgress ?? 0,
     opts.execSoundBlastAnim ?? 0,
     opts.scientistSpeakerAnim ?? 0
   );
@@ -1177,9 +1306,12 @@ function solvePose(
     liftY += Math.sin(gt5Slam * Math.PI) * radius * 0.48;
   } else if (opts.astroAirShotActive) {
     liftY += radius * 0.56 + Math.sin(t * 14) * radius * 0.06;
-  } else if ((opts.astroDropKickPhase ?? 0) > 0) {
-    const dp = opts.astroDropKickPhase ?? 0;
+  } else if ((opts.astroDropKickPhase ?? 0) > 0 || (opts.diegoDropKickPhase ?? 0) > 0) {
+    const dp = Math.max(opts.astroDropKickPhase ?? 0, opts.diegoDropKickPhase ?? 0);
     liftY += radius * (dp < 0.35 ? (dp / 0.35) * 0.45 : 0.54);
+  } else if ((opts.diegoLeapPhase ?? 0) > 0) {
+    const lp = opts.diegoLeapPhase ?? 0;
+    liftY += Math.sin(lp * Math.PI) * radius * 0.78;
   }
   const drawY = y - liftY + (fallProg > 0 ? fallProg * radius * 0.36 : 0);
 
@@ -1275,10 +1407,12 @@ function solvePose(
     !!opts.coreLaserActive ||
     !!opts.tvmanCoreLaserActive ||
     !!opts.speakerCoreLaserActive ||
+    !!opts.armoredCoreLaserActive ||
     !!opts.astroCoreBeamActive ||
     !!opts.drillCoreBeamActive ||
     !!opts.wmTvCoreBeamActive ||
     !!opts.zombieLaserActive ||
+    !!opts.sirenCoreLaserActive ||
     (!!opts.infectedLaserActive && !opts.infectedGt3Phase) ||
     (opts.doomCoreShotAnim ?? 0) > 0.08 ||
     kind === 'core_laser' ||
@@ -1287,12 +1421,16 @@ function solvePose(
     kind === 'injured_core_laser' ||
     kind === 'injured_titan_core_flame' ||
     kind === 'utsm_core_laser' ||
+    kind === 'armored_core' ||
     kind === 'astro_core' ||
     kind === 'injured_speakerman_core_laser' ||
     kind === 'drill_core_beam' ||
     kind === 'wm_tv_core_beam' ||
     kind === 'wm_tv_core_shot' ||
     kind === 'gt5_core_shot' ||
+    kind === 'siren_core_laser' ||
+    kind === 'siren_acid' ||
+    kind === 'siren_titan_fire' ||
     kind === 'blue_flame';
 
   const eyeLaserPose =
@@ -1314,16 +1452,18 @@ function solvePose(
     kind === 'gt5_battle_lasers' ||
     (!!opts.gt5LaserActive && (!!opts.gt5BattleMode || !!opts.gt5HideLeftArm));
 
-  // Weapons mounted exclusively on backArm (left/back cannon, Detainer claw on injured_titan, Juggernaut red cannon, Astro Speaker blaster)
+  // Weapons mounted exclusively on backArm (left/back cannon, Detainer claw on injured_titan, Juggernaut red cannon, Astro Speaker blaster, Siren Blaster)
   const backArmCast =
     !!opts.injuredDualLaserActive ||
     !!opts.astroAirShotActive ||
+    !!opts.sirenBlasterActive ||
     (opts.astroBlasterAnim ?? 0) > 0.05 ||
     (opts.juggMegaShotAnim ?? 0) > 0.05 ||
     kind === 'injured_titan_dual_laser' ||
     kind === 'injured_cannon_shot' ||
     kind === 'astro_blaster' ||
-    kind === 'astro_air_shot';
+    kind === 'astro_air_shot' ||
+    kind === 'siren_blaster';
 
   const dualArmCast =
     !dorsalTurretPose &&
@@ -1338,6 +1478,9 @@ function solvePose(
       kind === 'teal_orbs' ||
       kind === 'blue_orbs' ||
       kind === 'utsm_blasters' ||
+      kind === 'armored_blasters' ||
+      kind === 'armored_charge_shot' ||
+      (opts.armoredChargeRatio ?? 0) > 0 ||
       kind === 'injured_speakerman_blasters' ||
       kind === 'gt5_lasers' ||
       kind === 'mafia_acid_spray' ||
@@ -1562,11 +1705,15 @@ function solvePose(
     opts.execEnergyBlockActive ||
     opts.upgradeScientistReflectActive ||
     opts.astroReflectActive ||
+    opts.sirenAbsorbActive ||
+    opts.sirenTvAbsorbActive ||
     kind === 'titan_shield' ||
     kind === 'gt5_shield' ||
     kind === 'wm_tv_shield' ||
     kind === 'injured_shield' ||
-    kind === 'astro_reflect'
+    kind === 'astro_reflect' ||
+    kind === 'siren_genesis_core' ||
+    kind === 'siren_tv_absorb'
   ) {
     frontArmAngle = aimArmAngle + 0.18;
     backArmAngle = -0.75;
@@ -1574,9 +1721,17 @@ function solvePose(
     torsoScaleX = 0.94;
   }
 
-  // Astro Titan Speaker Man Flying Drop-Kick pose
-  if ((opts.astroDropKickPhase ?? 0) > 0) {
-    const dp = opts.astroDropKickPhase ?? 0;
+  // Siren Titan Power Drain front-claw neck-lift stance
+  if (opts.sirenPowerDrainActive || kind === 'siren_power_drain') {
+    frontArmAngle = aimArmAngle - 0.15;
+    backArmAngle = 0.35;
+    bodyTilt = 0.08;
+    headTilt = aimPitch * 0.25;
+  }
+
+  // Astro Titan Speaker Man & Diego Flying Drop-Kick pose
+  if ((opts.astroDropKickPhase ?? 0) > 0 || (opts.diegoDropKickPhase ?? 0) > 0) {
+    const dp = Math.max(opts.astroDropKickPhase ?? 0, opts.diegoDropKickPhase ?? 0);
     if (dp < 0.35) {
       const u = dp / 0.35;
       bodyTilt = -0.32 * u;
@@ -1595,6 +1750,25 @@ function solvePose(
       backArmAngle = 0.72;
       frontArmAngle = 0.62;
     }
+  }
+
+  // Diego Crimson Finisher sequence poses
+  if (opts.diegoFinisherStage === 'grab') {
+    frontArmAngle = aimArmAngle - 0.14;
+    backArmAngle = aimArmAngle + 0.14;
+    bodyTilt = 0.22;
+    headTilt = aimPitch * 0.25;
+  } else if (opts.diegoFinisherStage === 'throw') {
+    frontArmAngle = -1.65;
+    backArmAngle = -1.35;
+    bodyTilt = -0.24;
+    torsoOffsetX = -2.2;
+  } else if (opts.diegoFinisherStage === 'head_thrust') {
+    frontArmAngle = aimArmAngle;
+    backArmAngle = 0.72;
+    bodyTilt = 0.34;
+    torsoOffsetX = 3.2;
+    headTilt = aimPitch * 0.2;
   }
 
   // Teleport Grab / Injured Titan "You're Mine" Sequence
@@ -1657,6 +1831,7 @@ function solvePose(
     kind === 'utsm_knife' ||
     kind === 'speaker_knife' ||
     kind === 'injured_speakerman_knife_stab' ||
+    kind === 'armored_axe' ||
     kind === 'astro_spear' ||
     kind === 'wm_tv_sword' ||
     kind === 'wm_tv_sweep' ||
@@ -1707,6 +1882,23 @@ function solvePose(
         backArmAngle = -1.2 + s * 1.9;
         bodyTilt = -0.2 + s * 0.5;
         headTilt = s * 0.2;
+      }
+    } else if (kind === 'siren_sword' || kind === 'siren_sword_slash') {
+      // Siren Titan's green sword is mounted on backArm (right-hand blaster/blade arm)
+      if (p < 0.26) {
+        const w = p / 0.26;
+        backArmAngle = -0.2 - w * 1.9;
+        frontArmAngle = 0.28 + w * 0.45;
+        bodyTilt = -0.15 * w;
+        torsoScaleX = 1 - 0.07 * w;
+      } else {
+        const s = Math.sin(((p - 0.26) / 0.74) * Math.PI);
+        backArmAngle = -2.1 + s * 3.15;
+        frontArmAngle = 0.73 - s * 1.15;
+        bodyTilt = 0.24 * s;
+        torsoScaleX = 1 - 0.08 * s;
+        torsoOffsetX = 2.4 * s;
+        headTilt = 0.1 * s;
       }
     } else if (isWeaponSlash) {
       // Wide shoulder windup -> blistering cross slash
@@ -2175,9 +2367,10 @@ function drawPoseMuzzleAndCoreGlow(
       drawFlare(anchors.torsoPt(-0.80, 0.56), 0.16, str);
       drawFlare(anchors.torsoPt(0.80, 0.56), 0.16, str);
     } else if (
-      entityId === 'injured_tvman' && kind === 'injured_cannon_shot' ||
-      entityId === 'astrojuggernaut' && (opts.juggMegaShotAnim ?? 0) > 0.05 ||
-      (entityId === 'watchman' && (opts.doomBlasterAnim ?? 0) > 0.05)
+      (entityId === 'injured_tvman' && kind === 'injured_cannon_shot') ||
+      (entityId === 'astrojuggernaut' && (opts.juggMegaShotAnim ?? 0) > 0.05) ||
+      (entityId === 'watchman' && (opts.doomBlasterAnim ?? 0) > 0.05) ||
+      (entityId === 'siren_titan' && (!!opts.sirenBlasterActive || kind === 'siren_blaster'))
     ) {
       drawFlare(anchors.backHand, 0.21, str);
     } else if (entityId === 'executioner' && (opts.execScytheLaserActive || kind === 'scythe_laser')) {
@@ -2485,6 +2678,21 @@ function renderDoomGodOrJeffrey(
 
   ctx.save();
   ctx.globalAlpha = alpha;
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
 
   if (stomp > 0 && stomp < 0.99) {
     const ringR = radius * (1.2 + Math.sin(t * 24) * 0.08);
@@ -2539,16 +2747,6 @@ function renderDoomGodOrJeffrey(
     drawClaw(rig.topFrontClaw, 66, 56, pose.clawBob + pose.clawAimAngle);
     drawClaw(rig.botFrontClaw, 66, 70, -pose.clawBob - pose.clawAimAngle * 0.7);
 
-    // Back arm
-    ctx.save();
-    ctx.translate(36.5 - ox, 48 - oy);
-    ctx.rotate(pose.backArmUpper);
-    drawJeffreyPart(ctx, rig.backUpperArm, flash);
-    ctx.translate(0, 30);
-    ctx.rotate(pose.backElbowBend);
-    drawJeffreyPart(ctx, rig.backForeArm, flash);
-    ctx.restore();
-
     // Back leg
     ctx.save();
     ctx.translate(58 - ox, 83 - oy);
@@ -2580,6 +2778,16 @@ function renderDoomGodOrJeffrey(
     ctx.translate(66 - ox, 39 - oy + pose.headBobY);
     ctx.rotate(pose.headTilt * 0.45);
     drawJeffreyPart(ctx, rig.head, flash);
+    ctx.restore();
+
+    // Back arm (top layer)
+    ctx.save();
+    ctx.translate(36.5 - ox, 48 - oy);
+    ctx.rotate(pose.backArmUpper);
+    drawJeffreyPart(ctx, rig.backUpperArm, flash);
+    ctx.translate(0, 30);
+    ctx.rotate(pose.backElbowBend);
+    drawJeffreyPart(ctx, rig.backForeArm, flash);
     ctx.restore();
 
     // Front arm
@@ -3098,16 +3306,6 @@ function renderGtX18(
     ctx.scale(scale, scale);
     ctx.imageSmoothingEnabled = false;
 
-    // Back arm (2-bone shoulder -> elbow -> forearm)
-    ctx.save();
-    ctx.translate(rig.backShoulderX - ox, rig.shoulderY - oy);
-    ctx.rotate(pose.backArmUpper);
-    drawJeffreyPart(ctx, rig.backUpperArm, flash);
-    ctx.translate(rig.backElbowDx, rig.upperArmLen);
-    ctx.rotate(pose.backElbowBend);
-    drawJeffreyPart(ctx, rig.backForeArm, flash);
-    ctx.restore();
-
     // Back leg
     ctx.save();
     ctx.translate(58 - ox, 84 - oy);
@@ -3139,6 +3337,16 @@ function renderGtX18(
     ctx.translate(66 - ox, 39 - oy + pose.headBobY);
     ctx.rotate(pose.headTilt * 0.55);
     drawJeffreyPart(ctx, rig.head, flash);
+    ctx.restore();
+
+    // Back arm (top layer, 2-bone shoulder -> elbow -> forearm)
+    ctx.save();
+    ctx.translate(rig.backShoulderX - ox, rig.shoulderY - oy);
+    ctx.rotate(pose.backArmUpper);
+    drawJeffreyPart(ctx, rig.backUpperArm, flash);
+    ctx.translate(rig.backElbowDx, rig.upperArmLen);
+    ctx.rotate(pose.backElbowBend);
+    drawJeffreyPart(ctx, rig.backForeArm, flash);
     ctx.restore();
 
     // Front arm (2-bone shoulder -> elbow -> forearm)
@@ -3227,6 +3435,475 @@ function renderGtX18(
 }
 
 // ============================================================
+// Zombie Upgrade Titan TV Man Phase 2 (2-Bone Elbow-Articulated Long Arms)
+// ============================================================
+
+function getZombieUtvmanPhase2Rig(sprite: LoadedSprite): ZombieUtvmanPhase2Rig | null {
+  const cached = zombieUtvmanPhase2RigCache.get(sprite.canvas);
+  if (cached) return cached;
+
+  const w = Math.max(128, sprite.origWidth || 128);
+  const h = Math.max(128, sprite.origHeight || 128);
+  const tmp = document.createElement('canvas');
+  tmp.width = w;
+  tmp.height = h;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  if (!tctx) return null;
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(sprite.canvas, sprite.trimX, sprite.trimY);
+  const data = tctx.getImageData(0, 0, w, h).data;
+
+  const drawJointDisc = (cx: number, cy: number, rx: number, ry: number, fill: string, stroke: string) =>
+    (pctx: CanvasRenderingContext2D, minX: number, minY: number) => {
+      pctx.save();
+      pctx.globalCompositeOperation = 'destination-over';
+      pctx.fillStyle = fill;
+      pctx.strokeStyle = stroke;
+      pctx.lineWidth = 1.8;
+      pctx.beginPath();
+      pctx.ellipse(cx - minX, cy - minY, rx, ry, 0, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.stroke();
+      pctx.restore();
+    };
+
+  const rig: ZombieUtvmanPhase2Rig = {
+    baseW: sprite.width || 126,
+    baseH: sprite.height || 113,
+    originX: 66,
+    originY: 12 + (sprite.height || 113) * 0.56,
+    backShoulderX: 42,
+    frontShoulderX: 90,
+    shoulderY: 47,
+    backElbowDx: -8.5,
+    frontElbowDx: 8.5,
+    upperArmLen: 25,
+    foreArmLen: 48,
+    head: sliceRegion(data, w, h, 44, 9, 88, 39, 66, 39),
+    torso: sliceRegion(data, w, h, 46, 40, 86, 84, 66, 62),
+    backUpperArm: sliceRegion(
+      data, w, h, 16, 41, 47, 78, 42, 47, undefined,
+      drawJointDisc(33.5, 72, 7.6, 6.4, '#18181b', '#9a3412')
+    ),
+    backForeArm: sliceRegion(
+      data, w, h, 0, 66, 47, 125, 33.5, 72, undefined,
+      drawJointDisc(33.5, 72, 7.6, 6.4, '#18181b', '#9a3412')
+    ),
+    frontUpperArm: sliceRegion(
+      data, w, h, 85, 41, 116, 78, 90, 47, undefined,
+      drawJointDisc(98.5, 72, 7.6, 6.4, '#18181b', '#9a3412')
+    ),
+    frontForeArm: sliceRegion(
+      data, w, h, 85, 66, 128, 125, 98.5, 72, undefined,
+      drawJointDisc(98.5, 72, 7.6, 6.4, '#18181b', '#9a3412')
+    ),
+    backThigh: sliceRegion(
+      data, w, h, 47, 83, 66, 105, 57, 84, undefined,
+      drawJointDisc(57, 103, 6.8, 4.2, '#4b5563', '#1f2937')
+    ),
+    backShin: sliceRegion(
+      data, w, h, 47, 100, 66, 125, 57, 103, undefined,
+      drawJointDisc(57, 103, 6.8, 4.2, '#4b5563', '#1f2937')
+    ),
+    frontThigh: sliceRegion(
+      data, w, h, 66, 83, 85, 105, 75, 84, undefined,
+      drawJointDisc(75, 103, 6.8, 4.2, '#4b5563', '#1f2937')
+    ),
+    frontShin: sliceRegion(
+      data, w, h, 66, 100, 85, 125, 75, 103, undefined,
+      drawJointDisc(75, 103, 6.8, 4.2, '#4b5563', '#1f2937')
+    ),
+  };
+  zombieUtvmanPhase2RigCache.set(sprite.canvas, rig);
+  return rig;
+}
+
+function solveZombieUtvmanPhase2Pose(y: number, radius: number, opts: SpriteRenderOptions) {
+  const angle = opts.angle ?? 0;
+  const t = opts.time ?? 0;
+  const dir = Math.cos(angle) < 0 ? -1 : 1;
+  const isMoving = !!opts.isMoving;
+  const walkPhase = opts.walkPhase ?? t * 8.5;
+  const breath = Math.sin(t * 2.8);
+  const stride = isMoving ? Math.sin(walkPhase) : 0;
+  const backLift = isMoving ? Math.max(0, Math.cos(walkPhase)) : 0;
+  const frontLift = isMoving ? Math.max(0, -Math.cos(walkPhase)) : 0;
+
+  let drawY = y + radius * 0.025 * breath - (isMoving ? Math.abs(Math.sin(walkPhase)) * radius * 0.1 : 0);
+  let bodyTilt = isMoving ? 0.12 : breath * 0.025;
+  let headBobY = breath * 1.1;
+  let headTilt = bodyTilt * 0.35;
+
+  let backHipAng = isMoving ? stride * 0.38 : 0.06;
+  let backKneeBend = isMoving ? backLift * 0.55 : 0.06;
+  let frontHipAng = isMoving ? -stride * 0.38 : -0.06;
+  let frontKneeBend = isMoving ? frontLift * 0.55 : 0.06;
+
+  // Heavy hanging long arms with visible elbow bend
+  let backArmUpper = 0.08 + Math.sin(t * 2.4) * 0.06;
+  let backElbowBend = -0.32 - Math.sin(t * 2.4 + 0.4) * 0.07;
+  let frontArmUpper = -0.08 - Math.sin(t * 2.4) * 0.06;
+  let frontElbowBend = -0.36 - Math.cos(t * 2.4) * 0.07;
+
+  if (isMoving) {
+    backArmUpper = stride * 0.48 + 0.08;
+    backElbowBend = -0.38 - Math.max(0, -stride) * 0.65;
+    frontArmUpper = -stride * 0.48 - 0.08;
+    frontElbowBend = -0.38 - Math.max(0, stride) * 0.65;
+  }
+
+  // Floor slam ("Удар" 75 dmg): windup arms high -> slam hard down to floor
+  const slamAnim = opts.zombieUtvmanSlamAnim ?? 0;
+  if (slamAnim > 0) {
+    const p = Math.max(0, Math.min(1, 1 - slamAnim));
+    if (p < 0.38) {
+      const u = p / 0.38;
+      bodyTilt = -0.22 * u;
+      frontArmUpper = -1.75 * u;
+      frontElbowBend = -0.78 * u;
+      backArmUpper = -1.55 * u;
+      backElbowBend = -0.78 * u;
+      drawY -= u * radius * 0.14;
+    } else {
+      const u = Math.min(1, (p - 0.38) / 0.62);
+      const smash = Math.sin(u * Math.PI);
+      bodyTilt = -0.22 + 0.66 * smash;
+      frontArmUpper = -1.75 + 2.35 * smash;
+      frontElbowBend = -0.78 + 0.48 * smash;
+      backArmUpper = -1.55 + 2.15 * smash;
+      backElbowBend = -0.78 + 0.48 * smash;
+      backKneeBend = 0.45 * smash;
+      frontKneeBend = 0.45 * smash;
+    }
+  }
+
+  // Leap ("Прыжок" 95 dmg): parabolic airborne arc + overhead slam claws
+  const jumpP = opts.zombieUtvmanJumpProgress ?? 0;
+  if (jumpP > 0) {
+    const arc = Math.sin(Math.min(1, jumpP) * Math.PI);
+    drawY -= arc * radius * 2.25;
+    bodyTilt = jumpP < 0.5 ? -0.24 * arc : 0.32 * arc;
+    frontArmUpper = -1.9 * arc;
+    frontElbowBend = -0.62;
+    backArmUpper = -1.8 * arc;
+    backElbowBend = -0.62;
+    backHipAng = -0.4 * arc;
+    frontHipAng = 0.3 * arc;
+    backKneeBend = 0.72 * arc;
+    frontKneeBend = 0.72 * arc;
+  }
+
+  // Scream ("Крик" 25 DPS): throw head back & flare long elbowed arms outward
+  if ((opts.zombieUtvmanScreamProgress ?? 0) > 0) {
+    const vib = Math.sin(t * 42) * 0.08;
+    bodyTilt = -0.18 + vib * 0.5;
+    headTilt = -0.28 + vib;
+    backArmUpper = 0.95 + vib;
+    backElbowBend = -0.82;
+    frontArmUpper = -0.95 - vib;
+    frontElbowBend = -0.82;
+  }
+
+  return {
+    dir,
+    drawY,
+    bodyTilt,
+    headBobY,
+    headTilt,
+    backArmUpper,
+    backElbowBend,
+    frontArmUpper,
+    frontElbowBend,
+    backHipAng,
+    backKneeBend,
+    frontHipAng,
+    frontKneeBend,
+  };
+}
+
+function renderZombieUtvmanPhase2(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+) {
+  const alpha = (opts.teleportAlpha ?? 1) * (opts.alphaOverride ?? 1);
+  if (alpha <= 0.01) return;
+
+  const t = opts.time ?? 0;
+  const flash = (opts.hitFlash ?? 0) > 0.05;
+
+  // Underground Шахта state: draw bubbling cracked earth + pulsing danger aura
+  if (opts.zombieUtvmanBurrowed) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 14);
+
+    // Overhead danger area indicator (118 px zone where stepping deals 25 dmg/s)
+    ctx.fillStyle = `rgba(220, 38, 38, ${0.14 + pulse * 0.09})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 118, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(234, 88, 12, ${0.55 + pulse * 0.3})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -t * 75;
+    ctx.beginPath();
+    ctx.arc(x, y, 118, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Dark crater mound
+    ctx.fillStyle = '#1c1917';
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6, radius * 1.15, radius * 0.58, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner glowing orange-veined fissures in the pit
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + t * 0.9;
+      ctx.strokeStyle = i % 2 === 0 ? '#f97316' : '#dc2626';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 10, y + 6 + Math.sin(a) * 5);
+      ctx.lineTo(x + Math.cos(a) * (radius * 0.85), y + 6 + Math.sin(a) * (radius * 0.4));
+      ctx.stroke();
+    }
+
+    if (flash) {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 6, radius * 1.05, radius * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  const pose = solveZombieUtvmanPhase2Pose(y, radius, opts);
+  const sprite = getLoadedSprite('zombie_utvman_phase2') ?? getLoadedSprite('zombie_utvman');
+  const rig = sprite ? getZombieUtvmanPhase2Rig(sprite) : null;
+  const jumpP = opts.zombieUtvmanJumpProgress ?? 0;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Ground shadow scales inversely during Leap
+  const shadowScale = jumpP > 0 ? Math.max(0.42, 1 - Math.sin(jumpP * Math.PI) * 0.5) : 1;
+  drawGroundShadow(ctx, x, y + radius * 0.04, radius * 1.04 * shadowScale);
+
+  // Leap landing target ring under jump height
+  if (jumpP > 0) {
+    ctx.save();
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * (0.95 + Math.sin(jumpP * Math.PI) * 0.35), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(x, pose.drawY);
+  ctx.scale(pose.dir, 1);
+  ctx.rotate(pose.bodyTilt);
+
+  if (rig) {
+    const scale = (radius * 2.58) / Math.max(1, rig.baseH);
+    const ox = rig.originX;
+    const oy = rig.originY;
+
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = false;
+
+    // Back leg
+    ctx.save();
+    ctx.translate(57 - ox, 84 - oy);
+    ctx.rotate(pose.backHipAng);
+    drawJeffreyPart(ctx, rig.backThigh, flash);
+    ctx.translate(0, 19);
+    ctx.rotate(pose.backKneeBend);
+    drawJeffreyPart(ctx, rig.backShin, flash);
+    ctx.restore();
+
+    // Front leg
+    ctx.save();
+    ctx.translate(75 - ox, 84 - oy);
+    ctx.rotate(pose.frontHipAng);
+    drawJeffreyPart(ctx, rig.frontThigh, flash);
+    ctx.translate(0, 19);
+    ctx.rotate(pose.frontKneeBend);
+    drawJeffreyPart(ctx, rig.frontShin, flash);
+    ctx.restore();
+
+    // Torso
+    ctx.save();
+    ctx.translate(66 - ox, 62 - oy);
+    drawJeffreyPart(ctx, rig.torso, flash);
+    ctx.restore();
+
+    // Head
+    ctx.save();
+    ctx.translate(66 - ox, 39 - oy + pose.headBobY);
+    ctx.rotate(pose.headTilt * 0.65);
+    drawJeffreyPart(ctx, rig.head, flash);
+    ctx.restore();
+
+    // Back arm (top layer, 2-bone shoulder -> elbow -> long forearm)
+    ctx.save();
+    ctx.translate(rig.backShoulderX - ox, rig.shoulderY - oy);
+    ctx.rotate(pose.backArmUpper);
+    drawJeffreyPart(ctx, rig.backUpperArm, flash);
+    ctx.translate(rig.backElbowDx, rig.upperArmLen);
+    ctx.rotate(pose.backElbowBend);
+    drawJeffreyPart(ctx, rig.backForeArm, flash);
+    ctx.restore();
+
+    // Front arm (2-bone shoulder -> elbow -> long forearm)
+    ctx.save();
+    ctx.translate(rig.frontShoulderX - ox, rig.shoulderY - oy);
+    ctx.rotate(pose.frontArmUpper);
+    drawJeffreyPart(ctx, rig.frontUpperArm, flash);
+    ctx.translate(rig.frontElbowDx, rig.upperArmLen);
+    ctx.rotate(pose.frontElbowBend);
+    drawJeffreyPart(ctx, rig.frontForeArm, flash);
+    ctx.restore();
+
+    ctx.restore();
+  } else if (sprite) {
+    const { w: sw, h: sh } = getSpriteSize(sprite, radius);
+    ctx.drawImage(flash ? sprite.flashCanvas : sprite.canvas, -sw / 2, -sh * 0.56, sw, sh);
+  } else {
+    ctx.fillStyle = flash ? '#ffffff' : '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Phase 2 Sonic Scream rings
+  if ((opts.zombieUtvmanScreamProgress ?? 0) > 0) {
+    const p = opts.zombieUtvmanScreamProgress ?? 0;
+    ctx.save();
+    ctx.strokeStyle = '#f97316';
+    ctx.globalAlpha = Math.max(0.18, 0.85 * (1 - p * 0.45));
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * (0.9 + p * 2.6), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * (0.65 + p * 1.9), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+export const drawZombieUtvmanPodkopHand = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  progress: number, // 0..1 (<0.55 telegraph, >=0.55 hand eruption)
+  time: number
+) => {
+  ctx.save();
+  if (progress < 0.55) {
+    const u = Math.max(0, Math.min(1, progress / 0.55));
+    ctx.fillStyle = `rgba(234, 88, 12, ${0.14 + u * 0.24})`;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = u > 0.72 ? '#fef08a' : '#f97316';
+    ctx.lineWidth = 3 + u * 2.5;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -time * 95;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * (1.05 - u * 0.12), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    const u = Math.max(0, Math.min(1, (progress - 0.55) / 0.45));
+    const pop = Math.sin(u * Math.PI);
+    const fade = 1 - Math.max(0, (u - 0.65) / 0.35);
+    ctx.globalAlpha = fade;
+
+    // Ground rupture ring
+    ctx.fillStyle = '#1c1917';
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6, radius * 0.68, radius * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Long dark orange-veined clawed forearm bursting up from below
+    const armH = 88 * pop;
+    ctx.translate(x, y);
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-18, 4);
+    ctx.lineTo(-14, -armH);
+    ctx.lineTo(14, -armH);
+    ctx.lineTo(18, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing orange veins along the erupting arm
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(4, -armH * 0.5);
+    ctx.lineTo(-5, -armH * 0.92);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-3, -armH * 0.45);
+    ctx.lineTo(7, -armH * 0.92);
+    ctx.stroke();
+
+    // Spread zombie claws at top
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 2;
+    for (const dx of [-16, 0, 16]) {
+      ctx.beginPath();
+      ctx.moveTo(dx - 4, -armH + 2);
+      ctx.lineTo(dx, -armH - 22 * pop);
+      ctx.lineTo(dx + 4, -armH + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+};
+
+export const getZombieUtvmanCoreWorldPos = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): { x: number; y: number } => {
+  const sprite = getLoadedSprite('zombie_utvman');
+  const pose = solvePose(y, radius, opts, true);
+  const anchors = getRigAnchorContext(sprite ? 'zombie_utvman' : 'zombie_utsm', radius, pose);
+  return toWorldFromPose(x, pose, anchors.torsoPt(0.02, -0.38));
+};
+
+// ============================================================
 // Articulated Hero Renderer
 // ============================================================
 
@@ -3265,20 +3942,31 @@ export const drawHeroSprite = (
     return;
   }
 
+  if (charId === 'speaker_carrier') {
+    renderSpeakerCarrierStatic(ctx, x, y, r, {
+      ...opts,
+      alphaOverride: alpha,
+    });
+    return;
+  }
+
   const t = opts.time ?? 0;
 
-  if (charId === 'drillman' && opts.drillBurrowed) {
+  if ((charId === 'drillman' && opts.drillBurrowed) || (charId === 'siren_titan' && opts.sirenDrillBurrowed)) {
     ctx.save();
     ctx.globalAlpha = alpha;
+    if (opts.grayscale) {
+      ctx.filter = 'grayscale(100%) contrast(1.06)';
+    }
     ctx.translate(x, y);
-    ctx.fillStyle = '#451a03';
-    ctx.strokeStyle = '#f97316';
+    ctx.fillStyle = charId === 'siren_titan' ? '#052e16' : '#451a03';
+    ctx.strokeStyle = charId === 'siren_titan' ? '#22c55e' : '#f97316';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 8, r * 0.95, r * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#fb923c';
+    ctx.fillStyle = charId === 'siren_titan' ? '#4ade80' : '#fb923c';
     ctx.beginPath();
     ctx.moveTo(-r * 0.3, 6);
     ctx.lineTo(0, -r * 0.48 + Math.sin(t * 28) * 4);
@@ -3300,6 +3988,9 @@ export const drawHeroSprite = (
 
   ctx.save();
   ctx.globalAlpha = alpha;
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
 
   // Status aura rings
   if (
@@ -3307,7 +3998,8 @@ export const drawHeroSprite = (
     opts.execAstroSpeedActive ||
     opts.clockTimeStopActive ||
     opts.rtxActive ||
-    opts.gt5ShieldRushActive
+    opts.gt5ShieldRushActive ||
+    opts.sirenVoidActive
   ) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -3317,7 +4009,9 @@ export const drawHeroSprite = (
         ? '#e2e8f0'
         : opts.rtxActive
           ? '#60a5fa'
-          : accent;
+          : opts.sirenVoidActive
+            ? '#a855f7'
+            : accent;
     ctx.globalAlpha = alpha * 0.52;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -3329,13 +4023,18 @@ export const drawHeroSprite = (
   drawGroundShadow(ctx, x, y, r);
 
   // Jetpack / rush exhaust flames behind character
-  if (opts.titanRushActive || opts.speakerJetpackActive || opts.isDashing) {
+  if (opts.titanRushActive || opts.speakerJetpackActive || opts.armoredJetpackActive || opts.isDashing) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const flameLen = r * (0.65 + Math.sin(t * 45) * 0.2);
     const fx = x - pose.dir * r * 0.45;
     const fy = pose.drawY + r * 0.1;
-    ctx.fillStyle = charId === 'speakerman' || charId === 'injured_speakerman' ? '#fb923c' : '#38bdf8';
+    ctx.fillStyle =
+      charId === 'armored_speakerman'
+        ? '#ef4444'
+        : charId === 'speakerman' || charId === 'injured_speakerman'
+          ? '#fb923c'
+          : '#38bdf8';
     ctx.globalAlpha = alpha * 0.65;
     ctx.beginPath();
     ctx.ellipse(fx - pose.dir * flameLen * 0.4, fy, flameLen * 0.55, r * 0.22, 0, 0, Math.PI * 2);
@@ -3460,24 +4159,39 @@ export const drawHeroSprite = (
       }
     }
 
-    // 1. Back arm
-    if (rig.backArm && !opts.gt5HideLeftArm) {
-      drawPart(
-        ctx,
-        rig.backArm,
-        ox,
-        oy,
-        pose.backArmAngle,
-        hitFlash,
-        pose.torsoOffsetX * 0.35 * bodyUnit,
-        (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
-      );
+    // 0c. Diego separate dinosaur tail extending backward from waist/hip
+    if (charId === 'diego') {
+      const tail = getLoadedSprite('diego_tail');
+      if (tail) {
+        const tailBaseW = rig.baseW * 1.15;
+        const tailH = tailBaseW * (tail.height / Math.max(1, tail.width));
+        const tailWhip =
+          opts.diegoSpinActive || (opts.diegoLeapPhase ?? 0) > 0
+            ? Math.sin(t * 28) * 0.45
+            : opts.isMoving
+              ? Math.sin(t * 9) * 0.22
+              : Math.sin(t * 3.2) * 0.1;
+        ctx.save();
+        ctx.translate(
+          rig.torsoLeftX - ox + 4 * bodyUnit + pose.torsoOffsetX * 0.45 * bodyUnit,
+          rig.waistY - oy - 2 * bodyUnit + pose.torsoOffsetY * bodyUnit
+        );
+        ctx.rotate(-0.18 + tailWhip);
+        ctx.drawImage(
+          hitFlash ? tail.flashCanvas : tail.canvas,
+          -tailBaseW * 0.92,
+          -tailH * 0.55,
+          tailBaseW,
+          tailH
+        );
+        ctx.restore();
+      }
     }
 
-    // 2 & 3. Legs (articulated knees + 2.5D stride lift)
+    // 1 & 2. Legs (articulated knees + 2.5D stride lift)
     drawHumanoidLegs(ctx, rig, pose, hitFlash, opts.articulatedKnees !== false);
 
-    // 4. Torso
+    // 3. Torso
     drawPart(
       ctx,
       rig.torso,
@@ -3491,7 +4205,7 @@ export const drawHeroSprite = (
       1
     );
 
-    // 5. Head
+    // 4. Head
     drawPart(
       ctx,
       rig.head,
@@ -3505,8 +4219,22 @@ export const drawHeroSprite = (
       pose.headScale
     );
 
+    // 5. Back arm (top layer)
+    if (rig.backArm && !opts.gt5HideLeftArm && !opts.sirenHideArms) {
+      drawPart(
+        ctx,
+        rig.backArm,
+        ox,
+        oy,
+        pose.backArmAngle,
+        hitFlash,
+        pose.torsoOffsetX * 0.35 * bodyUnit,
+        (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
+      );
+    }
+
     // 6. Front arm + attached held weapon
-    if (rig.frontArm && !opts.tvmanHandTeleportHideArm && !opts.gt5HideRightArm) {
+    if (rig.frontArm && !opts.tvmanHandTeleportHideArm && !opts.gt5HideRightArm && !opts.sirenHideArms) {
       ctx.save();
       ctx.translate(
         rig.frontArm.pivotX - ox + pose.torsoOffsetX * 0.6 * bodyUnit,
@@ -3564,6 +4292,27 @@ export const drawHeroSprite = (
           ctx.translate(handX, handY);
           ctx.rotate(0.55);
           ctx.drawImage(hitFlash ? spear.flashCanvas : spear.canvas, -sw * 0.22, -sh * 0.78, sw, sh);
+          ctx.restore();
+        }
+      }
+
+      if (charId === 'armored_speakerman') {
+        const axe = getLoadedSprite('armored_speakerman_axe');
+        if (axe) {
+          const ah = rig.baseH * (opts.armoredSpinActive ? 0.92 : 0.82);
+          const aw = ah * (axe.width / Math.max(1, axe.height));
+          ctx.save();
+          ctx.translate(handX + 5 * bodyUnit, handY - 3 * bodyUnit);
+          // Handle grip is at top-right (ARMORED_AXE_GRIP.nx, ny); blade points bottom-left (~+2.5 rad),
+          // so rotating by -2.95 rad holds the axe upright-forward in idle and -1.85 rad sweeps wide during attacks.
+          ctx.rotate(opts.armoredSpinActive ? -1.42 : opts.attackKind === 'armored_axe' ? -1.85 : -2.95);
+          ctx.drawImage(
+            hitFlash ? axe.flashCanvas : axe.canvas,
+            -aw * ARMORED_AXE_GRIP.nx,
+            -ah * ARMORED_AXE_GRIP.ny,
+            aw,
+            ah
+          );
           ctx.restore();
         }
       }
@@ -3643,7 +4392,7 @@ export const drawHeroSprite = (
     ctx.restore();
   }
 
-  if (opts.injuredAbsorbActive || (opts.tvmanClawAbsorb ?? 0) > 0.05) {
+  if (opts.injuredAbsorbActive || (opts.tvmanClawAbsorb ?? 0) > 0.05 || opts.sirenAbsorbActive || opts.sirenTvAbsorbActive) {
     const absorbPt =
       charId === 'injured_titan'
         ? heroAnchors.backHand
@@ -3652,11 +4401,24 @@ export const drawHeroSprite = (
           : heroAnchors.torsoPt(0.04, -0.40);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = charId === 'injured_titan' ? '#22d3ee' : charId === 'tvman' || charId === 'watchman_tvman' ? '#4ade80' : '#c084fc';
-    ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.65;
+    ctx.strokeStyle =
+      charId === 'injured_titan'
+        ? '#22d3ee'
+        : charId === 'siren_titan'
+          ? opts.sirenTvAbsorbActive
+            ? '#a855f7'
+            : '#22c55e'
+          : charId === 'tvman' || charId === 'watchman_tvman'
+            ? '#4ade80'
+            : '#c084fc';
+    ctx.lineWidth = opts.sirenAbsorbActive ? 3.5 : 3;
+    ctx.globalAlpha = opts.sirenAbsorbActive ? 0.78 : 0.65;
+    if (opts.sirenAbsorbActive) {
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -t * 48;
+    }
     ctx.beginPath();
-    ctx.arc(absorbPt.lx, absorbPt.ly, r * 0.34 + Math.sin(t * 20) * 3, 0, Math.PI * 2);
+    ctx.arc(absorbPt.lx, absorbPt.ly, r * (opts.sirenAbsorbActive ? 0.42 : 0.34) + Math.sin(t * 20) * 3, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -3708,8 +4470,54 @@ export const drawHeroSprite = (
     drawExecutionerFloatingScythe(ctx, x, y, r, pose, opts, hitFlash);
   }
 
+  // Armored Upgrade Titan Speaker Man: spinning crimson axe slash rings
+  if (charId === 'armored_speakerman' && opts.armoredSpinActive) {
+    ctx.save();
+    ctx.translate(x, pose.drawY);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 2; k++) {
+      const a0 = t * 19 + k * Math.PI;
+      ctx.strokeStyle = k === 0 ? '#ef4444' : '#fca5a5';
+      ctx.lineWidth = k === 0 ? 7 : 3.5;
+      ctx.globalAlpha = k === 0 ? 0.65 : 0.82;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1.72 - k * 0.2), a0, a0 + Math.PI * 0.88);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Armored Upgrade Titan Speaker Man: charging red blaster orb glow
+  if (charId === 'armored_speakerman' && (opts.armoredChargeRatio ?? 0) > 0) {
+    const cr = Math.min(1, opts.armoredChargeRatio ?? 0);
+    const orbR = r * (0.22 + cr * 0.36);
+    const ox = x + pose.dir * r * 0.95;
+    const oy = pose.drawY - r * 0.08;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, orbR * 2.1);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.38, '#ef4444');
+    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ox, oy, orbR * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 0.72 + Math.sin(t * 28) * 0.22;
+    ctx.beginPath();
+    ctx.arc(ox, oy, orbR * (1.15 + Math.sin(t * 36) * 0.12), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // World-space expanding sonic blast ring
-  const blastProg = Math.max(opts.speakerSoundBlastProgress ?? 0, opts.astroSoundBlastProgress ?? 0);
+  const blastProg = Math.max(
+    opts.speakerSoundBlastProgress ?? 0,
+    opts.astroSoundBlastProgress ?? 0,
+    opts.armoredSoundBlastProgress ?? 0
+  );
   if (blastProg > 0) {
     const p = blastProg;
     ctx.save();
@@ -3741,6 +4549,67 @@ export const drawEnemySprite = (
   radius: number,
   opts: SpriteRenderOptions
 ) => {
+  if (enemyId === 'zombie_utvman' && opts.zombieUtvmanPhase2) {
+    if (opts.blackClone) {
+      ctx.save();
+      ctx.filter = 'brightness(0.14) contrast(1.45)';
+      renderZombieUtvmanPhase2(ctx, x, y, radius, opts);
+      ctx.restore();
+    } else {
+      renderZombieUtvmanPhase2(ctx, x, y, radius, opts);
+    }
+    return;
+  }
+
+  // Zombie Upgrade Titan TV Man Phase 1: 10-circle Teleport scatter/reassemble
+  if (
+    enemyId === 'zombie_utvman' &&
+    (opts.zombieUtvmanTeleportProgress ?? 0) > 0 &&
+    (opts.zombieUtvmanTeleportProgress ?? 0) < 1 &&
+    Array.isArray(opts.zombieUtvmanTeleportNodes) &&
+    opts.zombieUtvmanTeleportNodes.length > 0
+  ) {
+    const p = opts.zombieUtvmanTeleportProgress ?? 0;
+    const t = opts.time ?? 0;
+    const nodes = opts.zombieUtvmanTeleportNodes;
+    ctx.save();
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      let cx: number;
+      let cy: number;
+      if (p < 0.35) {
+        const u = p / 0.35;
+        cx = n.startX + (n.scatterX - n.startX) * u;
+        cy = n.startY + (n.scatterY - n.startY) * u;
+      } else if (p < 0.72) {
+        const u = (p - 0.35) / 0.37;
+        cx = n.scatterX + (n.endX - n.scatterX) * u;
+        cy = n.scatterY + (n.endY - n.scatterY) * u;
+      } else {
+        const u = (p - 0.72) / 0.28;
+        cx = n.endX + (x - n.endX) * u;
+        cy = n.endY + (y - n.endY) * u;
+      }
+      const rCirc = n.radius * (0.9 + Math.sin(t * 20 + i) * 0.16);
+      ctx.fillStyle = '#18181b';
+      ctx.strokeStyle = i % 2 === 0 ? '#ec4899' : '#e11d48';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rCirc, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f472b6';
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rCirc * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    if (p >= 0.14 && p <= 0.86) return;
+  }
+
   const alpha = (opts.teleportAlpha ?? 1) * (opts.alphaOverride ?? 1);
   if (alpha <= 0.01) return;
 
@@ -3748,6 +4617,7 @@ export const drawEnemySprite = (
   if (enemyId === 'gman4' && opts.oldGt4Model) spriteKey = 'gman4_old';
   if (enemyId === 'astroufo' && opts.astroBroken) spriteKey = 'astroufo_broken';
   if (enemyId === 'infected_speakerman' && opts.infectedGt3Phase) spriteKey = 'inf_gt3';
+  if (enemyId === 'astrojuggernaut' && opts.babyJuggPhase) spriteKey = 'baby_astro_juggernaut';
 
   const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite(enemyId);
   const accent = ENEMIES[enemyId]?.accentHex ?? '#ef4444';
@@ -3757,6 +4627,11 @@ export const drawEnemySprite = (
 
   ctx.save();
   ctx.globalAlpha = alpha;
+  if (opts.blackClone) {
+    ctx.filter = 'brightness(0.14) contrast(1.45)';
+  } else if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
 
   if (enemyId === 'astroduchess') {
     const ring = getLoadedSprite('astroduchess_ring');
@@ -3817,6 +4692,27 @@ export const drawEnemySprite = (
     ctx.save();
     ctx.scale(scale, scale);
 
+    if (enemyId === 'astrojuggernaut' && opts.babyJuggPhase) {
+      const tail = getLoadedSprite('baby_astro_juggernaut_tail');
+      if (tail) {
+        const tailBaseW = rig.baseW * 0.92;
+        const tailH = tailBaseW * (tail.height / Math.max(1, tail.width));
+        const whip = (opts.babyJuggFallProgress ?? 0) > 0.15 ? 0 : Math.sin(t * 10) * 0.12;
+        ctx.save();
+        // Anchor directly behind the lower-back/waist (originY is 0.56 * h, waist sits just below it)
+        ctx.translate(-rig.baseW * 0.02, rig.baseH * 0.01);
+        ctx.rotate(0.06 + whip);
+        ctx.drawImage(
+          hitFlash ? tail.flashCanvas : tail.canvas,
+          -tailBaseW * 0.92,
+          -tailH * 0.25,
+          tailBaseW,
+          tailH
+        );
+        ctx.restore();
+      }
+    }
+
     if (rig.arch === 'hover_head') {
       drawPart(
         ctx,
@@ -3843,19 +4739,6 @@ export const drawEnemySprite = (
         pose.headScale
       );
     } else {
-      if (rig.backArm && !hideDetainerArms) {
-        drawPart(
-          ctx,
-          rig.backArm,
-          ox,
-          oy,
-          pose.backArmAngle,
-          hitFlash,
-          pose.torsoOffsetX * 0.35 * bodyUnit,
-          (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
-        );
-      }
-
       drawHumanoidLegs(ctx, rig, pose, hitFlash, true);
 
       drawPart(
@@ -3882,6 +4765,20 @@ export const drawEnemySprite = (
         pose.headScale,
         pose.headScale
       );
+
+      // Arms drawn on top layer for all enemies
+      if (rig.backArm && !hideDetainerArms) {
+        drawPart(
+          ctx,
+          rig.backArm,
+          ox,
+          oy,
+          pose.backArmAngle,
+          hitFlash,
+          pose.torsoOffsetX * 0.35 * bodyUnit,
+          (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
+        );
+      }
 
       if (rig.frontArm && !hideDetainerArms) {
         ctx.save();
@@ -4008,6 +4905,91 @@ export const drawEnemySprite = (
     ctx.restore();
   }
 
+  // Zombie Upgrade Titan TV Man Phase 1 pink core glow
+  if (enemyId === 'zombie_utvman') {
+    const zAnchors = getRigAnchorContext(spriteKey, radius, pose);
+    const corePt = zAnchors.torsoPt(0.02, -0.38);
+    const isLaser = !!opts.zombieUtvmanCoreLaserActive || (opts.laserWindup ?? 0) > 0;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const coreR = radius * (isLaser ? 0.34 : 0.18) * (1 + Math.sin(t * 18) * 0.12);
+    ctx.fillStyle = '#ec4899';
+    ctx.globalAlpha = isLaser ? 0.94 : 0.55;
+    ctx.beginPath();
+    ctx.arc(corePt.lx, corePt.ly, coreR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fdf2f8';
+    ctx.beginPath();
+    ctx.arc(corePt.lx, corePt.ly, coreR * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Astro Carrier glowing eyes, central orange core, hand cannons & summon aura
+  if (enemyId === 'astro_carrier') {
+    const carrierSp = getLoadedSprite('astro_carrier');
+    const { w: cw, h: ch } = carrierSp
+      ? getSpriteSize(carrierSp, radius)
+      : { w: radius * 1.7, h: radius * 2.52 };
+    const topY = -ch * 0.56;
+    const toLocal = (pt: { nx: number; ny: number }) => ({
+      lx: (pt.nx - 0.5) * cw * pose.dir,
+      ly: topY + pt.ny * ch,
+    });
+    const pulse = 1 + Math.sin(t * 20) * 0.14;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if ((opts.astroCarrierSummonAnim ?? 0) > 0.02) {
+      const sa = opts.astroCarrierSummonAnim ?? 0;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = Math.max(3, radius * 0.06);
+      ctx.globalAlpha = 0.72 * sa;
+      ctx.beginPath();
+      ctx.arc(0, topY + 0.45 * ch, radius * (1.25 + (1 - sa) * 0.65), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (opts.astroCarrierEyeLaserActive) {
+      for (const eyePt of [ASTRO_CARRIER_EMITTERS.leftEye, ASTRO_CARRIER_EMITTERS.rightEye]) {
+        const p = toLocal(eyePt);
+        ctx.fillStyle = '#ef4444';
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(p.lx, p.ly, radius * 0.062 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(p.lx, p.ly, radius * 0.026 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const coreL = toLocal(ASTRO_CARRIER_EMITTERS.core);
+    const coreHot = !!opts.astroCarrierSweepLaserActive;
+    ctx.fillStyle = '#f97316';
+    ctx.globalAlpha = coreHot ? 0.92 : 0.45;
+    ctx.beginPath();
+    ctx.arc(coreL.lx, coreL.ly, radius * (coreHot ? 0.24 : 0.13) * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    if (coreHot) {
+      ctx.fillStyle = '#fff7ed';
+      ctx.beginPath();
+      ctx.arc(coreL.lx, coreL.ly, radius * 0.1 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      for (const hPt of [ASTRO_CARRIER_EMITTERS.leftHand, ASTRO_CARRIER_EMITTERS.rightHand]) {
+        const hp = toLocal(hPt);
+        ctx.fillStyle = '#fb923c';
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.arc(hp.lx, hp.ly, radius * 0.16 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff7ed';
+        ctx.beginPath();
+        ctx.arc(hp.lx, hp.ly, radius * 0.075 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   if (enemyId === 'detainer' && !opts.detainerArmless && opts.detainerHeldOrbs && opts.detainerHeldOrbs.length > 0) {
     for (let i = 0; i < opts.detainerHeldOrbs.length; i++) {
       const orb = opts.detainerHeldOrbs[i];
@@ -4035,22 +5017,25 @@ export const drawEnemySprite = (
 
   ctx.restore();
 
-  // Boss world-space scream ring for Infected UTSM & Zombie UTSM
-  if ((opts.speakerSoundBlastProgress ?? 0) > 0) {
-    const p = opts.speakerSoundBlastProgress ?? 0;
+  // Boss world-space scream ring for Infected UTSM, Zombie UTSM & Zombie UTVMan
+  const zUtvScream = enemyId === 'zombie_utvman' ? (opts.zombieUtvmanScreamProgress ?? 0) : 0;
+  const screamProg = Math.max(opts.speakerSoundBlastProgress ?? 0, zUtvScream);
+  if (screamProg > 0) {
+    const p = screamProg;
     const isZombie = enemyId === 'zombie_utsm';
+    const isZombieTv = enemyId === 'zombie_utvman';
     ctx.save();
-    ctx.strokeStyle = isZombie ? '#dc2626' : '#eab308';
+    ctx.strokeStyle = isZombieTv ? '#ec4899' : isZombie ? '#dc2626' : '#eab308';
     ctx.globalAlpha = Math.max(0.15, 0.85 * (1 - p * 0.45));
-    ctx.lineWidth = isZombie ? 5.5 : 4.5;
+    ctx.lineWidth = isZombie || isZombieTv ? 5.5 : 4.5;
     ctx.beginPath();
-    ctx.arc(x, y, radius * (0.85 + p * 2.2), 0, Math.PI * 2);
+    ctx.arc(x, y, radius * (0.85 + p * 2.4), 0, Math.PI * 2);
     ctx.stroke();
-    if (isZombie) {
-      ctx.strokeStyle = '#ef4444';
+    if (isZombie || isZombieTv) {
+      ctx.strokeStyle = isZombieTv ? '#f43f5e' : '#ef4444';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(x, y, radius * (0.65 + p * 1.6), 0, Math.PI * 2);
+      ctx.arc(x, y, radius * (0.65 + p * 1.7), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
@@ -4133,10 +5118,12 @@ export const drawDoomFloatingScreen = (
 export const getGt5DetachedArmMuzzleDist = (
   heroRadius: number,
   side: 'left' | 'right',
-  battleMode = false
+  battleMode = false,
+  ownerCharId: 'gt5' | 'siren_titan' = 'gt5'
 ): number => {
-  const spriteKey: SpriteKey = battleMode ? 'gt5_combat' : 'gt5';
-  const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite('gt5');
+  const spriteKey: SpriteKey =
+    ownerCharId === 'siren_titan' ? 'siren_titan' : battleMode ? 'gt5_combat' : 'gt5';
+  const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite(ownerCharId);
   const rig = sprite ? getSpriteRig(sprite, spriteKey) : null;
   const armPart = rig ? (side === 'left' ? rig.backArm : rig.frontArm) : null;
   if (sprite && rig && armPart && armPart.canvas.height > 1) {
@@ -4159,13 +5146,18 @@ export const drawGt5DetachedArmSprite = (
   firing: boolean,
   hitFlash: number,
   heroRadius: number,
-  battleMode = false
+  battleMode = false,
+  ownerCharId: 'gt5' | 'siren_titan' = 'gt5'
 ) => {
   const bobY = Math.sin(time * 5 + (side === 'left' ? 0 : 1.5)) * 3;
-  const spriteKey: SpriteKey = battleMode ? 'gt5_combat' : 'gt5';
-  const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite('gt5');
+  const isSiren = ownerCharId === 'siren_titan';
+  const spriteKey: SpriteKey = isSiren ? 'siren_titan' : battleMode ? 'gt5_combat' : 'gt5';
+  const sprite = getLoadedSprite(spriteKey) ?? getLoadedSprite(ownerCharId);
   const rig = sprite ? getSpriteRig(sprite, spriteKey) : null;
   const armPart = rig ? (side === 'left' ? rig.backArm : rig.frontArm) : null;
+  const glowPrimary = isSiren ? '#22c55e' : '#f59e0b';
+  const glowBright = isSiren ? '#86efac' : '#fde047';
+  const muzzleCore = isSiren ? '#dcfce7' : '#fef08a';
 
   if (sprite && rig && armPart && armPart.canvas.width > 1 && armPart.canvas.height > 1) {
     const { h: targetH } = getSpriteSize(sprite, heroRadius);
@@ -4181,7 +5173,7 @@ export const drawGt5DetachedArmSprite = (
     // Shoulder thruster exhaust behind the arm
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = firing ? '#fde047' : '#f59e0b';
+    ctx.fillStyle = firing ? glowBright : glowPrimary;
     ctx.globalAlpha = 0.55 + Math.sin(time * 28) * 0.15;
     ctx.beginPath();
     ctx.ellipse(0, -armH * 0.46, armW * 0.24, armH * 0.14, 0, 0, Math.PI * 2);
@@ -4196,12 +5188,12 @@ export const drawGt5DetachedArmSprite = (
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const pulse = 1 + Math.sin(time * 34) * 0.15;
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = glowPrimary;
       ctx.globalAlpha = 0.65;
       ctx.beginPath();
       ctx.arc(0, armH * 0.42, armW * 0.36 * pulse, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = muzzleCore;
       ctx.globalAlpha = 0.95;
       ctx.beginPath();
       ctx.arc(0, armH * 0.42, armW * 0.18 * pulse, 0, Math.PI * 2);
@@ -4227,7 +5219,7 @@ export const drawGt5DetachedArmSprite = (
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = firing ? '#fde047' : '#f59e0b';
+  ctx.fillStyle = firing ? glowBright : glowPrimary;
   ctx.globalAlpha = 0.55 + Math.sin(time * 28) * 0.15;
   ctx.beginPath();
   ctx.ellipse(-d * 0.85, 0, d * 0.45, d * 0.24, 0, 0, Math.PI * 2);
@@ -4235,14 +5227,14 @@ export const drawGt5DetachedArmSprite = (
   ctx.restore();
 
   ctx.fillStyle = hitFlash > 0.05 ? '#ffffff' : '#334155';
-  ctx.strokeStyle = firing ? '#fde047' : '#f59e0b';
+  ctx.strokeStyle = firing ? glowBright : glowPrimary;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(-d * 0.7, -d * 0.45, d * 1.4, d * 0.9, 6);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = firing ? '#fef08a' : '#f59e0b';
+  ctx.fillStyle = firing ? muzzleCore : glowPrimary;
   ctx.beginPath();
   ctx.arc(d * 0.55, 0, d * 0.24, 0, Math.PI * 2);
   ctx.fill();
@@ -4690,6 +5682,9 @@ export const drawSandboxDummySprite = (
 
   drawGroundShadow(ctx, x, y, radius);
   ctx.save();
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
   ctx.translate(x, y);
   ctx.rotate(recoil);
   const rig = sprite ? getSpriteRig(sprite, 'sandbox_dummy') : null;
@@ -4700,11 +5695,11 @@ export const drawSandboxDummySprite = (
     const oy = rig.originY;
     ctx.save();
     ctx.scale(scale, scale);
-    if (rig.backArm) drawPart(ctx, rig.backArm, ox, oy, frozen ? 0 : Math.sin(t * 2.4) * 0.08, hitFlash);
     if (rig.backLeg) drawPart(ctx, rig.backLeg, ox, oy, 0.04, hitFlash);
     if (rig.frontLeg) drawPart(ctx, rig.frontLeg, ox, oy, -0.04, hitFlash);
     drawPart(ctx, rig.torso, ox, oy, 0, hitFlash);
     drawPart(ctx, rig.head, ox, oy, frozen ? 0 : Math.sin(t * 2.2) * 0.05, hitFlash);
+    if (rig.backArm) drawPart(ctx, rig.backArm, ox, oy, frozen ? 0 : Math.sin(t * 2.4) * 0.08, hitFlash);
     if (rig.frontArm) drawPart(ctx, rig.frontArm, ox, oy, frozen ? 0 : -Math.sin(t * 2.4) * 0.08, hitFlash);
     ctx.restore();
   } else if (sprite) {
@@ -4760,6 +5755,8 @@ export const drawInfiniteEnemySprite = (
       infectedGt3Phase: enemy.type === 'infected_speakerman' && (enemy.phase ?? 1) >= 2,
       infectedLaserActive: enemy.type === 'infected_speakerman' && !!enemy.laserActive,
       speakerSoundBlastProgress: enemy.screamProgress ?? 0,
+      grayscale: (enemy.grayscaleTimer ?? 0) > 0,
+      blackClone: Boolean(enemy.blackClone),
     });
     return;
   }
@@ -4768,7 +5765,7 @@ export const drawInfiniteEnemySprite = (
   if (enemy.type === 'skibidi_human' || enemy.type === 'giant_skibidi') spriteKey = 'inf_skibidi_human';
   else if (enemy.type === 'large_rocket') spriteKey = 'inf_large_rocket';
   else if (enemy.type === 'triple_skibidi') spriteKey = 'inf_triple_skibidi';
-  else if (enemy.type === 'g_t_1') spriteKey = 'gman4_old';
+  else if (enemy.type === 'g_t_1') spriteKey = 'inf_skibidi_human';
   else if (enemy.type === 'g_t_3') spriteKey = 'inf_gt3';
 
   const sprite = getLoadedSprite(spriteKey);
@@ -4786,16 +5783,23 @@ export const drawInfiniteEnemySprite = (
     isDashing: enemy.isCharging,
     chargeTelegraph: ramWindupRatio,
     laserWindup: laserWindupRatio,
-    oldGt4Model: enemy.type === 'g_t_1',
+    oldGt4Model: false,
     detainerRedEyeLaserActive: isEyeBeam && !!enemy.laserActive,
     infectedGt3Phase: isArmPodBeam,
     infectedLaserActive: isArmPodBeam && !!enemy.laserActive,
     speakerSoundBlastProgress: enemy.screamProgress ?? 0,
+    grayscale: (enemy.grayscaleTimer ?? 0) > 0,
+    blackClone: Boolean(enemy.blackClone),
   };
   const pose = solvePose(enemy.y, enemy.radius, waveOpts, true);
 
   drawGroundShadow(ctx, enemy.x, enemy.y, enemy.radius);
   ctx.save();
+  if (waveOpts.blackClone) {
+    ctx.filter = 'brightness(0.14) contrast(1.45)';
+  } else if (waveOpts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
   ctx.translate(enemy.x, pose.drawY);
   ctx.scale(pose.dir, 1);
   ctx.rotate(pose.bodyTilt);
@@ -4836,18 +5840,6 @@ export const drawInfiniteEnemySprite = (
         pose.headScale
       );
     } else {
-      if (rig.backArm) {
-        drawPart(
-          ctx,
-          rig.backArm,
-          ox,
-          oy,
-          pose.backArmAngle,
-          hitFlash,
-          pose.torsoOffsetX * 0.35 * bodyUnit,
-          (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
-        );
-      }
       drawHumanoidLegs(ctx, rig, pose, hitFlash, true);
       drawPart(
         ctx,
@@ -4873,6 +5865,18 @@ export const drawInfiniteEnemySprite = (
         pose.headScale,
         pose.headScale
       );
+      if (rig.backArm) {
+        drawPart(
+          ctx,
+          rig.backArm,
+          ox,
+          oy,
+          pose.backArmAngle,
+          hitFlash,
+          pose.torsoOffsetX * 0.35 * bodyUnit,
+          (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
+        );
+      }
       if (rig.frontArm) {
         drawPart(
           ctx,
@@ -4936,6 +5940,24 @@ export const drawPreviewSprite = (
       titanBattleMode: false,
       gtX18MechMode,
     });
+  } else if (id === 'astro_trio') {
+    // Show all 3 Astro Trio bosses together in a crisp triangle formation
+    drawAstroSubUnitSprite(ctx, 'astro_obliterator', cx - w * 0.24, cy - h * 0.08, r * 0.62, {
+      angle: Math.PI,
+      time,
+      isMoving: false,
+    });
+    drawAstroSubUnitSprite(ctx, 'astro_destructor', cx + w * 0.24, cy - h * 0.08, r * 0.58, {
+      angle: Math.PI,
+      time,
+      isMoving: false,
+      astroLevitating: true,
+    });
+    drawAstroSubUnitSprite(ctx, 'astro_impactor', cx, cy + h * 0.14, r * 0.62, {
+      angle: Math.PI,
+      time,
+      isMoving: false,
+    });
   } else {
     drawEnemySprite(ctx, id as EnemyId, cx, cy, r, {
       angle: Math.PI,
@@ -4956,15 +5978,32 @@ export const drawLobbyDiorama = (
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  const g = ctx.createRadialGradient(w * 0.5, h * 0.42, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-  g.addColorStop(0, '#0f172a');
-  g.addColorStop(1, '#020617');
-  ctx.fillStyle = g;
+
+  const bg = ctx.createLinearGradient(0, 0, w, 0);
+  bg.addColorStop(0, '#04120c');
+  bg.addColorStop(0.42, '#070f1e');
+  bg.addColorStop(1, '#190814');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(45, 212, 191, 0.14)';
+  // Emerald aura behind G-T X18 (left) vs Zombie crimson/pink aura (right)
+  const leftGlow = ctx.createRadialGradient(w * 0.24, h * 0.56, 8, w * 0.24, h * 0.56, Math.max(w * 0.28, h * 0.9));
+  leftGlow.addColorStop(0, 'rgba(34, 197, 94, 0.24)');
+  leftGlow.addColorStop(1, 'rgba(34, 197, 94, 0)');
+  ctx.fillStyle = leftGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  const rightGlow = ctx.createRadialGradient(w * 0.74, h * 0.54, 10, w * 0.74, h * 0.54, Math.max(w * 0.32, h));
+  rightGlow.addColorStop(0, 'rgba(236, 72, 153, 0.22)');
+  rightGlow.addColorStop(0.55, 'rgba(220, 38, 38, 0.14)');
+  rightGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+  ctx.fillStyle = rightGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle tactical grid
+  ctx.strokeStyle = 'rgba(45, 212, 191, 0.09)';
   ctx.lineWidth = 1;
-  const step = Math.max(24, Math.round(w / 14));
+  const step = Math.max(24, Math.round(w / 18));
   for (let gx = 0; gx < w; gx += step) {
     ctx.beginPath();
     ctx.moveTo(gx, 0);
@@ -4978,18 +6017,67 @@ export const drawLobbyDiorama = (
     ctx.stroke();
   }
 
-  const r = Math.min(w, h) * 0.17;
-  drawHeroSprite(ctx, 'titan', w * 0.28, h * 0.58, r, {
+  // Ground line & floating energy motes between the two sides
+  const groundY = h * 0.88;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(w, groundY);
+  ctx.stroke();
+
+  for (let i = 0; i < 12; i++) {
+    const isLeft = i % 2 === 0;
+    const p = (time * (0.28 + (i % 3) * 0.08) + i * 0.23) % 1;
+    const mx = isLeft ? w * (0.1 + ((i * 0.07 + p * 0.18) % 0.36)) : w * (0.54 + ((i * 0.09 + p * 0.2) % 0.38));
+    const my = h * (0.86 - p * 0.68);
+    ctx.fillStyle = isLeft ? 'rgba(74, 222, 128, 0.42)' : i % 4 === 1 ? 'rgba(244, 114, 182, 0.44)' : 'rgba(248, 113, 113, 0.42)';
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.5 + (i % 2), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const r = Math.max(24, Math.min(w * 0.085, h * 0.29));
+  const x18Y = h * 0.55 + Math.sin(time * 2.3) * 2.5;
+  const utsmY = h * 0.56 + Math.sin(time * 2.5 + 1.1) * 2.2;
+  const utvY = h * 0.53 + Math.sin(time * 2.0 + 2.2) * 2.5;
+
+  // Left: G-T X18 standing in combat readiness facing right
+  drawHeroSprite(ctx, 'gt_x18', w * 0.22, x18Y, r * 0.96, {
     angle: 0,
     time,
-    walkPhase: time * 4,
-    isMoving: true,
+    walkPhase: time * 2.4,
+    isMoving: false,
+    castAnim: 0.35 + Math.sin(time * 2.6) * 0.15,
     articulatedKnees,
   });
-  drawEnemySprite(ctx, 'gman4', w * 0.72, h * 0.56, r * 1.12, {
+
+  // Center clash spark line
+  const clashPulse = 0.25 + 0.2 * Math.sin(time * 4.5);
+  const clashGrad = ctx.createRadialGradient(w * 0.44, h * 0.54, 2, w * 0.44, h * 0.54, r * 1.1);
+  clashGrad.addColorStop(0, `rgba(248, 250, 252, ${clashPulse * 0.45})`);
+  clashGrad.addColorStop(1, 'rgba(248, 250, 252, 0)');
+  ctx.fillStyle = clashGrad;
+  ctx.beginPath();
+  ctx.arc(w * 0.44, h * 0.54, r * 1.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Right (back): Phase 2 Zombie Upgrade Titan TV Man with articulated long arms
+  drawEnemySprite(ctx, 'zombie_utvman', w * 0.81, utvY, r * 1.14, {
     angle: Math.PI,
     time,
+    walkPhase: time * 2.0,
     isMoving: false,
+    zombieUtvmanPhase2: true,
+    articulatedKnees,
+  });
+
+  // Right (front-left of pair): Zombie Upgrade Titan Speaker Man facing G-T X18
+  drawEnemySprite(ctx, 'zombie_utsm', w * 0.62, utsmY, r * 1.04, {
+    angle: Math.PI,
+    time,
+    walkPhase: time * 2.5,
+    isMoving: false,
+    articulatedKnees,
   });
 };
 
@@ -5062,6 +6150,12 @@ export const getHeroCoreWorldPos = (
     gx.pose.drawY += y;
     return toWorldFromGtX18(x, gx.pose, gx.core);
   }
+  if (charId === 'speaker_carrier') {
+    return { x, y };
+  }
+  if (charId === 'magnet_titan') {
+    return getMagnetTitanEmitterPositions(x, y, r, opts).core;
+  }
   const pose = solvePose(y, r, opts, false);
   const anchors = getRigAnchorContext(getHeroSpriteKey(charId, opts), r, pose);
   return toWorldFromPose(x, pose, anchors.torsoPt(0.04, -0.40));
@@ -5100,6 +6194,10 @@ export const getHeroHandWorldPositions = (
       toWorldFromGtX18(x, gx.pose, gx.backHand),
       toWorldFromGtX18(x, gx.pose, gx.frontHand),
     ];
+  }
+  if (charId === 'speaker_carrier') {
+    const blasters = getSpeakerCarrierBlasterOrigins(x, y, radius, opts);
+    return [blasters[0], blasters[1]];
   }
 
   const pose = solvePose(y, r, opts, false);
@@ -5514,7 +6612,7 @@ export const getInfiniteEnemyEmitterOrigins = (
   if (type === 'skibidi_human' || type === 'giant_skibidi') spriteKey = 'inf_skibidi_human';
   else if (type === 'large_rocket') spriteKey = 'inf_large_rocket';
   else if (type === 'triple_skibidi') spriteKey = 'inf_triple_skibidi';
-  else if (type === 'g_t_1') spriteKey = 'gman4_old';
+  else if (type === 'g_t_1') spriteKey = 'inf_skibidi_human';
   else if (type === 'g_t_3') spriteKey = 'inf_gt3';
   else if (type === 'skull') spriteKey = 'skull';
   else if (type === 'infected_speakerman') spriteKey = opts.infectedGt3Phase ? 'inf_gt3' : 'infected_speakerman';
@@ -5531,8 +6629,8 @@ export const getInfiniteEnemyEmitterOrigins = (
   const eyes =
     type === 'g_t_1'
       ? [
-          toWorldFromPose(x, pose, anchors.headPt(0.18, -0.58)),
-          toWorldFromPose(x, pose, anchors.headPt(0.34, -0.56)),
+          toWorldFromPose(x, pose, anchors.headPt(-0.02, -0.44)),
+          toWorldFromPose(x, pose, anchors.headPt(0.22, -0.44)),
         ]
       : [toWorldFromPose(x, pose, anchors.headPt(0.20, -0.86))];
 
@@ -5566,3 +6664,573 @@ export const getInfiniteEnemyEmitterOrigins = (
   };
 };
 
+export const getSpeakerCarrierBlasterOrigins = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): Array<{ x: number; y: number }> => {
+  const r = radius * (opts.scaleMultiplier ?? 1);
+  const sprite = getLoadedSprite('speaker_carrier');
+  const aspect = sprite ? (sprite.width / Math.max(1, sprite.height)) : 2.2;
+  const h = r * 2.52;
+  const w = h * aspect;
+  const dir = Math.cos(opts.angle ?? 0) < -0.15 ? -1 : 1;
+  const localOffsets = [
+    { lx: -w * 0.36, ly: h * 0.41 },
+    { lx: w * 0.36, ly: h * 0.41 },
+    { lx: -w * 0.16, ly: h * 0.41 },
+    { lx: w * 0.16, ly: h * 0.41 },
+    { lx: -w * 0.26, ly: h * 0.41 },
+    { lx: w * 0.26, ly: h * 0.41 },
+  ];
+  return localOffsets.map((lo) => ({
+    x: x + lo.lx * dir,
+    y: y + lo.ly,
+  }));
+};
+
+function renderSpeakerCarrierStatic(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  opts: SpriteRenderOptions
+): void {
+  const sprite = getLoadedSprite('speaker_carrier');
+  const hitFlash = (opts.hitFlash ?? 0) > 0.05;
+  const alpha = opts.alphaOverride ?? 1;
+  const dir = Math.cos(opts.angle ?? 0) < -0.15 ? -1 : 1;
+
+  drawGroundShadow(ctx, x, y + r * 0.14, r * 1.15);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+
+  if ((opts.shieldRatio ?? 0) > 0.01) {
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.18, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir, 1);
+
+  if (sprite) {
+    const { w, h } = getSpriteSize(sprite, r);
+    const img = hitFlash ? sprite.flashCanvas : sprite.canvas;
+    ctx.drawImage(img, -w / 2, -h * 0.54, w, h);
+  } else {
+    // Static dark-crimson Speaker Carrier warship hull (zero animation)
+    ctx.fillStyle = hitFlash ? '#ffffff' : '#18181b';
+    ctx.strokeStyle = hitFlash ? '#ffffff' : '#dc2626';
+    ctx.lineWidth = Math.max(2, r * 0.06);
+
+    // Side wings / pods carrying 4 side blasters
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.05, -r * 0.36);
+    ctx.lineTo(-r * 0.5, -r * 0.58);
+    ctx.lineTo(r * 0.5, -r * 0.58);
+    ctx.lineTo(r * 1.05, -r * 0.36);
+    ctx.lineTo(r * 1.1, r * 0.28);
+    ctx.lineTo(r * 0.55, r * 0.56);
+    ctx.lineTo(-r * 0.55, r * 0.56);
+    ctx.lineTo(-r * 1.1, r * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner speaker chassis
+    ctx.fillStyle = hitFlash ? '#ffffff' : '#27272a';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.52, -r * 0.68, r * 1.04, r * 1.18, r * 0.14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top dome / bridge
+    ctx.fillStyle = hitFlash ? '#ffffff' : '#09090b';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.34, -r * 0.9, r * 0.68, r * 0.34, r * 0.1);
+    ctx.fill();
+    ctx.strokeStyle = '#ef4444';
+    ctx.stroke();
+
+    // Central crimson speaker cone
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.08, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = Math.max(2, r * 0.05);
+    ctx.stroke();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.08, r * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spriteObj = sprite || ({ width: 440, height: 200 } as any);
+    const { w, h } = getSpriteSize(spriteObj, r);
+    const mounts = [
+      { bx: -w * 0.38, by: h * 0.41 },
+      { bx: w * 0.38, by: h * 0.41 },
+      { bx: -w * 0.12, by: h * 0.41 },
+      { bx: w * 0.12, by: h * 0.41 },
+    ];
+    for (const m of mounts) {
+      ctx.fillStyle = hitFlash ? '#ffffff' : '#111827';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = Math.max(1.8, r * 0.045);
+      ctx.beginPath();
+      ctx.roundRect(m.bx - r * 0.15, m.by - r * 0.12, r * 0.3, r * 0.24, r * 0.06);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = opts.speakerCarrierLaserActive ? '#fca5a5' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(m.bx, m.by, r * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+
+  if (opts.speakerCarrierLaserActive) {
+    const origins = getSpeakerCarrierBlasterOrigins(x, y, r, {
+      scaleMultiplier: 1,
+      angle: opts.angle,
+    });
+    ctx.save();
+    for (const o of origins) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.72)';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fee2e2';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, r * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+export const getBabyJuggernautShoulderPositions = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): [{ x: number; y: number }, { x: number; y: number }] => {
+  const sprite = getLoadedSprite('baby_astro_juggernaut');
+  const pose = solvePose(y, radius, opts, true);
+  const { w, h } = sprite
+    ? getSpriteSize(sprite, radius)
+    : { w: radius * 2.02, h: radius * 2.52 };
+  const topY = pose.drawY - h * 0.56;
+  const leftLocalX = (0.213 - 0.5) * w;
+  const rightLocalX = (0.768 - 0.5) * w;
+  const cannonY = topY + 0.291 * h;
+  const dir = pose.dir;
+  const left = { x: x + leftLocalX * dir, y: cannonY };
+  const right = { x: x + rightLocalX * dir, y: cannonY };
+  return [left, right];
+};
+
+export const getAstroCarrierEmitterPositions = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): {
+  leftEye: { x: number; y: number };
+  rightEye: { x: number; y: number };
+  core: { x: number; y: number };
+  leftHand: { x: number; y: number };
+  rightHand: { x: number; y: number };
+} => {
+  const sprite = getLoadedSprite('astro_carrier');
+  const pose = solvePose(y, radius, opts, true);
+  const { w, h } = sprite
+    ? getSpriteSize(sprite, radius)
+    : { w: radius * 1.7, h: radius * 2.52 };
+  const topY = pose.drawY - h * 0.56;
+  const dir = pose.dir;
+  const mapPt = (pt: { nx: number; ny: number }) => ({
+    x: x + (pt.nx - 0.5) * w * dir,
+    y: topY + pt.ny * h,
+  });
+  return {
+    leftEye: mapPt(ASTRO_CARRIER_EMITTERS.leftEye),
+    rightEye: mapPt(ASTRO_CARRIER_EMITTERS.rightEye),
+    core: mapPt(ASTRO_CARRIER_EMITTERS.core),
+    leftHand: mapPt(ASTRO_CARRIER_EMITTERS.leftHand),
+    rightHand: mapPt(ASTRO_CARRIER_EMITTERS.rightHand),
+  };
+};
+
+export const getAstroSubUnitEmitterPositions = (
+  kind: AstroTrioMemberKind,
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): {
+  blasters: Array<{ x: number; y: number }>;
+  lasers: Array<{ x: number; y: number }>;
+  handBlaster?: { x: number; y: number };
+} => {
+  const sprite = getLoadedSprite(kind);
+  const t = opts.time ?? 0;
+  const isDestructor = kind === 'astro_destructor' || !!opts.astroLevitating;
+  const hoverY = isDestructor ? Math.sin(t * 4.2) * 8 - 10 : 0;
+  const pose = solvePose(y + hoverY, radius, opts, true);
+  const { w, h } = sprite
+    ? getSpriteSize(sprite, radius)
+    : { w: radius * 1.65, h: radius * 2.25 };
+  const topY = pose.drawY - h * 0.56;
+  const dir = pose.dir;
+  const mapPt = (pt: { nx: number; ny: number }) => ({
+    x: x + (pt.nx - 0.5) * w * dir,
+    y: topY + pt.ny * h,
+  });
+  if (kind === 'astro_obliterator') {
+    return {
+      blasters: ASTRO_OBLITERATOR_BLASTERS.map(mapPt),
+      lasers: [],
+    };
+  }
+  if (kind === 'astro_impactor') {
+    const hb = mapPt(ASTRO_IMPACTOR_EMITTERS.handBlaster);
+    return {
+      blasters: [hb],
+      lasers: [
+        mapPt(ASTRO_IMPACTOR_EMITTERS.shoulderLeft),
+        mapPt(ASTRO_IMPACTOR_EMITTERS.shoulderRight),
+      ],
+      handBlaster: hb,
+    };
+  }
+  return {
+    blasters: ASTRO_DESTRUCTOR_EMITTERS.blasters.map(mapPt),
+    lasers: [
+      mapPt(ASTRO_DESTRUCTOR_EMITTERS.wristLeft),
+      mapPt(ASTRO_DESTRUCTOR_EMITTERS.wristRight),
+    ],
+  };
+};
+
+export const drawAstroSubUnitSprite = (
+  ctx: CanvasRenderingContext2D,
+  kind: AstroTrioMemberKind,
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+) => {
+  const sprite = getLoadedSprite(kind);
+  const t = opts.time ?? 0;
+  const hitFlash = (opts.hitFlash ?? 0) > 0.05;
+  const alpha = (opts.teleportAlpha ?? 1) * (opts.alphaOverride ?? 1);
+  if (alpha <= 0.01) return;
+
+  const isDestructor = kind === 'astro_destructor' || !!opts.astroLevitating;
+  const hoverOffset = isDestructor ? Math.sin(t * 4.2) * 8 - 10 : 0;
+  const rushGlow = opts.astroRushGlow ?? 0;
+  const isChargingRush = rushGlow > 0.05;
+
+  // Destructor hovers smoothly; Obliterator and Impactor walk with full humanoid legs
+  const poseOpts: SpriteRenderOptions = {
+    ...opts,
+    isMoving: isDestructor ? false : opts.isMoving,
+    walkPhase: isDestructor ? 0 : opts.walkPhase,
+  };
+  const pose = solvePose(y + hoverOffset, radius, poseOpts, true);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (opts.grayscale) {
+    ctx.filter = 'grayscale(100%) contrast(1.06)';
+  }
+
+  // Ground shadow
+  drawGroundShadow(ctx, x, y + (isDestructor ? 10 : 0), isDestructor ? radius * 0.95 : radius);
+
+  // Destructor Levitation Thrusters: glowing orange ring + dual roaring plasma jet exhaust streams under boots
+  if (isDestructor) {
+    const pulse = 0.75 + Math.sin(t * 14) * 0.22;
+    const isRamming = (opts.attackSwing ?? 0) > 0.2;
+    const jetLen = radius * (isRamming ? 1.45 : 0.45) * pulse;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Thruster ring on ground/air
+    ctx.strokeStyle = `rgba(249, 115, 22, ${0.62 * pulse})`;
+    ctx.lineWidth = Math.max(2.5, radius * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(x, y + radius * 0.44, radius * 0.65 * (0.95 + Math.sin(t * 9) * 0.06), radius * 0.22, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const grad = ctx.createRadialGradient(x, y + radius * 0.42, 2, x, y + radius * 0.42, radius * 0.62);
+    grad.addColorStop(0, `rgba(254, 215, 170, ${0.5 * pulse})`);
+    grad.addColorStop(0.5, `rgba(249, 115, 22, ${0.3 * pulse})`);
+    grad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(x, y + radius * 0.42, radius * 0.62, radius * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dual plasma flame exhaust streams directly under the two boot thrusters
+    const bootL = x - radius * 0.22 * pose.dir;
+    const bootR = x + radius * 0.22 * pose.dir;
+    const bootY = y + hoverOffset + radius * 0.52;
+
+    for (const bx of [bootL, bootR]) {
+      const flameGrad = ctx.createLinearGradient(bx, bootY, bx, bootY + jetLen);
+      flameGrad.addColorStop(0, '#ffffff');
+      flameGrad.addColorStop(0.2, '#fef08a');
+      flameGrad.addColorStop(0.55, '#f97316');
+      flameGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(bx - radius * 0.1, bootY);
+      ctx.lineTo(bx + radius * 0.1, bootY);
+      ctx.lineTo(bx, bootY + jetLen);
+      ctx.closePath();
+      ctx.fill();
+
+      // Core white heat line
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, radius * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(bx, bootY);
+      ctx.lineTo(bx, bootY + jetLen * 0.6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Obliterator Rush glowing aura
+  if (rushGlow > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const auraR = radius * (1.35 + rushGlow * 0.55 + Math.sin(t * 18) * 0.08);
+    const rg = ctx.createRadialGradient(x, pose.drawY, radius * 0.25, x, pose.drawY, auraR);
+    rg.addColorStop(0, `rgba(255, 237, 213, ${0.62 * rushGlow})`);
+    rg.addColorStop(0.45, `rgba(249, 115, 22, ${0.5 * rushGlow})`);
+    rg.addColorStop(0.85, `rgba(234, 88, 12, ${0.2 * rushGlow})`);
+    rg.addColorStop(1, 'rgba(234, 88, 12, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(x, pose.drawY, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crackling energy ring
+    ctx.strokeStyle = `rgba(251, 146, 60, ${0.85 * rushGlow})`;
+    ctx.lineWidth = Math.max(3, radius * 0.09);
+    ctx.beginPath();
+    ctx.arc(x, pose.drawY, auraR * 0.88, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const rig = sprite ? getSpriteRig(sprite, kind) : null;
+  const { w, h } = sprite
+    ? getSpriteSize(sprite, radius)
+    : { w: radius * 1.65, h: radius * 2.25 };
+
+  if (sprite && rig && rig.head && rig.torso) {
+    const scale = h / Math.max(1, rig.baseH);
+    const ox = rig.originX;
+    const oy = rig.originY;
+    const bodyUnit = rig.baseH / 120;
+
+    const rushTilt = isChargingRush ? 0.38 : 0;
+    const ramTilt = isDestructor && (opts.attackSwing ?? 0) > 0.2 ? 0.36 : 0;
+    const leapTilt = opts.astroLeapTilt ?? 0;
+    const totalTilt = pose.bodyTilt + (opts.bodyTilt ?? 0) + rushTilt + ramTilt + leapTilt;
+
+    ctx.save();
+    ctx.translate(x, pose.drawY);
+    ctx.scale(pose.dir, 1);
+    ctx.rotate(totalTilt);
+    ctx.scale(scale, scale);
+
+    // 1. LEGS: For Destructor, stabilized hovering legs; for Obliterator & Impactor, FULL ARTICULATED WALKING LEGS
+    if (isDestructor) {
+      const legSway = Math.sin(t * 3.2) * 0.038;
+      const hoverLegPose = {
+        ...pose,
+        backHipAngle: legSway,
+        frontHipAngle: -legSway,
+        backKneeAngle: 0.08,
+        frontKneeAngle: 0.08,
+        backLegOffsetY: 0,
+        frontLegOffsetY: 0,
+      };
+      drawHumanoidLegs(ctx, rig, hoverLegPose, hitFlash, true);
+    } else {
+      drawHumanoidLegs(ctx, rig, pose, hitFlash, true);
+    }
+
+    // 2. TORSO
+    drawPart(
+      ctx,
+      rig.torso,
+      ox,
+      oy,
+      0,
+      hitFlash,
+      pose.torsoOffsetX * bodyUnit,
+      pose.torsoOffsetY * bodyUnit,
+      pose.torsoScaleX,
+      1
+    );
+
+    // 3. HEAD
+    drawPart(
+      ctx,
+      rig.head,
+      ox,
+      oy,
+      pose.headTilt,
+      hitFlash,
+      pose.torsoOffsetX * 0.65 * bodyUnit,
+      (pose.torsoOffsetY + pose.headBobY) * bodyUnit,
+      pose.headScale,
+      pose.headScale
+    );
+
+    // 4. ARMS: Always drawn on the TOPMOST layer as required
+    // Back Arm (left shoulder/blasters)
+    if (rig.backArm) {
+      const blasterRecoil = (opts.astroBlasterFlash ?? 0) * -0.22;
+      drawPart(
+        ctx,
+        rig.backArm,
+        ox,
+        oy,
+        pose.backArmAngle + blasterRecoil,
+        hitFlash,
+        pose.torsoOffsetX * 0.35 * bodyUnit,
+        (pose.torsoOffsetY + pose.backArmOffsetY) * bodyUnit
+      );
+    }
+
+    // Front Arm (right shoulder/blasters)
+    if (rig.frontArm) {
+      const blasterRecoil = (opts.astroBlasterFlash ?? 0) * -0.22;
+      ctx.save();
+      ctx.translate(
+        rig.frontArm.pivotX - ox + pose.torsoOffsetX * 0.6 * bodyUnit,
+        rig.frontArm.pivotY - oy + (pose.torsoOffsetY + pose.frontArmOffsetY) * bodyUnit
+      );
+      ctx.rotate(pose.frontArmAngle + blasterRecoil);
+      ctx.drawImage(
+        hitFlash ? rig.frontArm.flashCanvas : rig.frontArm.canvas,
+        -rig.frontArm.localPivotX,
+        -rig.frontArm.localPivotY
+      );
+      ctx.restore();
+    }
+
+    ctx.restore();
+  } else if (sprite) {
+    // Fallback: whole sprite
+    const img = hitFlash ? sprite.flashCanvas : sprite.canvas;
+    const drawYTop = -h * 0.56;
+    ctx.save();
+    ctx.translate(x, pose.drawY);
+    ctx.scale(pose.dir, 1);
+    ctx.rotate(pose.bodyTilt);
+    ctx.drawImage(img, -w * 0.5, drawYTop, w, h);
+    ctx.restore();
+  }
+
+  // Weapon muzzle flashes & active laser glow
+  const blasterFlash = opts.astroBlasterFlash ?? 0;
+  const laserActive = !!opts.astroLaserActive;
+  if (blasterFlash > 0.05 || laserActive) {
+    const emitters =
+      kind === 'astro_obliterator'
+        ? { blasters: ASTRO_OBLITERATOR_BLASTERS, lasers: [] as const }
+        : kind === 'astro_impactor'
+          ? {
+              blasters: [ASTRO_IMPACTOR_EMITTERS.handBlaster],
+              lasers: [ASTRO_IMPACTOR_EMITTERS.shoulderLeft, ASTRO_IMPACTOR_EMITTERS.shoulderRight],
+            }
+          : {
+              blasters: ASTRO_DESTRUCTOR_EMITTERS.blasters,
+              lasers: [ASTRO_DESTRUCTOR_EMITTERS.wristLeft, ASTRO_DESTRUCTOR_EMITTERS.wristRight],
+            };
+    const drawYTop = pose.drawY - h * 0.56;
+    const pulse = 1 + Math.sin(t * 26) * 0.16;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (blasterFlash > 0.05) {
+      for (const pt of emitters.blasters) {
+        const lx = x + (pt.nx - 0.5) * w * pose.dir;
+        const ly = drawYTop + pt.ny * h;
+        ctx.fillStyle = '#fb923c';
+        ctx.globalAlpha = 0.9 * blasterFlash;
+        ctx.beginPath();
+        ctx.arc(lx, ly, radius * 0.22 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(lx, ly, radius * 0.1 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (laserActive) {
+      for (const pt of emitters.lasers) {
+        const lx = x + (pt.nx - 0.5) * w * pose.dir;
+        const ly = drawYTop + pt.ny * h;
+        ctx.fillStyle = '#f97316';
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(lx, ly, radius * 0.2 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(lx, ly, radius * 0.09 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+};
+
+export const getMagnetTitanEmitterPositions = (
+  x: number,
+  y: number,
+  radius: number,
+  opts: SpriteRenderOptions
+): { core: { x: number; y: number }; blaster: { x: number; y: number } } => {
+  const sprite = getLoadedSprite('magnet_titan');
+  const pose = solvePose(y, radius, opts, false);
+  const { w, h } = sprite
+    ? getSpriteSize(sprite, radius)
+    : { w: radius * 1.65, h: radius * 2.25 };
+  const topY = pose.drawY - h * 0.56;
+  const dir = pose.dir;
+  const mapPt = (pt: { nx: number; ny: number }) => ({
+    x: x + (pt.nx - 0.5) * w * dir,
+    y: topY + pt.ny * h,
+  });
+  return {
+    core: mapPt(MAGNET_TITAN_EMITTERS.core),
+    blaster: mapPt(MAGNET_TITAN_EMITTERS.blaster),
+  };
+};

@@ -51,7 +51,17 @@ export type SpriteKey =
   | 'astro_speakerman_spear'
   | 'astro_speakerman_coil'
   | 'astro_speakerman_speakers'
-  | 'gt_x18_mech';
+  | 'gt_x18_mech'
+  | 'zombie_utvman_phase2'
+  | 'diego_tail'
+  | 'speaker_carrier'
+  | 'baby_astro_juggernaut'
+  | 'baby_astro_juggernaut_tail'
+  | 'astro_carrier'
+  | 'astro_obliterator'
+  | 'astro_impactor'
+  | 'astro_destructor'
+  | 'armored_speakerman_axe';
 
 const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   videotaper: './assets/aistudio/IMG_20261201_213351_489_6f940939.jpg',
@@ -106,6 +116,21 @@ const SPRITE_URLS: Partial<Record<SpriteKey, string>> = {
   astro_speakerman_speakers: './assets/aistudio/____________317_20261212010122_c84dc400.png',
   gt_x18: './assets/aistudio/____________355_20261214112617_fcd71050.png',
   gt_x18_mech: './assets/aistudio/____________342_20261214112523_ca1141ce.png',
+  zombie_utvman: './assets/aistudio/____________358_20261215123930_951897a9.png',
+  zombie_utvman_phase2: './assets/aistudio/____________358_20261215124655_1e7a41c1.png',
+  siren_titan: './assets/aistudio/____________308_20261216105605_5ed350b6.png',
+  diego: './assets/aistudio/____________364_20261217154921_81f33342.png',
+  diego_tail: './assets/aistudio/____________364_20261217155021_d6da05ae.png',
+  speaker_carrier: './assets/aistudio/____________368_20261218144601_46ecefa3.png',
+  baby_astro_juggernaut: './assets/aistudio/____________366_20261219010537_6665f24b.png',
+  baby_astro_juggernaut_tail: './assets/aistudio/____________366_20261219010259_09548a3f.png',
+  astro_carrier: './assets/aistudio/____________313_20261219020254_3ca24fd2.png',
+  astro_obliterator: './assets/aistudio/____________372_20261219024749_241fa298.png',
+  astro_impactor: './assets/aistudio/____________372_20261219025015_2758248a.png',
+  astro_destructor: './assets/aistudio/____________372_20261219024721_bacb9405.png',
+  magnet_titan: './assets/aistudio/____________373_20261219124530_b98f7486.png',
+  armored_speakerman: './assets/aistudio/____________374_20261219145930_7c3f1626.png',
+  armored_speakerman_axe: './assets/aistudio/____________374_20261219150140_311f440d.png',
 };
 
 const BLACK_BG_KEYS = new Set<SpriteKey>([

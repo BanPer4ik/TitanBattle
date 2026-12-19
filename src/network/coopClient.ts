@@ -59,6 +59,11 @@ const VALID_CHARACTER_IDS = new Set<CharacterId>([
   'jeffrey',
   'astro_speakerman',
   'gt_x18',
+  'siren_titan',
+  'diego',
+  'speaker_carrier',
+  'magnet_titan',
+  'armored_speakerman',
 ]);
 
 const VALID_BOSS_IDS = new Set<EnemyId>([
@@ -71,6 +76,10 @@ const VALID_BOSS_IDS = new Set<EnemyId>([
   'astrojuggernaut',
   'astroduchess',
   'watchman',
+  'zombie_utsm',
+  'zombie_utvman',
+  'astro_carrier',
+  'astro_trio',
 ]);
 
 const P2P_ICE_SERVERS: RTCIceServer[] = [

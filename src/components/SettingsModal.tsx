@@ -9,6 +9,7 @@ interface SettingsModalProps {
   articulatedKnees: boolean;
   oldGt4Model: boolean;
   showFps: boolean;
+  hideFloatingText: boolean;
   maxFps: number;
   autoAim: boolean;
   clockmanSkipFar: boolean;
@@ -29,12 +30,16 @@ interface SettingsModalProps {
   onToggleArticulatedKnees: () => void;
   onToggleOldGt4Model: () => void;
   onToggleShowFps: () => void;
+  onToggleHideFloatingText: () => void;
   onChangeMaxFps: (fps: number) => void;
   onToggleAutoAim: () => void;
   onToggleClockmanSkipFar: () => void;
   onSaveNickname: (nickname: string) => void;
   onImportProgressCode: (code: string) => Promise<boolean>;
   onUnlockAllWithCode: (code: string) => Promise<boolean>;
+  onRedeemPromoCharCode?: (
+    code: string
+  ) => Promise<{ ok: boolean; charName?: string; alreadyUnlocked?: boolean }>;
   onManualSaveAll: () => Promise<SaveAllCloudsResult | null>;
   onGoogleSignIn: () => Promise<{ ok: boolean; error?: string }>;
   onGoogleSignOut: () => Promise<void>;
@@ -79,6 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   articulatedKnees,
   oldGt4Model,
   showFps,
+  hideFloatingText,
   maxFps,
   autoAim,
   clockmanSkipFar,
@@ -99,12 +105,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleArticulatedKnees,
   onToggleOldGt4Model,
   onToggleShowFps,
+  onToggleHideFloatingText,
   onChangeMaxFps,
   onToggleAutoAim,
   onToggleClockmanSkipFar,
   onSaveNickname,
   onImportProgressCode,
   onUnlockAllWithCode,
+  onRedeemPromoCharCode,
   onManualSaveAll,
   onGoogleSignIn,
   onGoogleSignOut,
@@ -136,6 +144,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [rawJsonInput, setRawJsonInput] = useState('');
   const [rawJsonMsg, setRawJsonMsg] = useState<string | null>(null);
   const [rawJsonBusy, setRawJsonBusy] = useState(false);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [promoCodeMsg, setPromoCodeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [promoCodeBusy, setPromoCodeBusy] = useState(false);
 
   useEffect(() => {
     setNickInput(currentNickname);
@@ -153,6 +164,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setRawJsonOpen(false);
     setRawJsonInput('');
     setRawJsonMsg(null);
+    setPromoCodeInput('');
+    setPromoCodeMsg(null);
   }, [currentNickname, isOpen]);
 
   if (!isOpen) return null;
@@ -197,6 +210,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setImportCode('');
     }
     setTimeout(() => setImportStatus('idle'), 3000);
+  };
+
+  const handleApplyPromoCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = promoCodeInput.trim();
+    if (!cleaned || !onRedeemPromoCharCode || promoCodeBusy) return;
+    setPromoCodeBusy(true);
+    setPromoCodeMsg(null);
+    try {
+      const res = await onRedeemPromoCharCode(cleaned);
+      if (res.ok) {
+        if (res.alreadyUnlocked) {
+          setPromoCodeMsg({
+            ok: true,
+            text: `• Персонаж ${res.charName ?? ''} уже открыт и доступен в магазине!`,
+          });
+        } else {
+          setPromoCodeMsg({
+            ok: true,
+            text: `✓ Разблокирован персонаж ${res.charName ?? ''}! Теперь он доступен в магазине героев.`,
+          });
+        }
+        setPromoCodeInput('');
+      } else {
+        setPromoCodeMsg({ ok: false, text: '✕ Неверный код персонажа' });
+      }
+    } finally {
+      setPromoCodeBusy(false);
+    }
   };
 
 
@@ -377,6 +419,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </form>
             </div>
 
+            {/* Promo Characters by Code */}
+            <div className="bg-slate-950 border-2 border-sky-500/45 p-3">
+              <div className="font-display text-xs text-sky-300 mb-1">ПЕРСОНАЖИ ПО КОДУ</div>
+              <div className="text-[11px] text-slate-400 mb-2">
+                Введите секретный промокод, чтобы открыть особого персонажа в магазине героев
+              </div>
+              <form onSubmit={handleApplyPromoCode} className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={promoCodeInput}
+                  onChange={(e) => {
+                    setPromoCodeInput(e.target.value);
+                    setPromoCodeMsg(null);
+                  }}
+                  placeholder="Введите код..."
+                  className="flex-1 bg-slate-900 border border-slate-700 focus:border-sky-400 text-white text-xs px-3 py-2 outline-none clip-chamfer-sm font-mono-num tracking-wider"
+                />
+                <button
+                  type="submit"
+                  disabled={promoCodeBusy || !promoCodeInput.trim()}
+                  className="arcade-btn px-3 py-2 bg-sky-400 hover:bg-sky-300 border border-sky-200 text-slate-950 font-display text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                >
+                  ПОЛУЧИТЬ
+                </button>
+              </form>
+              {promoCodeMsg && (
+                <div
+                  className={`mt-1.5 text-[11px] font-bold ${
+                    promoCodeMsg.ok ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {promoCodeMsg.text}
+                </div>
+              )}
+            </div>
+
             {/* Sound Toggle */}
             <div className="flex items-center justify-between bg-slate-950 border-2 border-slate-800 p-3">
               <div>
@@ -450,6 +529,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }`}
               >
                 {showFps ? 'ВКЛ' : 'ВЫКЛ'}
+              </button>
+            </div>
+
+            {/* Hide Floating Text Toggle */}
+            <div className="flex items-center justify-between bg-slate-950 border-2 border-slate-800 p-3">
+              <div>
+                <div className="font-display text-xs text-white">ТЕКСТ УРОНА И НАДПИСИ</div>
+                <div className="text-[11px] text-slate-400">Отключить цифры урона и всплывающий текст над врагами</div>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleHideFloatingText}
+                className={`arcade-btn px-4 py-1.5 border-2 font-display text-xs cursor-pointer ${
+                  hideFloatingText
+                    ? 'bg-rose-500/20 border-rose-500 text-rose-300'
+                    : 'bg-teal-400 border-teal-200 text-slate-950 font-bold'
+                }`}
+              >
+                {hideFloatingText ? 'ВЫКЛ' : 'ВКЛ'}
               </button>
             </div>
 

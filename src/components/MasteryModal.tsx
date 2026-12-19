@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { CharacterId } from '../types/game';
 import { CHARACTERS, CHARACTER_LIST } from '../data/roster';
 import {
-  ALL_CHARACTER_IDS,
   CharMasteryMap,
   getCharacterMasteryXp,
   getMasteryLevelInfo,
   HERO_MASTERY_REWARDS,
   MASTERY_KILL_SOURCES,
 } from '../data/mastery';
+import { isHeroVisibleInRoster } from '../data/promoCharsConfig';
 import { PreviewCanvas } from './PreviewCanvas';
 
 interface MasteryModalProps {
@@ -134,15 +134,20 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
           {activeTab === 'perks' ? (
             <>
               {/* CHARACTER SELECTOR CAROUSEL / ROW */}
-              <div>
-                <div className="flex items-center justify-between text-xs font-display font-bold text-slate-400 mb-2">
-                  <span>ВЫБЕРИТЕ ПЕРСОНАЖА:</span>
-                  <span className="text-[11px] font-mono text-amber-400/80">
-                    {ALL_CHARACTER_IDS.length} титанов
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-500/40">
-                  {CHARACTER_LIST.map((char) => {
+              {(() => {
+                const visibleChars = CHARACTER_LIST.filter((c) =>
+                  isHeroVisibleInRoster(c, unlockedChars)
+                );
+                return (
+                  <div>
+                    <div className="flex items-center justify-between text-xs font-display font-bold text-slate-400 mb-2">
+                      <span>ВЫБЕРИТЕ ПЕРСОНАЖА:</span>
+                      <span className="text-[11px] font-mono text-amber-400/80">
+                        {visibleChars.length} титанов
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-500/40">
+                      {visibleChars.map((char) => {
                     const cid = char.id;
                     const xp = getCharacterMasteryXp(cid, charMastery);
                     const info = getMasteryLevelInfo(xp);
@@ -187,9 +192,11 @@ export const MasteryModal: React.FC<MasteryModalProps> = ({
                         </div>
                       </button>
                     );
-                  })}
-                </div>
-              </div>
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* ACTIVE HERO MASTERY DETAILS */}
               <div className="bg-slate-950 border-2 border-slate-800 p-3.5 sm:p-5 clip-chamfer-sm space-y-4 shadow-inner">

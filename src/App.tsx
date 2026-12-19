@@ -30,6 +30,19 @@ import { SandboxConsole } from './components/SandboxConsole';
 import { runLegacyFirebaseMigration } from './utils/legacyMigration';
 import { INFINITE_ENEMY_LABELS, parseSandboxCommand } from './utils/sandboxCommands';
 import { CHARACTERS, ENEMIES } from './data/roster';
+import { rollZombieUtvmanFragments } from './data/zombieUtvmanConfig';
+import {
+  buildSirenDynamicSlotSkill,
+  getSirenGenesisCopyCooldown,
+  getSirenGenesisSlotCount,
+  rollGenesisCoreDrop,
+  SIREN_TITAN_CORE_COST,
+  SIREN_TITAN_FRAGMENT_COST,
+} from './data/sirenTitanConfig';
+import {
+  DIEGO_FINISHER_INITIAL_CD,
+  resolvePromoCharacterCode,
+} from './data/promoCharsConfig';
 import {
   BattleResult,
   CharacterId,
@@ -125,7 +138,22 @@ import {
   addX18Fragments,
   loadX18Fragments,
   saveX18Fragments,
+  loadGenesisCores,
+  saveGenesisCores,
+  addGenesisCores,
+  addOsZombieUtv,
+  addOsZombieUtsm,
+  isOverSoundQuestUnlocked,
+  unlockOverSoundQuest,
+  isSirenTitanEligibleForPurchase,
+  loadMcWatchmanByAstro,
+  addMcWatchmanByAstro,
+  isMainCharacterQuestUnlocked,
+  unlockMainCharacterQuest,
+  isSpeakerCarrierEligibleForPurchase,
+  MAIN_CHARACTER_SKIP_COST,
 } from './utils/userProfile';
+import { isSpeakerCarrierWarpUnlocked } from './game/speakerCarrierLogic';
 import { CharMasteryMap, buildCompactCharMastery } from './data/mastery';
 
 const MANUAL_SAVE_COOLDOWN_SECONDS = 30;
@@ -148,9 +176,21 @@ function readRemainingManualCooldown(): number {
   }
 }
 
-function buildInitialHud(charId: CharacterId, enemyId: EnemyId): HudSnapshot {
+function buildInitialHud(charId: CharacterId, enemyId: EnemyId, masteryXp: number = 0): HudSnapshot {
   const hero = CHARACTERS[charId];
   const boss = ENEMIES[enemyId];
+  let activeSkills = hero.skills;
+  if (charId === 'siren_titan') {
+    const slotCount = getSirenGenesisSlotCount(masteryXp);
+    const copyCd = getSirenGenesisCopyCooldown(masteryXp);
+    const baseSkills = hero.skills.slice(0, 5).map((s) =>
+      s.id === 'siren_genesis_core' ? { ...s, cooldown: copyCd } : s
+    );
+    const slots = Array.from({ length: slotCount }, (_, idx) =>
+      buildSirenDynamicSlotSkill(5 + idx, idx, null)
+    );
+    activeSkills = [...baseSkills, ...slots];
+  }
   return {
     playerName: hero.name,
     playerHp: hero.maxHp,
@@ -162,12 +202,22 @@ function buildInitialHud(charId: CharacterId, enemyId: EnemyId): HudSnapshot {
     bossHp: boss.maxHp,
     bossMaxHp: boss.maxHp,
     bossColor: boss.accentHex,
-    cooldowns: hero.skills.map(() => 0),
-    maxCooldowns: hero.skills.map((s) => s.cooldown),
-    activeSkills: hero.skills,
+    cooldowns: activeSkills.map((s) =>
+      charId === 'diego' && s.slot === 5
+        ? DIEGO_FINISHER_INITIAL_CD
+        : charId === 'speaker_carrier' &&
+            s.slot === 5 &&
+            !isSpeakerCarrierWarpUnlocked(masteryXp)
+          ? Infinity
+          : 0
+    ),
+    maxCooldowns: activeSkills.map((s) => s.cooldown),
+    activeSkills,
     titanBattleMode: false,
     tvmanScreenMode: charId === 'tvman' ? 'red' : undefined,
     tvmanSwordLost: false,
+    speakerCarrierWarpUnlocked:
+      charId === 'speaker_carrier' ? isSpeakerCarrierWarpUnlocked(masteryXp) : undefined,
     damageDealt: 0,
     elapsedSeconds: 0,
   };
@@ -179,10 +229,25 @@ export default function App() {
   const engineRef = useRef<ArenaEngine | null>(null);
   const sfxRef = useRef<SoundFX>(new SoundFX());
 
+  const [bootLoadingMsLeft, setBootLoadingMsLeft] = useState<number>(9000);
   const [phase, setPhase] = useState<GamePhase>('MENU');
   const [selectedChar, setSelectedChar] = useState<CharacterId>('videotaper');
   const [selectedEnemy, setSelectedEnemy] = useState<EnemyId>('gman4');
   const [forceLandscape, setForceLandscape] = useState(false);
+
+  useEffect(() => {
+    const startedAt = performance.now();
+    const totalMs = 9000;
+    const interval = setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      const left = Math.max(0, totalMs - elapsed);
+      setBootLoadingMsLeft(left);
+      if (left <= 0) {
+        clearInterval(interval);
+      }
+    }, 50);
+    return () => clearInterval(interval);
+  }, []);
   const [muted, setMuted] = useState(false);
   const [articulatedKnees, setArticulatedKnees] = useState(() => {
     try {
@@ -202,6 +267,13 @@ export default function App() {
   const [showFps, setShowFps] = useState(() => {
     try {
       return localStorage.getItem('titan_arena_show_fps') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [hideFloatingText, setHideFloatingText] = useState(() => {
+    try {
+      return localStorage.getItem('titan_arena_hide_floating_text') === 'true';
     } catch {
       return false;
     }
@@ -232,6 +304,7 @@ export default function App() {
   const [customNickname, setCustomNicknameState] = useState<string>(() => getCustomNickname());
   const [coins, setCoins] = useState<number>(() => loadLocalCoins(getUserProfile().id));
   const [x18Fragments, setX18Fragments] = useState<number>(() => loadX18Fragments(getUserProfile().id));
+  const [genesisCores, setGenesisCores] = useState<number>(() => loadGenesisCores(getUserProfile().id));
   const [playtimeSeconds, setPlaytimeSeconds] = useState<number>(() => loadPlaytimeSeconds(getUserProfile().id));
   const [charMastery, setCharMastery] = useState<CharMasteryMap>(() => loadCharMastery(getUserProfile().id));
   const [unlockedChars, setUnlockedChars] = useState<Record<string, boolean>>(() => {
@@ -461,9 +534,21 @@ export default function App() {
       setGrantBanner('🏆 Квест «Your Doom» выполнен! Watch Man Of TV Man теперь можно купить за 25000 🪙');
       setTimeout(() => setGrantBanner(null), 6500);
     }
+    let mainCharacterUnlockedNow = Boolean(snapshot.mainCharacterQuestUnlocked);
+    if (
+      (charId === 'injured_speakerman' || charId === 'executioner') &&
+      !mainCharacterUnlockedNow &&
+      isMainCharacterQuestUnlocked(userProfile.id, next)
+    ) {
+      unlockMainCharacterQuest(userProfile.id);
+      mainCharacterUnlockedNow = true;
+      setGrantBanner('🏆 Квест «The main character» выполнен! Speaker Carrier доступен к покупке за 20000 🪙');
+      setTimeout(() => setGrantBanner(null), 6500);
+    }
     saveProfileEverywhere(userProfile.id, {
       ...snapshot,
       yourDoomQuestUnlocked: yourDoomUnlockedNow,
+      mainCharacterQuestUnlocked: mainCharacterUnlockedNow,
       charMastery: next,
       updatedAt: Date.now(),
     });
@@ -523,6 +608,8 @@ export default function App() {
   const handleUnlockChar = useCallback((charId: CharacterId) => {
     const charDef = CHARACTERS[charId];
     if (!charDef || unlockedChars[charId]) return;
+    if (charId === 'injured_titan' && !isInjuredTitanAchievementUnlocked(userProfile.id)) return;
+    if (charId === 'injured_tvman' && !isTvmanAchievementUnlocked(userProfile.id)) return;
     if (charId === 'injured_speakerman' && !isInjuredSpeakermanAchievementUnlocked(userProfile.id)) return;
     if (charId === 'mafia' && !isMafiaAchievementUnlocked(userProfile.id, Boolean(unlockedChars['executioner']))) return;
     if (
@@ -558,9 +645,27 @@ export default function App() {
     ) {
       return;
     }
-    const requiredFrags = charId === 'gt_x18' ? 404 : 0;
+    if (
+      charId === 'siren_titan' &&
+      !isSirenTitanEligibleForPurchase(userProfile.id, unlockedChars)
+    ) {
+      return;
+    }
+    if (
+      charId === 'speaker_carrier' &&
+      !isSpeakerCarrierEligibleForPurchase(userProfile.id, charMastery)
+    ) {
+      return;
+    }
+    const requiredFrags =
+      charId === 'gt_x18' ? 404 : charId === 'siren_titan' ? SIREN_TITAN_FRAGMENT_COST : 0;
     const currentFrags = requiredFrags > 0 ? loadX18Fragments(userProfile.id) : 0;
     if (requiredFrags > 0 && currentFrags < requiredFrags) {
+      return;
+    }
+    const requiredCores = charId === 'siren_titan' ? SIREN_TITAN_CORE_COST : 0;
+    const currentCores = requiredCores > 0 ? loadGenesisCores(userProfile.id) : 0;
+    if (requiredCores > 0 && currentCores < requiredCores) {
       return;
     }
     const price = charDef.coinPrice ?? 0;
@@ -569,6 +674,11 @@ export default function App() {
         const nextFrags = Math.max(0, currentFrags - requiredFrags);
         saveX18Fragments(userProfile.id, nextFrags);
         setX18Fragments(nextFrags);
+      }
+      if (requiredCores > 0) {
+        const nextCores = Math.max(0, currentCores - requiredCores);
+        saveGenesisCores(userProfile.id, nextCores);
+        setGenesisCores(nextCores);
       }
       if (charId === 'clockman') {
         sfxRef.current.init();
@@ -613,6 +723,13 @@ export default function App() {
       if (justCompletedAstroTech) {
         unlockAstroTechQuest(userProfile.id);
       }
+      const wasOverSoundDone = isOverSoundQuestUnlocked(userProfile.id, unlockedChars);
+      const justCompletedOverSound =
+        !wasOverSoundDone &&
+        isOverSoundQuestUnlocked(userProfile.id, prospectiveUnlocked);
+      if (justCompletedOverSound) {
+        unlockOverSoundQuest(userProfile.id);
+      }
       setCoins((prev) => {
         const next = Math.max(0, prev - price);
         setUnlockedChars((prevUnlocked) => {
@@ -647,16 +764,24 @@ export default function App() {
           if (astroTechAchieved) {
             unlockAstroTechQuest(userProfile.id);
           }
+          const overSoundAchieved =
+            wasOverSoundDone ||
+            isOverSoundQuestUnlocked(userProfile.id, nextUnlocked);
+          if (overSoundAchieved) {
+            unlockOverSoundQuest(userProfile.id);
+          }
           const snapshot = buildLocalProfileSnapshot(userProfile.id);
           saveProfileEverywhere(userProfile.id, {
             ...snapshot,
             coins: next,
             x18Fragments: requiredFrags > 0 ? Math.max(0, currentFrags - requiredFrags) : snapshot.x18Fragments,
+            genesisCores: requiredCores > 0 ? Math.max(0, currentCores - requiredCores) : snapshot.genesisCores,
             unlockedChars: nextUnlocked,
             mafiaAchievementUnlocked: Boolean(snapshot.mafiaAchievementUnlocked) || mafiaAchieved,
             yourDoomQuestUnlocked: Boolean(snapshot.yourDoomQuestUnlocked) || yourDoomAchieved,
             iGodHereQuestUnlocked: Boolean(snapshot.iGodHereQuestUnlocked) || iGodHereAchieved,
             astroTechQuestUnlocked: Boolean(snapshot.astroTechQuestUnlocked) || astroTechAchieved,
+            overSoundQuestUnlocked: Boolean(snapshot.overSoundQuestUnlocked) || overSoundAchieved,
             updatedAt: Date.now(),
           });
           scheduleFirestoreAutoSave();
@@ -664,7 +789,10 @@ export default function App() {
         });
         return next;
       });
-      if (justCompletedAstroTech) {
+      if (justCompletedOverSound) {
+        setGrantBanner('🏆 Квест «OverSound» выполнен! Siren Titan доступен к покупке за 800 X18 и 1 Genesis Core!');
+        setTimeout(() => setGrantBanner(null), 6500);
+      } else if (justCompletedAstroTech) {
         setGrantBanner('🏆 Квест «Astro Technology» выполнен! Astro Titan Speaker Man доступен за 25000 🪙');
         setTimeout(() => setGrantBanner(null), 6500);
       } else if (justCompletedIGodHere) {
@@ -831,6 +959,28 @@ export default function App() {
     setTimeout(() => setGrantBanner(null), 6000);
   }, [coins, userProfile.id, unlockedChars, scheduleFirestoreAutoSave]);
 
+  const handleSkipMainCharacterQuest = useCallback(() => {
+    const skipCost = MAIN_CHARACTER_SKIP_COST;
+    if (isMainCharacterQuestUnlocked(userProfile.id, charMastery)) return;
+    if (coins < skipCost) return;
+    unlockMainCharacterQuest(userProfile.id);
+    setCoins((prev) => {
+      const next = Math.max(0, prev - skipCost);
+      const snapshot = buildLocalProfileSnapshot(userProfile.id);
+      saveProfileEverywhere(userProfile.id, {
+        ...snapshot,
+        coins: next,
+        unlockedChars,
+        mainCharacterQuestUnlocked: true,
+        updatedAt: Date.now(),
+      });
+      scheduleFirestoreAutoSave();
+      return next;
+    });
+    setGrantBanner('✅ Квест «The main character» пропущен! Speaker Carrier теперь можно купить за 20000 🪙');
+    setTimeout(() => setGrantBanner(null), 6000);
+  }, [coins, userProfile.id, unlockedChars, charMastery, scheduleFirestoreAutoSave]);
+
   const handleAddBonusCoins = useCallback((amount: number) => {
     setCoins((prev) => {
       const next = prev + amount;
@@ -856,6 +1006,7 @@ export default function App() {
       hasInitialSyncCompletedRef.current = true;
       setCoins(synced.coins);
       setX18Fragments(loadX18Fragments(userProfile.id));
+      setGenesisCores(loadGenesisCores(userProfile.id));
       setPlaytimeSeconds(synced.playtimeSeconds || 0);
       setCharMastery(synced.charMastery || {});
       setUnlockedChars(synced.unlockedChars);
@@ -981,6 +1132,10 @@ export default function App() {
   }, [oldGt4Model]);
 
   useEffect(() => {
+    engineRef.current?.setHideFloatingText(hideFloatingText);
+  }, [hideFloatingText]);
+
+  useEffect(() => {
     engineRef.current?.setAutoAim(autoAim);
   }, [autoAim]);
 
@@ -993,17 +1148,23 @@ export default function App() {
   }, [maxFps]);
 
   const targetBgmMode: BgmMode =
-    phase === 'MENU'
-      ? 'menu'
-      : phase === 'PLAYING'
-        ? hud.isInfinite
-          ? (hud.infiniteWave ?? 1) >= 16
-            ? 'infinite_2'
-            : 'infinite_1'
-          : effectiveActiveChar === 'clockman'
-            ? 'clockman_battle'
-            : 'battle'
-        : 'none';
+    bootLoadingMsLeft > 0
+      ? 'none'
+      : phase === 'MENU'
+        ? 'menu'
+        : phase === 'PLAYING'
+          ? selectedEnemy === 'astrojuggernaut' && !hud.isInfinite
+            ? 'baby_juggernaut_battle'
+            : effectiveActiveChar === 'speaker_carrier'
+              ? 'speaker_carrier_battle'
+              : hud.isInfinite
+                ? (hud.infiniteWave ?? 1) >= 16
+                  ? 'infinite_2'
+                  : 'infinite_1'
+                : effectiveActiveChar === 'clockman'
+                  ? 'clockman_battle'
+                  : 'battle'
+          : 'none';
 
   useEffect(() => {
     sfxRef.current.setBgmMode(targetBgmMode, targetBgmMode !== 'menu' && targetBgmMode !== 'none');
@@ -1056,7 +1217,68 @@ export default function App() {
           }, 650);
           return;
         }
-        setLastResult(result);
+        let nextResult = result;
+        if (
+          !result.pvpOpponentName &&
+          result.outcome === 'VICTORY' &&
+          (result.enemyId === 'zombie_utsm' || result.enemyId === 'zombie_utvman')
+        ) {
+          const fragWon =
+            result.enemyId === 'zombie_utvman'
+              ? rollZombieUtvmanFragments()
+              : Math.floor(Math.random() * 11) + 10;
+          const nextTotalFrags = addX18Fragments(userProfile.id, fragWon);
+          setX18Fragments(nextTotalFrags);
+
+          const wonCore = rollGenesisCoreDrop(result.enemyId);
+          if (wonCore) {
+            const nextTotalCores = addGenesisCores(userProfile.id, 1);
+            setGenesisCores(nextTotalCores);
+          }
+
+          const wasOverSoundDone = isOverSoundQuestUnlocked(
+            userProfile.id,
+            loadUnlockedChars(userProfile.id)
+          );
+          if (result.enemyId === 'zombie_utvman') {
+            addOsZombieUtv(userProfile.id, 1);
+          } else {
+            addOsZombieUtsm(userProfile.id, 1);
+          }
+          const nowOverSoundDone = isOverSoundQuestUnlocked(
+            userProfile.id,
+            loadUnlockedChars(userProfile.id)
+          );
+          if (nowOverSoundDone) {
+            unlockOverSoundQuest(userProfile.id);
+          }
+
+          if (nowOverSoundDone && !wasOverSoundDone) {
+            setGrantBanner(
+              wonCore
+                ? `🏆 Квест «OverSound» выполнен! +${fragWon} X18 и +1 🧬 Genesis Core!`
+                : `🏆 Квест «OverSound» выполнен! +${fragWon} X18 Fragment!`
+            );
+          } else if (wonCore) {
+            setGrantBanner(`🧬 Редкий дроп: +1 Genesis Core и +${fragWon} осколков X18!`);
+          } else {
+            setGrantBanner(`💎 Получено ${fragWon} осколков X18 в инвентарь!`);
+          }
+          setTimeout(() => setGrantBanner(null), 6500);
+
+          const updatedSnapshot = buildLocalProfileSnapshot(userProfile.id);
+          saveProfileEverywhere(userProfile.id, {
+            ...updatedSnapshot,
+            updatedAt: Date.now(),
+          });
+          setHasUnsavedChanges(true);
+          nextResult = {
+            ...result,
+            x18FragmentsWon: fragWon,
+            genesisCoreWon: wonCore,
+          };
+        }
+        setLastResult(nextResult);
         setPhase(result.outcome);
         if (result.charId === 'tvman' && !result.pvpOpponentName) {
           if (result.damageDealt > 0) {
@@ -1117,20 +1339,6 @@ export default function App() {
                 setTimeout(() => setGrantBanner(null), 6500);
               }
             }
-            const updatedSnapshot = buildLocalProfileSnapshot(userProfile.id);
-            saveProfileEverywhere(userProfile.id, {
-              ...updatedSnapshot,
-              updatedAt: Date.now(),
-            });
-            setHasUnsavedChanges(true);
-          }
-
-          if (result.enemyId === 'zombie_utsm' && result.outcome === 'VICTORY') {
-            const fragWon = Math.floor(Math.random() * 11) + 10;
-            const nextTotalFrags = addX18Fragments(userProfile.id, fragWon);
-            setX18Fragments(nextTotalFrags);
-            setGrantBanner(`💎 Получено ${fragWon} осколков X18 в инвентарь!`);
-            setTimeout(() => setGrantBanner(null), 6000);
             const updatedSnapshot = buildLocalProfileSnapshot(userProfile.id);
             saveProfileEverywhere(userProfile.id, {
               ...updatedSnapshot,
@@ -1403,6 +1611,34 @@ export default function App() {
             scheduleFirestoreAutoSave();
           }
 
+          // "The main character" quest progress
+          if (
+            result.outcome === 'VICTORY' &&
+            result.charId === 'astro_speakerman' &&
+            result.enemyId === 'watchman'
+          ) {
+            const latestMastery = loadCharMastery(userProfile.id);
+            const wasMcUnlocked = isMainCharacterQuestUnlocked(userProfile.id, latestMastery);
+            const nextMcWod = addMcWatchmanByAstro(userProfile.id, 1);
+            const nowMcUnlocked = isMainCharacterQuestUnlocked(userProfile.id, latestMastery);
+            if (nowMcUnlocked) {
+              unlockMainCharacterQuest(userProfile.id);
+              if (!wasMcUnlocked) {
+                setGrantBanner('🏆 Квест «The main character» выполнен! Speaker Carrier можно купить за 20000 🪙');
+                setTimeout(() => setGrantBanner(null), 6500);
+              }
+            }
+            const updatedMcSnap = buildLocalProfileSnapshot(userProfile.id);
+            saveProfileEverywhere(userProfile.id, {
+              ...updatedMcSnap,
+              mcWatchmanByAstro: Math.max(updatedMcSnap.mcWatchmanByAstro || 0, nextMcWod),
+              mainCharacterQuestUnlocked: Boolean(updatedMcSnap.mainCharacterQuestUnlocked) || nowMcUnlocked,
+              updatedAt: Date.now(),
+            });
+            setHasUnsavedChanges(true);
+            scheduleFirestoreAutoSave();
+          }
+
         }
         if (result.outcome === 'VICTORY') {
           incrementLocalWins(userProfile.id);
@@ -1415,6 +1651,7 @@ export default function App() {
     engine.setOnEarnCoins((amount) => earnInfiniteCoinRef.current(amount));
     engine.setArticulatedKnees(articulatedKnees);
     engine.setOldGt4Model(oldGt4Model);
+    engine.setHideFloatingText(hideFloatingText);
     engine.setAutoAim(autoAim);
     engine.setClockmanSkipFar(clockmanSkipFar);
     engine.setMaxFps(maxFps);
@@ -1468,6 +1705,10 @@ export default function App() {
 
   const startBattle = useCallback(
     (charId: CharacterId, enemyId: EnemyId) => {
+      const reqCharId = ENEMIES[enemyId]?.requiresCharId;
+      if (reqCharId && !unlockedCharsRef.current[reqCharId]) {
+        return;
+      }
       if (coopClient.getRoom()) {
         coopClient.leaveRoom();
         setCoopRoom(null);
@@ -1480,9 +1721,10 @@ export default function App() {
       setSelectedChar(charId);
       setSelectedEnemy(enemyId);
       setLastResult(null);
-      setHud(buildInitialHud(charId, enemyId));
+      const latestMastery = loadCharMastery(userProfile.id);
+      setHud(buildInitialHud(charId, enemyId, latestMastery[charId] ?? 0));
       setPhase('PLAYING');
-      engineRef.current?.setCharMastery(loadCharMastery(userProfile.id));
+      engineRef.current?.setCharMastery(latestMastery);
       engineRef.current?.startBattle(charId, enemyId);
     },
     [userProfile.id]
@@ -1500,15 +1742,16 @@ export default function App() {
     setSandboxConsoleOpen(false);
     setSelectedChar(charId);
     setLastResult(null);
+    const latestMastery = loadCharMastery(userProfile.id);
     setHud({
-      ...buildInitialHud(charId, 'gman4'),
+      ...buildInitialHud(charId, 'gman4', latestMastery[charId] ?? 0),
       bossName: 'ВОЛНА 1',
       isInfinite: true,
       infiniteWave: 1,
       infiniteEnemyCount: 3,
     });
     setPhase('PLAYING');
-    engineRef.current?.setCharMastery(loadCharMastery(userProfile.id));
+    engineRef.current?.setCharMastery(latestMastery);
     engineRef.current?.startInfiniteMode(charId);
   }, [userProfile.id]);
 
@@ -1526,8 +1769,9 @@ export default function App() {
     setSandboxCommandsOpen(false);
     setSandboxDraftCommand('');
     setLastResult(null);
+    const latestMastery = loadCharMastery(userProfile.id);
     setHud({
-      ...buildInitialHud(selectedChar, selectedEnemy),
+      ...buildInitialHud(selectedChar, selectedEnemy, latestMastery[selectedChar] ?? 0),
       bossName: 'SANDBOX · ПУСТО',
       bossHp: 0,
       bossMaxHp: 1,
@@ -1536,8 +1780,9 @@ export default function App() {
       sandboxHasEnemy: false,
     });
     setPhase('PLAYING');
+    engineRef.current?.setCharMastery(latestMastery);
     engineRef.current?.startSandbox(selectedChar);
-  }, [selectedChar, selectedEnemy]);
+  }, [selectedChar, selectedEnemy, userProfile.id]);
 
   const handleRunSandboxCommand = useCallback(
     (raw: string): { ok: boolean; message: string } => {
@@ -2036,6 +2281,14 @@ export default function App() {
       atWatchmanAny: Math.max(currentSnapshot.atWatchmanAny || 0, parsed.atWatchmanAny || 0),
       astroTechQuestUnlocked:
         Boolean(currentSnapshot.astroTechQuestUnlocked) || Boolean(parsed.astroTechQuestUnlocked),
+      mcWatchmanByAstro: Math.max(
+        currentSnapshot.mcWatchmanByAstro || 0,
+        loadMcWatchmanByAstro(userProfile.id),
+        parsed.mcWatchmanByAstro || 0
+      ),
+      mainCharacterQuestUnlocked:
+        Boolean(currentSnapshot.mainCharacterQuestUnlocked) ||
+        Boolean(parsed.mainCharacterQuestUnlocked),
       charMastery: (() => {
         const mergedM: Record<string, number> = { ...(currentSnapshot.charMastery || {}) };
         for (const [k, v] of Object.entries(parsed.charMastery || {})) {
@@ -2114,13 +2367,24 @@ export default function App() {
     if (mergedProfile.iGodHereQuestUnlocked) {
       unlockIGodHereQuest(userProfile.id);
     }
+    if (
+      Math.floor((mergedProfile.charMastery?.injured_speakerman || 0) / 150) >= 500 &&
+      Math.floor((mergedProfile.charMastery?.executioner || 0) / 150) >= 100 &&
+      mergedProfile.mcWatchmanByAstro >= 30
+    ) {
+      mergedProfile.mainCharacterQuestUnlocked = true;
+    }
     if (mergedProfile.astroTechQuestUnlocked) {
       unlockAstroTechQuest(userProfile.id);
+    }
+    if (mergedProfile.mainCharacterQuestUnlocked) {
+      unlockMainCharacterQuest(userProfile.id);
     }
 
     await saveProfileEverywhere(userProfile.id, mergedProfile, true);
     setCoins(mergedProfile.coins);
     setX18Fragments(loadX18Fragments(userProfile.id));
+    setGenesisCores(loadGenesisCores(userProfile.id));
     setCharMastery(mergedProfile.charMastery || {});
     setUnlockedChars(mergedProfile.unlockedChars);
     if (mergedProfile.customNickname) {
@@ -2154,6 +2418,37 @@ export default function App() {
       return true;
     },
     [userProfile.id, coins, unlockedChars, scheduleFirestoreAutoSave]
+  );
+
+  const handleRedeemPromoCharCode = useCallback(
+    async (
+      rawCode: string
+    ): Promise<{ ok: boolean; charName?: string; alreadyUnlocked?: boolean }> => {
+      const charId = resolvePromoCharacterCode(rawCode);
+      if (!charId) return { ok: false };
+      const charDef = CHARACTERS[charId];
+      if (!charDef) return { ok: false };
+      if (unlockedChars[charId]) {
+        return { ok: true, charName: charDef.name, alreadyUnlocked: true };
+      }
+      const nextUnlocked: Record<string, boolean> = {
+        ...unlockedChars,
+        [charId]: true,
+      };
+      const currentSnapshot = buildLocalProfileSnapshot(userProfile.id);
+      const nextProfile = {
+        ...currentSnapshot,
+        unlockedChars: nextUnlocked,
+        updatedAt: Date.now(),
+      };
+      await saveProfileEverywhere(userProfile.id, nextProfile, true);
+      setUnlockedChars(nextUnlocked);
+      scheduleFirestoreAutoSave();
+      setGrantBanner(`🎟️ Разблокирован персонаж: ${charDef.name}!`);
+      setTimeout(() => setGrantBanner(null), 5000);
+      return { ok: true, charName: charDef.name, alreadyUnlocked: false };
+    },
+    [userProfile.id, unlockedChars, scheduleFirestoreAutoSave]
   );
 
   // Manual "Сохранить всё" button in Settings — strictly rate-limited to once every 30 seconds
@@ -2450,6 +2745,16 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleHideFloatingText = useCallback(() => {
+    setHideFloatingText((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('titan_arena_hide_floating_text', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const handleChangeMaxFps = useCallback((fps: number) => {
     const normalized = [0, 30, 60, 120, 220].includes(fps) ? fps : 0;
     setMaxFps(normalized);
@@ -2614,6 +2919,15 @@ export default function App() {
           <div className="pointer-events-none absolute inset-0 z-30 bg-red-600/30 animate-pulse shadow-[inset_0_0_95px_rgba(220,38,38,0.8)]" />
         )}
 
+        {phase === 'PLAYING' && (hud.diegoFinisherRedScreenTimer ?? 0) > 0 && (
+          <div className="pointer-events-none absolute inset-0 z-30 bg-red-700/55 shadow-[inset_0_0_140px_rgba(220,38,38,0.95)]" />
+        )}
+
+        {phase === 'PLAYING' &&
+          ((hud.speakerCarrierRedScreenTimer ?? 0) > 0 || Boolean(hud.speakerCarrierLaserActive)) && (
+            <div className="pointer-events-none absolute inset-0 z-30 bg-red-600/45 shadow-[inset_0_0_130px_rgba(220,38,38,0.92)]" />
+          )}
+
         {phase === 'PLAYING' && (hud.jeffreySubtitlesTimer ?? 0) > 0 && hud.jeffreySubtitles && (
           <div className="pointer-events-none absolute inset-x-0 bottom-28 sm:bottom-32 z-30 flex justify-center px-4">
             <div className="max-w-2xl bg-slate-950/90 border-2 border-purple-500/80 clip-chamfer px-4 py-2 text-center shadow-[0_0_24px_rgba(168,85,247,0.45)]">
@@ -2644,11 +2958,38 @@ export default function App() {
           />
         )}
 
+        {phase === 'PLAYING' && (hud.zombieUtvmanFlickerTimer ?? 0) > 0 && (
+          <div
+            className={`pointer-events-none absolute inset-0 z-30 transition-opacity duration-75 ${
+              Math.floor((hud.zombieUtvmanFlickerTimer ?? 0) * 18) % 2 === 0
+                ? 'bg-pink-950/75 shadow-[inset_0_0_95px_rgba(236,72,153,0.7)]'
+                : 'bg-slate-950/20'
+            }`}
+          />
+        )}
+
         {phase === 'PLAYING' && (hud.gtX18SubtitlesTimer ?? 0) > 0 && hud.gtX18Subtitles && (
           <div className="pointer-events-none absolute inset-x-0 bottom-28 sm:bottom-32 z-30 flex justify-center px-4">
             <div className="max-w-2xl bg-slate-950/95 border-2 border-slate-300/90 clip-chamfer px-5 py-2 text-center shadow-[0_0_24px_rgba(255,255,255,0.35)]">
               <div className="font-display text-sm sm:text-base font-black tracking-widest text-white">
                 {hud.gtX18Subtitles}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {phase === 'PLAYING' && (hud.astroCarrierIntroOrangeAlpha ?? 0) > 0.01 && (
+          <div
+            className="pointer-events-none absolute inset-0 z-40 bg-gradient-to-br from-orange-400 via-orange-500 to-amber-300"
+            style={{ opacity: hud.astroCarrierIntroOrangeAlpha }}
+          />
+        )}
+
+        {phase === 'PLAYING' && (hud.babyJuggSubtitlesTimer ?? 0) > 0 && hud.babyJuggSubtitles && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-8 sm:bottom-10 z-40 flex justify-center px-4">
+            <div className="max-w-3xl bg-slate-950/95 border-2 border-orange-500/90 clip-chamfer px-6 py-2.5 text-center shadow-[0_0_28px_rgba(249,115,22,0.5)]">
+              <div className="font-display text-base sm:text-xl font-black tracking-wider text-orange-100 drop-shadow-[0_2px_8px_rgba(239,68,68,0.85)]">
+                {hud.babyJuggSubtitles}
               </div>
             </div>
           </div>
@@ -2660,6 +3001,8 @@ export default function App() {
           forceLandscape={forceLandscape}
           onJoystickMove={(x, y) => engineRef.current?.setJoystick(x, y)}
           onTriggerSkill={(slot) => engineRef.current?.triggerSkill(slot, true)}
+          onChooseGenesisSlot={(idx) => engineRef.current?.chooseSirenGenesisSlot(idx)}
+          onCancelGenesisSteal={() => engineRef.current?.cancelSirenGenesisSteal()}
         />
       </div>
 
@@ -2685,19 +3028,20 @@ export default function App() {
         maxFps={maxFps}
         playtimeSeconds={playtimeSeconds}
         x18Fragments={x18Fragments}
+        genesisCores={genesisCores}
         unlockedChars={unlockedChars}
         charMastery={charMastery}
         onSelectChar={(charId) => {
           if (unlockedChars[charId]) {
             setSelectedChar(charId);
-            setHud(buildInitialHud(charId, selectedEnemy));
+            setHud(buildInitialHud(charId, selectedEnemy, charMastery[charId] ?? 0));
           }
         }}
         onSelectCharAndPlay={(charId) => startBattle(charId, selectedEnemy)}
         onStartInfiniteMode={startInfiniteMode}
         onSelectEnemy={(enemyId) => {
           setSelectedEnemy(enemyId);
-          setHud(buildInitialHud(selectedChar, enemyId));
+          setHud(buildInitialHud(selectedChar, enemyId, charMastery[selectedChar] ?? 0));
         }}
         onStartBattle={() => startBattle(selectedChar, selectedEnemy)}
         onToggleLandscape={handleToggleLandscape}
@@ -2708,6 +3052,7 @@ export default function App() {
         onSkipYourDoomQuest={handleSkipYourDoomQuest}
         onSkipIGodHereQuest={handleSkipIGodHereQuest}
         onSkipAstroTechQuest={handleSkipAstroTechQuest}
+        onSkipMainCharacterQuest={handleSkipMainCharacterQuest}
         onOpenSecretCode={() => setSecretCodeModalOpen(true)}
         onOpenAchievements={() => setAchievementsOpen(true)}
         onOpenInventory={() => setInventoryOpen(true)}
@@ -2771,6 +3116,7 @@ export default function App() {
         onSkipYourDoomQuest={handleSkipYourDoomQuest}
         onSkipIGodHereQuest={handleSkipIGodHereQuest}
         onSkipAstroTechQuest={handleSkipAstroTechQuest}
+        onSkipMainCharacterQuest={handleSkipMainCharacterQuest}
         onClose={() => setAchievementsOpen(false)}
       />
 
@@ -2908,6 +3254,7 @@ export default function App() {
         articulatedKnees={articulatedKnees}
         oldGt4Model={oldGt4Model}
         showFps={showFps}
+        hideFloatingText={hideFloatingText}
         maxFps={maxFps}
         autoAim={autoAim}
         clockmanSkipFar={clockmanSkipFar}
@@ -2928,12 +3275,14 @@ export default function App() {
         onToggleArticulatedKnees={handleToggleArticulatedKnees}
         onToggleOldGt4Model={handleToggleOldGt4Model}
         onToggleShowFps={handleToggleShowFps}
+        onToggleHideFloatingText={handleToggleHideFloatingText}
         onChangeMaxFps={handleChangeMaxFps}
         onToggleAutoAim={handleToggleAutoAim}
         onToggleClockmanSkipFar={handleToggleClockmanSkipFar}
         onSaveNickname={handleSaveNickname}
         onImportProgressCode={handleImportProgressCode}
         onUnlockAllWithCode={handleUnlockAllWithCode}
+        onRedeemPromoCharCode={handleRedeemPromoCharCode}
         onManualSaveAll={handleManualSaveAll}
         onGoogleSignIn={handleGoogleSignIn}
         onGoogleSignOut={handleGoogleSignOut}
@@ -2946,6 +3295,32 @@ export default function App() {
       {grantBanner && (
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-emerald-950/95 border-2 border-emerald-400 text-emerald-200 font-display text-xs sm:text-sm shadow-[4px_4px_0px_#020617] clip-chamfer-sm max-w-[92vw] text-center">
           {grantBanner}
+        </div>
+      )}
+
+      {bootLoadingMsLeft > 0 && (
+        <div
+          data-testid="boot-loading-screen"
+          className="fixed inset-0 z-[120] bg-slate-950 flex flex-col items-center justify-center p-6 select-none"
+        >
+          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 p-6 text-center shadow-2xl">
+            <h1 className="font-display text-xl font-bold tracking-widest text-white uppercase">
+              TITAN BATTLE
+            </h1>
+            <p className="mt-2 text-xs font-mono text-slate-400">
+              Загрузка игры... {(bootLoadingMsLeft / 1000).toFixed(1)}с
+            </p>
+            <div className="mt-4 w-full h-2 bg-slate-950 border border-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-red-600 transition-[width] duration-75"
+                style={{ width: `${Math.min(100, Math.max(0, ((9000 - bootLoadingMsLeft) / 9000) * 100))}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] font-mono text-slate-500">
+              <span>Инициализация</span>
+              <span>{Math.min(100, Math.round(((9000 - bootLoadingMsLeft) / 9000) * 100))}%</span>
+            </div>
+          </div>
         </div>
       )}
     </div>

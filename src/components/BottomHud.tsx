@@ -11,6 +11,8 @@ interface BottomHudProps {
   forceLandscape: boolean;
   onJoystickMove: (x: number, y: number) => void;
   onTriggerSkill: (slot: number) => void;
+  onChooseGenesisSlot?: (slotIndex: number) => void;
+  onCancelGenesisSteal?: () => void;
 }
 
 const BottomHudComponent: React.FC<BottomHudProps> = ({
@@ -19,6 +21,8 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
   forceLandscape,
   onJoystickMove,
   onTriggerSkill,
+  onChooseGenesisSlot,
+  onCancelGenesisSteal,
 }) => {
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const pointerIdRef = useRef<number | null>(null);
@@ -386,7 +390,9 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
             </div>
           )}
         {charId === 'jeffrey' &&
-          ((hud.jeffreyVoidRemaining ?? 0) > 0 || Boolean(hud.jeffreyClawLasersActive)) && (
+          ((hud.jeffreyVoidRemaining ?? 0) > 0 ||
+            Boolean(hud.jeffreyClawLasersActive) ||
+            (hud.jeffreyCloneCount ?? 0) > 0) && (
             <div className="flex flex-wrap justify-end gap-1">
               {(hud.jeffreyVoidRemaining ?? 0) > 0 && (
                 <div className="px-2 py-0.5 bg-purple-950/95 border border-fuchsia-400/90 text-[10px] font-display font-bold text-fuchsia-200 tracking-wide uppercase">
@@ -396,6 +402,11 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               {hud.jeffreyClawLasersActive && (
                 <div className="px-2 py-0.5 bg-fuchsia-600/30 border border-fuchsia-400/85 text-[10px] font-display font-bold text-fuchsia-100 tracking-wide uppercase">
                   Лазеры клешней (400/с)
+                </div>
+              )}
+              {(hud.jeffreyCloneCount ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-slate-900/95 border border-purple-400/80 text-[10px] font-display font-bold text-purple-200 tracking-wide uppercase">
+                  👥 Клоны: {hud.jeffreyCloneCount}/3
                 </div>
               )}
             </div>
@@ -440,57 +451,57 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               )}
             </div>
           )}
-        {charId === 'jeffrey' &&
-          ((hud.jeffreyVoidRemaining ?? 0) > 0 || Boolean(hud.jeffreyClawLasersActive)) && (
+        {charId === 'speaker_carrier' &&
+          (hud.speakerCarrierLaserActive || (hud.speakerCarrierHealRemaining ?? 0) > 0) && (
             <div className="flex flex-wrap justify-end gap-1">
-              {(hud.jeffreyVoidRemaining ?? 0) > 0 && (
-                <div className="px-2 py-0.5 bg-purple-950/95 border border-fuchsia-400/90 text-[10px] font-display font-bold text-fuchsia-200 tracking-wide uppercase">
-                  Чёрное измерение: {(hud.jeffreyVoidRemaining ?? 0).toFixed(1)}с (×1.5 урон · Бессмертие)
+              {hud.speakerCarrierLaserActive && (
+                <div className="px-2 py-0.5 bg-red-600/35 border border-red-400/90 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  🔴 Лазеры ВКЛ (250/с · E/3 выкл)
                 </div>
               )}
-              {hud.jeffreyClawLasersActive && (
-                <div className="px-2 py-0.5 bg-fuchsia-600/30 border border-fuchsia-400/85 text-[10px] font-display font-bold text-fuchsia-100 tracking-wide uppercase">
-                  Лазеры клешней (400/с)
+              {(hud.speakerCarrierHealRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-emerald-950/90 border border-emerald-400/85 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
+                  ⚔️ Бессмертный Палач: {(hud.speakerCarrierHealRemaining ?? 0).toFixed(1)}с (15% ХП / 5с)
                 </div>
               )}
             </div>
           )}
-        {charId === 'astro_speakerman' &&
-          (hud.astroSpeakerAirShotActive ||
-            hud.astroSpeakerSpeakersDetached ||
-            hud.astroSpeakerCoreBeamActive ||
-            (hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 ||
-            hud.astroSpeakerReflectActive ||
-            (hud.astroSpeakerExecCount ?? 0) > 0) && (
+        {charId === 'armored_speakerman' &&
+          (hud.armoredCoreLaserActive ||
+            hud.armoredJetpackActive ||
+            (hud.armoredSpinRemaining ?? 0) > 0 ||
+            (hud.armoredSoundRemaining ?? 0) > 0 ||
+            hud.armoredSpeakersActive ||
+            hud.armoredCharging) && (
             <div className="flex flex-wrap justify-end gap-1">
-              {hud.astroSpeakerAirShotActive && (
+              {hud.armoredCoreLaserActive && (
                 <div className="px-2 py-0.5 bg-red-600/35 border border-red-400/90 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
-                  Выстрел в воздухе (враг обездвижен)
+                  🔴 Ядро ВКЛ (40/с · R/4 выкл)
                 </div>
               )}
-              {hud.astroSpeakerSpeakersDetached && (
+              {hud.armoredJetpackActive && (
+                <div className="px-2 py-0.5 bg-rose-600/35 border border-rose-400/90 text-[10px] font-display font-bold text-rose-100 tracking-wide uppercase">
+                  🚀 Полет: {hud.armoredJetpackInfinite ? '∞' : `${(hud.armoredJetpackRemaining ?? 0).toFixed(1)}с`} (+40% · X/7 выкл)
+                </div>
+              )}
+              {(hud.armoredSpinRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-red-900/90 border border-red-400/90 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
+                  🪓 Спин: {(hud.armoredSpinRemaining ?? 0).toFixed(1)}с (75/с)
+                </div>
+              )}
+              {(hud.armoredSoundRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-rose-900/90 border border-rose-400/90 text-[10px] font-display font-bold text-rose-100 tracking-wide uppercase">
+                  🔊 Звук: {(hud.armoredSoundRemaining ?? 0).toFixed(1)}с (300/с)
+                </div>
+              )}
+              {hud.armoredSpeakersActive && (
                 <div className="px-2 py-0.5 bg-rose-950/90 border border-rose-400/85 text-[10px] font-display font-bold text-rose-200 tracking-wide uppercase">
-                  Колонки: Л {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpLeft ?? 0))}/100 · П {Math.max(0, Math.ceil(hud.astroSpeakerSpeakerHpRight ?? 0))}/100 (F/5 вернуть)
+                  📡 Колонки: {hud.armoredSpeakersCount ?? 0}/4 · {(hud.armoredSpeakersRemaining ?? 0).toFixed(1)}с (F/5 вернуть)
                 </div>
               )}
-              {hud.astroSpeakerCoreBeamActive && (
-                <div className="px-2 py-0.5 bg-red-500/30 border border-red-400/85 text-[10px] font-display font-bold text-red-100 tracking-wide uppercase">
-                  Ядро ВКЛ (100/с · C/6 выкл)
-                </div>
-              )}
-              {(hud.astroSpeakerSpearMissingRemaining ?? 0) > 0 && (
-                <div className="px-2 py-0.5 bg-zinc-900/95 border border-red-500/80 text-[10px] font-display font-bold text-red-300 tracking-wide uppercase">
-                  Без копья: {(hud.astroSpeakerSpearMissingRemaining ?? 0).toFixed(1)}с
-                </div>
-              )}
-              {hud.astroSpeakerReflectActive && (
-                <div className="px-2 py-0.5 bg-rose-500/25 border border-rose-300/85 text-[10px] font-display font-bold text-rose-100 tracking-wide uppercase">
-                  Отражение ВКЛ (захват: {hud.astroSpeakerReflectCount ?? 0} · 0/V вернуть)
-                </div>
-              )}
-              {(hud.astroSpeakerExecCount ?? 0) > 0 && (
-                <div className="px-2 py-0.5 bg-emerald-950/90 border border-emerald-400/80 text-[10px] font-display font-bold text-emerald-200 tracking-wide uppercase">
-                  Палач: {hud.astroSpeakerExecCount} (+10 ХП/с)
+              {hud.armoredCharging && (
+                <div className="px-2 py-0.5 bg-red-700/80 border border-amber-300/90 text-[10px] font-display font-bold text-amber-100 tracking-wide uppercase">
+                  ⚡ Заряд: {hud.armoredChargeDamage ?? 0}{hud.armoredChargeUncapped ? ' (∞)' : '/500'} · Z/8 выстрел
                 </div>
               )}
             </div>
@@ -529,6 +540,111 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               )}
             </div>
           )}
+        {charId === 'siren_titan' &&
+          (hud.sirenAbsorbActive ||
+            hud.sirenBlasterActive ||
+            hud.sirenCoreLaserActive ||
+            hud.sirenPowerDrainActive ||
+            hud.sirenArmsDetached ||
+            hud.sirenBlasterBoosted ||
+            hud.tvmanAbsorbActive ||
+            (hud.sirenVoidRemaining ?? 0) > 0) && (
+            <div className="flex flex-wrap justify-end gap-1">
+              {hud.sirenAbsorbActive && (
+                <div className="px-2 py-0.5 bg-emerald-600/30 border border-emerald-400/90 text-[10px] font-display font-bold text-emerald-100 tracking-wide uppercase">
+                  🧬 Генезис ядро: перехват атаки
+                </div>
+              )}
+              {hud.sirenBlasterActive && (
+                <div className="px-2 py-0.5 bg-green-600/30 border border-green-400/90 text-[10px] font-display font-bold text-green-100 tracking-wide uppercase">
+                  🟢 Бластер ВКЛ (-40% скор. · F/5 выкл)
+                </div>
+              )}
+              {hud.sirenCoreLaserActive && (
+                <div className="px-2 py-0.5 bg-emerald-600/30 border border-lime-400/90 text-[10px] font-display font-bold text-lime-100 tracking-wide uppercase">
+                  ⚡ Лазер 4.0 ВКЛ (100/с · -30% скор.)
+                </div>
+              )}
+              {hud.sirenPowerDrainActive && (
+                <div className="px-2 py-0.5 bg-purple-600/35 border border-purple-400/90 text-[10px] font-display font-bold text-purple-100 tracking-wide uppercase">
+                  🦾 Поглощение мощи
+                </div>
+              )}
+              {hud.tvmanAbsorbActive && (
+                <div className="px-2 py-0.5 bg-purple-500/25 border border-purple-400/80 text-[10px] font-display font-bold text-purple-200 tracking-wide uppercase">
+                  🛡️ Поглощение TV Man
+                </div>
+              )}
+              {(hud.sirenVoidRemaining ?? 0) > 0 && (
+                <div className="px-2 py-0.5 bg-purple-950/95 border border-fuchsia-400/90 text-[10px] font-display font-bold text-fuchsia-200 tracking-wide uppercase">
+                  🕳️ Тёмное измерение: {(hud.sirenVoidRemaining ?? 0).toFixed(1)}с (Бессмертие)
+                </div>
+              )}
+              {hud.sirenArmsDetached && (
+                <div className="px-2 py-0.5 bg-amber-500/25 border border-amber-400/85 text-[10px] font-display font-bold text-amber-200 tracking-wide uppercase">
+                  🦾 Руки: Л {Math.max(0, Math.ceil(hud.sirenArmHpLeft ?? 0))}/60 · П {Math.max(0, Math.ceil(hud.sirenArmHpRight ?? 0))}/60 ({(hud.sirenGt5DetachedRemaining ?? 0).toFixed(1)}с)
+                </div>
+              )}
+              {hud.sirenBlasterBoosted && (
+                <div className="px-2 py-0.5 bg-violet-950/90 border border-violet-400/80 text-[10px] font-display font-bold text-violet-200 tracking-wide uppercase">
+                  ⚡ Пассив: 2× Бластер · +400 ХП
+                </div>
+              )}
+            </div>
+          )}
+        {hud.sirenPendingSteal && charId === 'siren_titan' && (
+          <div className="w-full max-w-xl mx-auto mb-2 p-2.5 sm:p-3 bg-slate-950/95 border-2 border-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.55)] clip-chamfer-sm pointer-events-auto">
+            <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-emerald-500/40">
+              <div className="flex items-center gap-2">
+                <span className="text-xl animate-bounce">🧬</span>
+                <div>
+                  <div className="text-[10px] text-emerald-400 uppercase tracking-widest font-bold">
+                    Генезис ядро: Поглощена атака
+                  </div>
+                  <div className="text-xs sm:text-sm font-display font-black text-white">
+                    «{hud.sirenPendingSteal.skillName}»
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onCancelGenesisSteal}
+                className="px-2.5 py-1 text-[11px] bg-red-950/80 hover:bg-red-900 border border-red-500/80 text-red-200 uppercase font-bold transition-colors cursor-pointer"
+              >
+                ✕ Отмена
+              </button>
+            </div>
+            <div className="text-[11px] text-slate-300 mb-2">
+              В какой слот загрузить эту атаку? Нажмите кнопку нужного слота:
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {hud.sirenPendingSteal.slotOptions.map((opt) => (
+                <button
+                  key={opt.slotIndex}
+                  type="button"
+                  onClick={() => onChooseGenesisSlot?.(opt.slotIndex)}
+                  className="flex flex-col items-start p-1.5 sm:p-2 bg-emerald-950/60 hover:bg-emerald-900/90 border border-emerald-400/80 hover:border-emerald-300 transition-all text-left cursor-pointer group"
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-[11px] font-display font-black text-emerald-300 group-hover:text-emerald-100">
+                      СЛОТ {opt.slotIndex + 1}
+                    </span>
+                    <span className="text-[9px] px-1 bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">
+                      Клавиша {opt.hudSlotNum <= 10 ? (opt.hudSlotNum === 10 ? '0' : opt.hudSlotNum) : opt.hudSlotNum}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-300 truncate w-full mt-0.5">
+                    {opt.currentSkillId ? (
+                      <span className="text-amber-300 font-medium">Перезаписать: {opt.currentSkillName}</span>
+                    ) : (
+                      <span className="text-emerald-400 font-bold">✦ Пусто (Свободно)</span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap justify-end gap-1 sm:gap-1.5">
           {skills.map((skill, idx) => {
             const cd = hud.cooldowns[idx] ?? 0;
@@ -597,6 +713,26 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               charId === 'jeffrey' && idx === 1 && Boolean(hud.jeffreyClawLasersActive);
             const isJeffreyVoidActive =
               charId === 'jeffrey' && idx === 2 && (hud.jeffreyVoidRemaining ?? 0) > 0;
+            const isSpeakerCarrierLaserToggleOn =
+              charId === 'speaker_carrier' &&
+              idx === 2 &&
+              Boolean(hud.speakerCarrierLaserActive);
+            const isSpeakerCarrierHealActive =
+              charId === 'speaker_carrier' &&
+              idx === 4 &&
+              (hud.speakerCarrierHealRemaining ?? 0) > 0;
+            const isSpeakerCarrierWarpLocked =
+              charId === 'speaker_carrier' &&
+              skill.id === 'speaker_carrier_warp' &&
+              !Boolean(hud.speakerCarrierWarpUnlocked);
+            const isArmoredCoreToggleOn =
+              charId === 'armored_speakerman' && idx === 3 && Boolean(hud.armoredCoreLaserActive);
+            const isArmoredSpeakersToggleOn =
+              charId === 'armored_speakerman' && idx === 4 && Boolean(hud.armoredSpeakersActive);
+            const isArmoredJetpackToggleOn =
+              charId === 'armored_speakerman' && idx === 6 && Boolean(hud.armoredJetpackActive);
+            const isArmoredChargeToggleOn =
+              charId === 'armored_speakerman' && idx === 7 && Boolean(hud.armoredCharging);
             const isAstroSpearMissing =
               charId === 'astro_speakerman' &&
               skill.id === 'astro_spear' &&
@@ -650,7 +786,44 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               !isInfinite &&
               !hud.gtX18ImGManActive &&
               !hud.canUseGtX18ImGMan;
+            const isSirenAbsorbToggleOn =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_genesis_core' &&
+              Boolean(hud.sirenAbsorbActive);
+            const isSirenBlasterToggleOn =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_blaster' &&
+              Boolean(hud.sirenBlasterActive);
+            const isSirenCoreLaserToggleOn =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_stolen_gt4_laser' &&
+              Boolean(hud.sirenCoreLaserActive);
+            const isSirenTvAbsorbToggleOn =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_stolen_tv_absorb' &&
+              Boolean(hud.tvmanAbsorbActive);
+            const isSirenArmsDetachedActive =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_stolen_gt5_arms' &&
+              Boolean(hud.sirenArmsDetached);
+            const isSirenVoidActive =
+              charId === 'siren_titan' &&
+              skill.id === 'siren_stolen_jeffrey_void' &&
+              (hud.sirenVoidRemaining ?? 0) > 0;
+            const isSirenPassiveSlot =
+              charId === 'siren_titan' && skill.id === 'siren_stolen_passive';
+            const isSirenEmptySlot =
+              charId === 'siren_titan' && skill.id === 'siren_genesis_slot';
+            const isSirenArmsBlocked =
+              charId === 'siren_titan' &&
+              Boolean(hud.sirenArmsDetached) &&
+              (skill.id === 'siren_sword' ||
+                skill.id === 'siren_power_drain' ||
+                skill.id === 'siren_blaster');
+            const isSirenPendingTarget =
+              charId === 'siren_titan' && Boolean(hud.sirenPendingSteal) && idx >= 5;
             const isToggleActive =
+              isSirenPendingTarget ||
               isSpeakerCoreToggleOn ||
               isSpeakerJetpackToggleOn ||
               isInjuredSpeakerCoreToggleOn ||
@@ -670,13 +843,30 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
               isAstroReflectToggleOn ||
               isGtX18LasersToggleOn ||
               isGtX18EyeLasersToggleOn ||
-              isGtX18SprintToggleOn;
+              isGtX18SprintToggleOn ||
+              isSirenAbsorbToggleOn ||
+              isSirenBlasterToggleOn ||
+              isSirenCoreLaserToggleOn ||
+              isSirenTvAbsorbToggleOn ||
+              isSirenArmsDetachedActive ||
+              isSpeakerCarrierLaserToggleOn ||
+              isArmoredCoreToggleOn ||
+              isArmoredSpeakersToggleOn ||
+              isArmoredJetpackToggleOn ||
+              isArmoredChargeToggleOn;
             const isJetpackRestricted =
               (charId === 'speakerman' &&
                 Boolean(hud.speakermanJetpackActive) &&
                 idx !== 2 &&
                 idx !== 4 &&
                 !(idx === 6 && Boolean(hud.speakermanJetpackInfinite))) ||
+              (charId === 'armored_speakerman' &&
+                ((Boolean(hud.armoredJetpackActive) &&
+                  !Boolean(hud.armoredAllAttacksInFlight) &&
+                  idx !== 1 &&
+                  idx !== 3 &&
+                  idx !== 6) ||
+                  (Boolean(hud.armoredCharging) && idx !== 7))) ||
               (charId === 'executioner' && Boolean(hud.execEnergyBlockActive) && idx !== 5) ||
               (charId === 'injured_titan' && (hud.injuredTitanYouAreMineRemaining ?? 0) > 0) ||
               (charId === 'injured_speakerman' &&
@@ -685,23 +875,38 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                 !isInjuredSpeakerCoreToggleOn) ||
               isDrillBurrowRestricted ||
               isAstroSpearMissing ||
-              isAstroSpeakersBlocked;
+              isAstroSpeakersBlocked ||
+              isSirenArmsBlocked;
             const onCooldown = isBruteAssistUsed || isInfinite || (cd > 0.05 && !isToggleActive);
-            const isDisabled = onCooldown || isJetpackRestricted || isGt5Disabled || isGtX18ImGManLocked;
+            const isDisabled =
+              !isSirenPendingTarget &&
+              (onCooldown ||
+                isJetpackRestricted ||
+                isGt5Disabled ||
+                isGtX18ImGManLocked ||
+                isSirenEmptySlot ||
+                isSirenPassiveSlot ||
+                isSpeakerCarrierWarpLocked);
             const pct = isBruteAssistUsed || isInfinite
               ? 100
               : onCooldown
                 ? Math.min(100, (cd / (Number.isFinite(maxCd) ? maxCd : 1)) * 100)
                 : 0;
 
-            const accentColor = skill.color || '#38bdf8';
+            const accentColor = isSirenPendingTarget ? '#34d399' : skill.color || '#38bdf8';
 
             return (
               <button
-                key={skill.id}
+                key={`${skill.id}-${skill.slot}-${idx}`}
                 type="button"
                 onPointerDown={(e) => {
                   e.stopPropagation();
+                  if (isSirenPendingTarget) {
+                    if (onChooseGenesisSlot) {
+                      onChooseGenesisSlot(idx - 5);
+                      return;
+                    }
+                  }
                   onTriggerSkill(skill.slot);
                 }}
                 disabled={isDisabled}
@@ -709,9 +914,13 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                 style={{
                   background: isDisabled
                     ? 'rgba(2, 6, 23, 0.94)'
-                    : `radial-gradient(circle at 50% 30%, ${accentColor}28 0%, rgba(2, 6, 23, 0.96) 80%)`,
+                    : isSirenPendingTarget
+                      ? 'radial-gradient(circle at 50% 30%, rgba(52, 211, 153, 0.45) 0%, rgba(2, 6, 23, 0.96) 80%)'
+                      : `radial-gradient(circle at 50% 30%, ${accentColor}28 0%, rgba(2, 6, 23, 0.96) 80%)`,
                   borderColor:
-                    isSpeakerCoreToggleOn ||
+                    isSirenPendingTarget
+                      ? '#34d399'
+                      : isSpeakerCoreToggleOn ||
                     isInjuredSpeakerCoreToggleOn ||
                     isInjuredSpeakerChannelActive ||
                     isUscSoundActive ||
@@ -719,7 +928,8 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                     isExecEnergyBlockToggleOn ||
                     isWmTvRedScreenActive ||
                     isAstroCoreToggleOn ||
-                    isAstroAirShotActive
+                    isAstroAirShotActive ||
+                    isSpeakerCarrierLaserToggleOn
                       ? '#f87171'
                     : isInjuredTitanLaserToggleOn || isUscReflectToggleOn || isAstroReflectToggleOn
                       ? '#38bdf8'
@@ -736,7 +946,7 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                           ? charId === 'injured_titan'
                             ? '#38bdf8'
                             : '#c084fc'
-                          : isTvmanAbsorbActive
+                          : isTvmanAbsorbActive || isSpeakerCarrierHealActive
                             ? '#4ade80'
                             : isMafiaSprayToggleOn || isMafiaSpinActive
                               ? '#a3e635'
@@ -763,7 +973,9 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                           ? 'w-[50px] h-[50px] sm:w-[62px] sm:h-[62px]'
                           : 'w-[58px] h-[58px] sm:w-[66px] sm:h-[66px]'
                 } border-2 flex flex-col items-center justify-center cursor-pointer select-none shadow-[2px_2px_0px_#020617] ${
-                  isSpeakerCoreToggleOn ||
+                  isSirenPendingTarget
+                    ? 'ring-2 ring-emerald-400 border-emerald-400 animate-pulse hover:brightness-125'
+                    : isSpeakerCoreToggleOn ||
                   isInjuredSpeakerCoreToggleOn ||
                   isInjuredSpeakerChannelActive ||
                   isUscSoundActive ||
@@ -771,7 +983,8 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                   isExecEnergyBlockToggleOn ||
                   isWmTvRedScreenActive ||
                   isAstroCoreToggleOn ||
-                  isAstroAirShotActive
+                  isAstroAirShotActive ||
+                  isSpeakerCarrierLaserToggleOn
                     ? 'ring-2 ring-red-400/60 animate-pulse'
                     : isInjuredTitanLaserToggleOn || isUscReflectToggleOn || isAstroReflectToggleOn
                       ? 'ring-2 ring-sky-400/70 animate-pulse'
@@ -788,7 +1001,7 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                           ? charId === 'injured_titan'
                             ? 'ring-2 ring-sky-400/60 animate-pulse'
                             : 'ring-2 ring-purple-400/60 animate-pulse'
-                          : isTvmanAbsorbActive
+                          : isTvmanAbsorbActive || isSpeakerCarrierHealActive
                             ? 'ring-2 ring-emerald-400/60 animate-pulse'
                             : isMafiaSprayToggleOn || isMafiaSpinActive
                               ? 'ring-2 ring-lime-400/75 animate-pulse'
@@ -845,7 +1058,9 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                       isJeffreyClawActive ||
                       isJeffreyVoidActive ||
                       isAstroAirShotActive ||
-                      isGtX18ImGManActive
+                      isGtX18ImGManActive ||
+                      isSirenVoidActive ||
+                      isSirenPassiveSlot
                     }
                   />
                 </div>
@@ -866,7 +1081,11 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                       : isInfinite
                         ? skill.id === 'gtx18_im_g_man'
                           ? 'Исп.'
-                          : 'Сломана'
+                          : skill.id === 'speaker_carrier_warp'
+                            ? 'М1000'
+                            : 'Сломана'
+                        : isSpeakerCarrierWarpLocked
+                          ? 'М1000'
                         : isInjuredHasOrb
                           ? 'БРОСИТЬ'
                           : isUscReflectToggleOn ||
@@ -874,37 +1093,47 @@ const BottomHudComponent: React.FC<BottomHudProps> = ({
                             ? 'ВЕРНУТЬ'
                             : isMafiaSprayToggleOn || isMafiaLasersToggleOn
                               ? 'ВКЛ'
-                              : isGt5ArmsDetachedActive || isAstroSpeakersDetachedToggle
+                              : isGt5ArmsDetachedActive ||
+                                  isSirenArmsDetachedActive ||
+                                  isAstroSpeakersDetachedToggle
                                 ? 'ВЕРНУТЬ'
                                 : isDrillBurrowActive
                                   ? `${(hud.drillBurrowRemaining ?? 0).toFixed(1)}с`
-                                  : isToggleActive
-                                    ? 'ВЫКЛ'
-                                    : isMafiaSpinActive
-                                      ? `${(hud.mafiaSpinRemaining ?? 0).toFixed(1)}с`
-                                      : isTvmanAbsorbActive ||
-                                          isInjuredSpeakerChannelActive ||
-                                          isUscSoundActive ||
-                                          isJeffreyClawActive ||
-                                          isAstroAirShotActive
-                                        ? 'АКТИВ'
-                                        : onCooldown
-                                          ? `${cd.toFixed(1)}с`
-                                          : isGtX18ImGManLocked
-                                            ? '<400/5k'
-                                            : isDrillBurrowRestricted
-                                              ? 'Под землёй'
-                                              : isAstroSpearMissing
-                                                ? 'Нет копья'
-                                                : isAstroSpeakersBlocked
-                                                  ? 'Отсоед.'
-                                                  : isGt5Disabled
-                                                    ? skill.id === 'gt5_miss_me'
-                                                      ? 'Нужны руки'
-                                                      : 'Без рук'
-                                                    : isJetpackRestricted
-                                                      ? 'Блок'
-                                                      : skill.shortLabel}
+                                  : isSirenPendingTarget
+                                    ? 'ВЫБРАТЬ'
+                                    : isSirenPassiveSlot
+                                      ? 'ПАССИВ'
+                                      : isSirenVoidActive
+                                      ? `${(hud.sirenVoidRemaining ?? 0).toFixed(1)}с`
+                                      : isToggleActive
+                                        ? 'ВЫКЛ'
+                                        : isMafiaSpinActive
+                                          ? `${(hud.mafiaSpinRemaining ?? 0).toFixed(1)}с`
+                                          : isTvmanAbsorbActive ||
+                                              isInjuredSpeakerChannelActive ||
+                                              isUscSoundActive ||
+                                              isJeffreyClawActive ||
+                                              isAstroAirShotActive
+                                            ? 'АКТИВ'
+                                            : onCooldown
+                                              ? `${cd.toFixed(1)}с`
+                                              : isGtX18ImGManLocked
+                                                ? '<400/5k'
+                                                : isDrillBurrowRestricted
+                                                  ? 'Под землёй'
+                                                  : isAstroSpearMissing
+                                                    ? 'Нет копья'
+                                                    : isAstroSpeakersBlocked
+                                                      ? 'Отсоед.'
+                                                      : isSirenArmsBlocked
+                                                        ? 'Без рук'
+                                                        : isGt5Disabled
+                                                          ? skill.id === 'gt5_miss_me'
+                                                            ? 'Нужны руки'
+                                                            : 'Без рук'
+                                                          : isJetpackRestricted
+                                                            ? 'Блок'
+                                                            : skill.shortLabel}
                 </span>
               </button>
             );
